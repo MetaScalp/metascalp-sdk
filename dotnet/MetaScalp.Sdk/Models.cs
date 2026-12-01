@@ -660,7 +660,7 @@ public class OrderBookSettingsDto
     public decimal? TicksLargeAmountUsd { get; set; }
     public string? SizeType { get; set; }
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
-    /// <summary>Legacy bool of ExecutedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing true sets AllTrades, false sets Disabled.</summary>
+    /// <summary>Legacy bool of ExecutedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades.</summary>
     public bool? ShowExecutedOrders { get; set; }
     /// <summary>The tape row «Show executed orders»: "Disabled", "AllTrades" (default) or "RemainingTrades" (only the entries still open; the next to close highlighted). A write also takes "off" / "all" / "remaining". Wins over ShowExecutedOrders when both are sent.</summary>
     public string? ExecutedOrdersDisplayMode { get; set; }

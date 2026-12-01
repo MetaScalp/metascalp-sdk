@@ -2246,7 +2246,7 @@ Settings field reference:
 | `TicksLargeAmount` | decimal | Large tick highlight threshold (base asset) |
 | `TicksLargeAmountUsd` | decimal | Large tick highlight threshold (USD) |
 | `NotificationTradeHasBeenMadeTicks` | boolean | Notify on large ticks |
-| `ShowExecutedOrders` | boolean | Legacy view of `ExecutedOrdersDisplayMode` for older clients: reads `true` for `AllTrades` and `RemainingTrades`; writing `true` sets `AllTrades`, `false` sets `Disabled` |
+| `ShowExecutedOrders` | boolean | Legacy view of `ExecutedOrdersDisplayMode` for older clients: reads `true` for `AllTrades` and `RemainingTrades`; writing `false` sets `Disabled`; writing `true` keeps `AllTrades` / `RemainingTrades` and turns only `Disabled` into `AllTrades` (an echoed `true` never changes a showing mode) |
 | `ExecutedOrdersDisplayMode` | string | The tape row «Show executed orders»: `Disabled` (no overlay), `AllTrades` (every own fill as a chip + the position-size chip; default, also when the book was saved before the field existed) or `RemainingTrades` (only the entries still open, the next to close highlighted). A write also takes `off` / `all` / `remaining`; other values are HTTP 400. Wins over `ShowExecutedOrders` when both are sent |
 
 **Clusters**

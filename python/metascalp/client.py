@@ -356,7 +356,7 @@ class MetaScalpClient:
         Any settings key is passed straight through, e.g.
         ``ExecutedOrdersDisplayMode="RemainingTrades"`` draws only the entries still open in the position (also
         "Disabled" / "AllTrades", or "off" / "all" / "remaining"); the legacy ``ShowExecutedOrders`` bool maps
-        True -> "AllTrades", False -> "Disabled";
+        False -> "Disabled", True keeps "AllTrades" / "RemainingTrades" (only "Disabled" -> "AllTrades");
         ``AutoCenterThreshold=5`` sets auto-centering (whole 0..10, 0 = off; outside the range -> HTTP 400).
         The legacy ``Autoscroll`` still works: False sets the threshold to 0, True while it is 0 sets the default.
         Large volume levels 3 and 4 are ``LargeAmount3`` / ``LargeAmount4`` (coins), ``LargeAmountUsd3`` /

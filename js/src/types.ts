@@ -527,7 +527,7 @@ export interface OrderBookSettings {
     ticksLargeAmountUsd?: number;
     sizeType?: string;
     notificationTradeHasBeenMadeTicks?: boolean;
-    /** Legacy bool of executedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing true sets AllTrades, false sets Disabled. */
+    /** Legacy bool of executedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades. */
     showExecutedOrders?: boolean;
     /** The tape row «Show executed orders». A write also takes "off" / "all" / "remaining"; wins over showExecutedOrders when both are sent. */
     executedOrdersDisplayMode?: "Disabled" | "AllTrades" | "RemainingTrades" | "off" | "all" | "remaining";
