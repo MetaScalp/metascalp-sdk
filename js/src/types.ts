@@ -56,7 +56,10 @@ export interface Order {
 
 export interface OrdersResponse {
   connectionId: number;
-  ticker: string;
+  /** null when the request named no ticker (every open order of the account, MC-1131). */
+  ticker: string | null;
+  /** Only without a ticker: true = one account-wide exchange read, false = the Orders window's per-ticker reads. */
+  accountWide?: boolean;
   count: number;
   orders: Order[];
 }
@@ -162,7 +165,7 @@ export interface ComboResponse {
 
 /** POST /api/ui/windows. Geometry omitted: the window lands where it does today for its type. */
 export interface OpenWindowRequest {
-  /** workspace, lightWorkspace, chart, tradingViewChart, watchlist, screener, lineNotifications, finres, userTrades or listing. */
+  /** workspace, lightWorkspace, chart, tradingViewChart, watchlist, screener, lineNotifications, finres, userTrades, listing, positions, orders, densityTasks, timeAndSales, densityMap, liquidations, largeTrades, arbitrageScreener, twapScreener or messenger (the last ten since MC-1127: one window each, a shown one is raised). */
   windowType: string;
   top?: number;
   left?: number;
@@ -172,9 +175,11 @@ export interface OpenWindowRequest {
   monitor?: number;
   /** Screener only: open it on this saved template. */
   templateId?: number;
-  /** chart / tradingViewChart only, with `ticker`: the connection (GET /api/connections) the chart opens on. Omitted: an empty chart, as before. */
+  /** Screener only, not with `templateId` (MC-1130): several templates checked in one window, the first is the main one. */
+  templateIds?: number[];
+  /** chart / tradingViewChart / timeAndSales only, with `ticker`: the connection (GET /api/connections) the chart or tape opens on. Omitted: an empty chart, as before. */
   connectionId?: number;
-  /** chart / tradingViewChart only, with `connectionId`: the ticker the chart opens on, found by search on that connection (e.g. 'ETH' finds ETHUSDT). */
+  /** chart / tradingViewChart / timeAndSales only, with `connectionId`: the ticker the chart or tape opens on, found by search on that connection (e.g. 'ETH' finds ETHUSDT). */
   ticker?: string;
 }
 
@@ -216,6 +221,128 @@ export interface ActivateTabResponse {
   tabId: number;
   activated: boolean;
   outcome: number;
+}
+
+/** MC-1129: POST /api/ui/quick-layouts, the «+» menu's quick layout. An unknown field answers 400. */
+export interface QuickLayoutRequest {
+  /** 1-4, the picker's rows. */
+  rows: number;
+  /** 1-20, the picker's columns. */
+  columns: number;
+  /** Each book with its own linked chart. Omitted: the picker's saved «With charts» choice (never changed by the route). */
+  withCharts?: boolean;
+  /** An open workspace window (GET /api/ui/state): the grid becomes a new tab there. Omitted: a new workspace window. */
+  windowId?: number;
+  /** Omitted: the menu's name (Tab N). */
+  tabName?: string;
+}
+
+/** One cell of a quick layout, in grid order (row by row, 0-based). */
+export interface QuickLayoutCell {
+  row: number;
+  column: number;
+  /** The order book's externalId; fill it with `setDocumentTicker`, its linked chart follows. */
+  orderBook: string;
+  /** The book's linked chart's externalId; null without charts. */
+  chart: string | null;
+}
+
+/** Response from `MetaScalpClient.openQuickLayout`. */
+export interface QuickLayoutResponse {
+  windowId: number;
+  tabId: number;
+  tabName: string | null;
+  newWindow: boolean;
+  rows: number;
+  columns: number;
+  withCharts: boolean;
+  cells: QuickLayoutCell[];
+}
+
+/** MC-1129: POST /api/ui/combo-charts, the order book's «Open combo chart». */
+export interface ComboChartRequest {
+  connectionId: number;
+  /** Found by search on the connection, e.g. BTCUSDT. */
+  ticker: string;
+}
+
+/** Response from `MetaScalpClient.openComboChart`: one window, one tab named after the ticker, 4 charts. */
+export interface ComboChartResponse {
+  windowId: number;
+  tabId: number | null;
+  connectionId: number;
+  ticker: string;
+  /** The 4 charts' externalIds in slot order. */
+  charts: string[];
+}
+
+export interface GetReplayAvailabilityOptions {
+  /** Range start: Unix milliseconds or an ISO 8601 time (UTC when it names no zone). Omitted with `to`: the last 31 days up to now. */
+  from?: string | number;
+  /** Range end, same format. Omitted = now. At most 93 days after `from`. */
+  to?: string | number;
+}
+
+/** Response from `MetaScalpClient.getReplayAvailability`. A market the replay does not record: supported = false with a reason, nothing else. */
+export interface ReplayAvailabilityResponse {
+  connectionId: number;
+  ticker: string;
+  supported: boolean;
+  reason?: string;
+  /** The range read, Unix milliseconds. */
+  from?: number;
+  to?: number;
+  /** The shortest and the longest replay. */
+  minLengthMs?: number;
+  maxLengthMs?: number;
+  /** The player bar's speeds. */
+  speeds?: number[];
+  /** Starts of the recorded hours (Unix milliseconds), oldest first. */
+  hours?: number[];
+  /** Runs of consecutive recorded hours, never past now. */
+  periods?: { from: number; to: number }[];
+}
+
+/** MC-1129: POST /api/ui/documents/{externalId}/replay, the replay picker's Play. */
+export interface StartReplayRequest {
+  /** Period start: Unix milliseconds or ISO 8601. */
+  from: string | number;
+  /** Period end: 1 minute to 24 hours after `from`, not in the future. */
+  to: string | number;
+  /** 0.25, 0.5, 1, 2, 4 or 10; default 1. */
+  speed?: number;
+  /** Default true = it plays once downloaded; false = paused at the start. */
+  autoPlay?: boolean;
+}
+
+/** MC-1129: POST /api/ui/documents/{externalId}/replay/control. Give at least one. */
+export interface ControlReplayRequest {
+  /** true = play, false = pause. */
+  playing?: boolean;
+  /** 0.25, 0.5, 1, 2, 4 or 10. */
+  speed?: number;
+  /** A moment inside the period: Unix milliseconds or ISO 8601. */
+  seek?: string | number;
+}
+
+/** The replay of an order book as its player bar shows it. Times in Unix milliseconds. */
+export interface ReplayState {
+  state: 'loading' | 'playing' | 'paused' | 'ended' | 'failed';
+  /** On failed: the bar's line («Nothing recorded in this range», «Replay failed: …»); otherwise null. */
+  reason: string | null;
+  /** The replay clock. */
+  time: number;
+  speed: number;
+  from: number;
+  to: number;
+  /** Download progress, 0-1. */
+  progress: number;
+}
+
+/** Response from `MetaScalpClient.stopReplay`. */
+export interface StopReplayResponse {
+  stopped: boolean;
+  externalId: string;
 }
 
 // ============ Socket Types ============
@@ -698,6 +825,81 @@ export interface ChartSettingsAllowed {
 }
 
 /** Response from `MetaScalpClient.getChartSettings` / `updateChartSettings`. */
+/** One row of the Trades window (GET /api/trades). Enum values are names; closeTime is ISO 8601 UTC, null while open. */
+export interface UserTrade {
+  id: number;
+  connectionId: number;
+  connectionName: string;
+  exchange: string;
+  market: string;
+  marketType: string;
+  ticker: string;
+  direction: 'Long' | 'Short';
+  isOpen: boolean;
+  size: number;
+  sizeUsd: number;
+  openPrice: number;
+  closePrice: number | null;
+  priceDiff: number | null;
+  profit: number | null;
+  commission: number | null;
+  funding: number;
+  closeTime: string | null;
+}
+
+export interface TradesQuery {
+  connectionIds?: number[];
+  ticker?: string;
+  direction?: 'Long' | 'Short';
+  /** Unix milliseconds or ISO 8601 (UTC unless it names a zone). */
+  closeDateFrom?: string | number;
+  closeDateTo?: string | number;
+  page?: number;
+  /** 1-100, default 15 (the window's paging). */
+  pageSize?: number;
+}
+
+export interface TradesResponse {
+  page: number;
+  pageSize: number;
+  totalCount: number;
+  /** Profit plus funding of the closed trades of the whole filter, not only of the page. */
+  totalProfit: number;
+  totalCommission: number;
+  /** Connections whose trades the exchange's own ledger keeps (prop accounts): not part of this read. */
+  notIncludedConnections: { connectionId: number; reason: string }[];
+  trades: UserTrade[];
+}
+
+export interface TradeOrdersResponse {
+  tradeId: number;
+  count: number;
+  orders: {
+    id: number;
+    exchangeOrderId: number;
+    kind: 'Open' | 'Close';
+    side: 'Buy' | 'Sell';
+    price: number;
+    filledPrice: number | null;
+    size: number;
+    sizeUsd: number;
+    commission: number | null;
+    time: string;
+  }[];
+}
+
+export interface FinresResponse {
+  count: number;
+  connections: {
+    connectionId: number;
+    connectionName: string;
+    /** false = nothing held yet for this connection (or a view-only one); reason says why. Never zeros. */
+    known: boolean;
+    reason: string | null;
+    coins: { currency: string; result: number; fee: number; funds: number; available: number | null; blocked: number | null }[];
+  }[];
+}
+
 export interface ChartSettingsResponse extends ChartSettings {
   /** updateChartSettings only: the fields this request changed (a field sent with its current value is not one of them). */
   changed?: string[];
@@ -1010,6 +1212,26 @@ export interface SocketEventMap {
   error: { error: string };
   connected: void;
   disconnected: void;
+}
+
+/** MC-1132: one Settings page (/api/settings/general|combo|recording|sounds): its rows, `changed` (PUT only), `allowed`. */
+export type SettingsPageResponse = Record<string, unknown> & {
+  changed?: string[];
+  allowed: Record<string, unknown>;
+  readOnly?: string[];
+};
+
+export interface HotkeyBinding {
+  action: string;
+  binding: string | null;
+  bound: boolean;
+}
+
+export interface HotkeysResponse {
+  common: HotkeyBinding[];
+  orderBook: HotkeyBinding[];
+  chart: HotkeyBinding[];
+  writable: false;
 }
 
 // ---- Aggregated order book (MC-1128) ----
