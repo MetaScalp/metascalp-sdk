@@ -1044,7 +1044,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Returns open orders for a specific ticker on a connection. The <code>Ticker</code> query parameter is required.</p>
+        <p>Returns open orders for a specific ticker on a connection. <strong>Without <code>Ticker</code></strong> (MC-1131) it returns every open order of the account, read the way the &laquo;Orders&raquo; window reads them after a restart: one account-wide exchange request on exchanges that have one (<code>accountWide: true</code>), otherwise the window's own per-ticker reads over the pairs with an open position, an order known this session or (spot) a non-zero balance. The answer is then <code>{ connectionId, ticker: null, accountWide, count, orders[] }</code>. App-side stops and SL / TP held by the terminal are not listed (as with a ticker). With <code>Ticker</code> the answer is unchanged: <code>{ connectionId, ticker, count, orders[] }</code>.</p>
         <table>
           <tr><th>Field</th><th>Type</th><th>Description</th></tr>
           <tr><td><code>id</code></td><td>integer</td><td>Exchange order ID</td></tr>
@@ -1081,6 +1081,54 @@
           <span class="response-time" id="resp-ex-orders-time"></span>
         </div>
         <div class="response-body" id="resp-ex-orders-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/trades (GET) - MC-1131 -->
+  <div class="endpoint" id="ep-trades">
+    <div class="endpoint-header" onclick="toggle('ep-trades')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/trades</span>
+      <span class="endpoint-desc">Trades history with totals</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The trades of the &laquo;Trades&raquo; window, with its filters and paging: open trades first, then closed ones by close time, newest first. Read from the terminal's own records: no exchange request. Query (all optional): <code>connectionIds</code> (ids separated by commas; empty = every open connection), <code>ticker</code>, <code>direction</code> (<code>Long</code> / <code>Short</code>, case-insensitive), <code>closeDateFrom</code>, <code>closeDateTo</code> (Unix milliseconds or ISO 8601, UTC unless a zone is given), <code>page</code> (from 1, default 1), <code>pageSize</code> (1&ndash;100, default 15).</p>
+        <p>&rarr; <code>{ page, pageSize, totalCount, totalProfit, totalCommission, notIncludedConnections[], trades[] }</code>. <code>totalProfit</code> (profit plus funding of the closed trades) and <code>totalCommission</code> cover the <strong>whole filter</strong>, not only the page. Each trade: <code>{ id, connectionId, connectionName, exchange, market, marketType, ticker, direction, isOpen, size, sizeUsd, openPrice, closePrice, priceDiff, profit, commission, funding, closeTime }</code> (enum values as names, <code>closeTime</code> ISO 8601 UTC, <code>null</code> while open).</p>
+        <p>Connections whose trades are kept by the exchange's own ledger (prop / server-side accounts) are out of this read: named in <code>connectionIds</code> they answer <code>501</code> with a <code>reason</code>; with no <code>connectionIds</code> they are listed in <code>notIncludedConnections[]</code> (<code>{ connectionId, reason }</code>). Errors: <code>closeDateFrom</code> later than <code>closeDateTo</code>, a bad <code>direction</code> (with <code>allowed</code>), <code>page</code> below 1 or <code>pageSize</code> above 100 (with <code>maxPageSize</code>) answer <code>400</code>; an unknown connection <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/trades/{tradeId}/orders (GET) - MC-1131 -->
+  <div class="endpoint" id="ep-trade-orders">
+    <div class="endpoint-header" onclick="toggle('ep-trade-orders')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/trades/{tradeId}/orders</span>
+      <span class="endpoint-desc">Orders of one trade</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The orders (fills) the &laquo;Trades&raquo; window shows under a trade, oldest first. No exchange request. &rarr; <code>{ tradeId, count, orders[] }</code>, each <code>{ id, exchangeOrderId, kind (Open / Close), side (Buy / Sell), price, filledPrice, size, sizeUsd, commission, time }</code>; <code>size</code> is the part of the order this trade used. An unknown trade answers <code>404</code>; a row of an exchange's own ledger (negative id) <code>501</code> with a <code>reason</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/finres (GET) - MC-1131 -->
+  <div class="endpoint" id="ep-finres">
+    <div class="endpoint-header" onclick="toggle('ep-finres')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/finres</span>
+      <span class="endpoint-desc">PnL snapshot (Finres)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The values of the &laquo;Finres&raquo; (PnL) window now, the same numbers <code>finres_update</code> pushes, read on demand. It returns what the terminal already holds and sends <strong>no</strong> exchange request. Query: optional <code>connectionId</code> (empty = every open connection; unknown = <code>404</code>).</p>
+        <p>&rarr; <code>{ count, connections[] }</code>, each <code>{ connectionId, connectionName, known, reason, coins[] }</code>, each coin <code>{ currency, result, fee, funds, available, blocked }</code>. Every coin is returned, including the ones hidden in the window. <code>available</code> and <code>blocked</code> are <code>null</code> where the exchange does not report them (the push's rule). A connection with nothing held yet (balances not arrived, or a view-only connection) has <code>known: false</code>, an empty <code>coins</code> and a <code>reason</code> &mdash; never zeros.</p>
       </div>
     </div>
   </div>
@@ -1926,6 +1974,7 @@
         <p style="font-size:13px;color:var(--text-muted);">Ticks section: <code>ShowExecutedOrders</code> (boolean, default <code>true</code>; absent behaves as <code>true</code>) paints the terminal's own executed-order overlay (fill chips + position-size chip) on the tape &mdash; set <code>false</code> to hide it.</p>
         <p style="font-size:13px;color:var(--text-muted);">Auto-centering: <code>AutoCenterThreshold</code> (whole number <code>0</code>&ndash;<code>10</code>; <code>0</code> = off, <code>N</code> = the book re-centres once the spread is more than (10&nbsp;&minus;&nbsp;N)/10 of the way from the centre to the window edge; outside the range or a fraction &rarr; <code>400</code>, nothing written). <code>Autoscroll</code> is kept for old clients: it reads <code>true</code> when <code>AutoCenterThreshold</code> &gt; 0; writing <code>false</code> sets <code>0</code>, writing <code>true</code> while it is <code>0</code> sets the default <code>2</code>; an <code>AutoCenterThreshold</code> in the same request wins when it differs from the stored value (an unchanged echo of it does not mask the old field).</p>
         <p style="font-size:13px;color:var(--text-muted);">Large volume levels 3 and 4: <code>LargeAmount3</code>, <code>LargeAmount4</code> (coins), <code>LargeAmountUsd3</code>, <code>LargeAmountUsd4</code> (USD) and their alerts <code>NotificationLargeAmount3Detected</code>, <code>NotificationLargeAmount4Detected</code> &mdash; the same rows as <code>LargeAmount</code> / <code>LargeAmount2</code>. SL / TP labels: <code>ShowSlTpPnl</code> (boolean) shows the expected PnL in $ under the stop-loss and take-profit labels. Signal levels: <code>SignalLevelTriggerSource</code> (<code>TradePrice</code> &mdash; the default, a row never changed reports it &mdash; or <code>BestBidAsk</code>) is what triggers this instrument's signal levels; any other value &rarr; <code>400</code>, nothing written.</p>
+        <p style="font-size:13px;color:var(--text-muted);">Display fields (MC-1132): <code>AmountBarFillMode</code> and <code>ClusterBarFillMode</code> (<code>Manual</code> / <code>Automatic</code>), <code>AutomaticFillLargeOrdersCount</code> (&ge; 1), <code>AutomaticFillMultiplicationFactor</code> and <code>ClusterAutomaticFillMultiplicationFactor</code> (&ge; 0), <code>TicksDisplayMode</code> (<code>Standard</code> / <code>Smooth</code>), <code>SmoothTicksUpdateSpeed</code> (2&ndash;20), <code>HighlightTicksLargeAmount</code>, <code>ShowLiquidations</code>, <code>LiquidationsMinAmount</code> / <code>LiquidationsMinAmountUsd</code> (&ge; 0), <code>ClusterDataDisplayMode</code> (<code>Sum</code> / <code>Delta</code> / <code>BuyXSell</code>), <code>StretchLevelsAcrossClusters</code>, <code>StretchHoverToClusters</code>, <code>ClusterVisibleColumns</code> (1&ndash;100), <code>CustomClusterTimeFrames</code> (up to 10 strings such as <code>"15s"</code>, <code>"2m"</code>, <code>"2h"</code>; not a standard timeframe, not twice), <code>MaxDigitsInPriceScale</code> (1&ndash;15, <code>0</code> = the dash, nothing cut), <code>ShowIndexPrice</code>, <code>ShowLiquidationPrice</code>, <code>Show24hPriceChangePercent</code>, <code>ShowMarketDataPing</code>, <code>ShowMaxPositionSize</code>. Info panel: <code>InfoPanel</code> = <code>{ Enabled, PanelWidth (28&ndash;220), RowHighlightEnabled, RowHighlightColor ("#AARRGGBB"), Buttons: [{ Kind, Enabled, Order }], Metrics: [{ Kind, Enabled, Order, TimeFrame, Threshold, ThresholdColor }] }</code>. GET lists every button and metric kind in the panel&#39;s order; on a PUT only the kinds named change (for example <code>{"InfoPanel": {"Metrics": [{"Kind": "OpenInterestChangePercent", "Enabled": true}], "Buttons": [{"Kind": "Linking", "Order": 0}]}}</code>). An open order book shows the change at once. A wrong value &rarr; <code>400</code> naming the field and the allowed values, nothing written. Not on the route (they change how the terminal trades): trailing stop, isolated leverage, smart leverage, multi-orders, cancel-orders-on-close, and the alert channels.</p>
       </div>
       <div class="form-grid">
         <div class="form-group">
@@ -2664,6 +2713,7 @@
         <code>{ id, name, settings }</code> where <code>settings</code> carries the whole configuration
         (<code>columnSettings[]</code>, <code>columnFilters[]</code>, <code>marketFilters[]</code>,
         <code>coinTags[]</code>, <code>numberOfRows</code>, <code>activeFilter</code>, the new-coin flags,
+        <code>oneRowPerCoin</code> (MC-1130: &laquo;one row per coin&raquo; of a window with several checked templates, read from the first one; a PUT without it keeps the stored value),
         &hellip;). The synthetic <code>Default</code> template (id <code>-1</code>) is always first.</p>
       </div>
       <div class="actions-row">
@@ -2868,6 +2918,138 @@
           <span class="response-time" id="resp-screener-templates-data-time"></span>
         </div>
         <div class="response-body" id="resp-screener-templates-data-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MC-1130: Arbitrage / TWAP screener tables, merged multi-template table -->
+  <div class="section-label">Arbitrage, TWAP and multi-template screener data (MC-1130)</div>
+
+  <div class="docs" style="margin:8px 0 16px;">
+    <p>Read only: nothing here places, moves or cancels an order or changes a setting. With no parameter a read returns the rows the
+    window shows with its <strong>saved settings</strong>; a query parameter named like a setting of the window applies to this read only
+    (an absent one takes the saved value) &mdash; the saved settings and an open window never change. Every name is case-insensitive.
+    An unknown name or a wrong value is <code>400 { error, field, allowed[] }</code>, answered before any feed is opened. A feed that cannot
+    be reached is <code>503 { error, status: "notConnected", reason }</code> &mdash; never an empty table that looks like &laquo;no rows&raquo;.
+    Each read opens its own short-lived feed connection and closes it once the first table arrived.</p>
+  </div>
+
+  <!-- /api/arbitrage-screener/data (GET) -->
+  <div class="endpoint" id="ep-arbitrage-screener-data">
+    <div class="endpoint-header" onclick="toggle('ep-arbitrage-screener-data')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/arbitrage-screener/data</span>
+      <span class="endpoint-desc">The Arbitrage screener's pairs (as its window shows them)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The pairs of the Arbitrage screener window (&laquo;Арбитражный скринер&raquo;, MET-2276), in the window's order (favorites first,
+        then the saved sort). Response <code>{ status: "ok", count, searchHiddenByFilters, serverTimeOffsetMs, rows[] }</code>. Each row:
+        <code>pairId</code>, <code>base</code>, <code>assetClass</code>, <code>type</code>, <code>typeText</code> (&laquo;Spot + Futures&raquo;),
+        <code>longLeg</code> (index of the long leg in the feed's order), <code>entrySpreadPct</code>, <code>netSpreadPct</code>, <code>peakPct</code>
+        (percent), <code>minVolumeUsd</code> / <code>minTrades</code> (per timeframe), <code>pairStartTs</code>, <code>updatedTs</code> (Unix ms),
+        <code>isFavorite</code>, <code>volumeTimeframe</code> + <code>volume</code>, <code>tradesTimeframe</code> + <code>trades</code> (the window's
+        Volume / Trades columns), <code>funding</code> / <code>funding24h</code> (short leg rate &minus; long leg rate, the window's sort value),
+        <code>long</code> and <code>short</code> legs, and <code>comboLegs[]</code>.</p>
+        <p>Each leg: <code>exchange</code> / <code>market</code> (the terminal's names, as <code>GET /api/connections</code> and the legs of
+        <code>POST /api/combo</code> use them: <code>Binance</code>, <code>Gate</code>; <code>Spot</code> / <code>Futures</code>), <code>ticker</code>
+        (the ticker the window's own combo opens), <code>feedExchange</code> / <code>feedMarket</code> / <code>symbol</code> (the feed's own names),
+        <code>quote</code>, <code>bid</code>, <code>ask</code>, <code>price</code> (the ask of the long leg, the bid of the short leg, as the window shows),
+        <code>multiplier</code>, <code>priceIncrement</code>, <code>priceTs</code>, <code>fundingRate</code>, <code>fundingIntervalH</code>,
+        <code>nextFundingTs</code>, <code>fund24hPct</code>, <code>fund24hEstimated</code>. <code>{"legs": row.comboLegs}</code> is a
+        <code>POST /api/combo</code> body as it is (long leg first) and opens both books.</p>
+        <p><strong>Filters</strong> (the window's settings, see <code>GET /api/arbitrage-screener/settings</code>): <code>search</code>;
+        <code>markets</code>, <code>excludedMarkets</code> (comma-separated market keys <code>exchange_s</code> / <code>exchange_f</code>, e.g.
+        <code>binance_s,okx_f</code>); <code>pairFuturesFutures</code>, <code>pairSpotSpot</code>, <code>pairSpotFutures</code>,
+        <code>hideSpotMoreExpensive</code>, <code>assetCrypto</code>, <code>assetStablecoins</code>, <code>assetCommodities</code>,
+        <code>assetStocks</code>, <code>assetIndices</code>, <code>onePairPerCoin</code>, <code>sameQuoteOnly</code>, <code>favoritesOnly</code>,
+        <code>sortDescending</code> (true / false); <code>rows</code> (1&ndash;100, the feed's limit); <code>volumeTimeframe</code>,
+        <code>tradesTimeframe</code> (5s, 15s, 30s, 1m, 5m, 15m, 1h, 4h, 1d); <code>sortColumn</code> (coin, funding, funding24h, entrySpread,
+        netSpread, volume, trades, peak, lifetime); <code>tradeSizeUsd</code>; <code>favorites</code>, <code>hiddenPairs</code>, <code>hiddenCoins</code>
+        (comma-separated); the column filters <code>&lt;column&gt;Min</code> / <code>&lt;column&gt;Max</code> for funding, funding24h, entrySpread,
+        netSpread (percent), volume (USD), trades (count), peak (percent), lifetime (seconds) &mdash; e.g. <code>netSpreadMin=1</code>.</p>
+        <p>Example: <code>GET /api/arbitrage-screener/data?netSpreadMin=1&amp;pairSpotSpot=false&amp;search=ETH</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/arbitrage-screener/settings (GET) -->
+  <div class="endpoint" id="ep-arbitrage-screener-settings">
+    <div class="endpoint-header" onclick="toggle('ep-arbitrage-screener-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/arbitrage-screener/settings</span>
+      <span class="endpoint-desc">The Arbitrage screener window's saved settings + the filter names</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Response <code>{ settings, filters }</code>: <code>settings</code> = the window's saved settings (the defaults of every read; the
+        defaults when the window never saved any), <code>filters</code> = every name a read takes, each with its allowed values. Read only.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/twap-screener/data (GET) -->
+  <div class="endpoint" id="ep-twap-screener-data">
+    <div class="endpoint-header" onclick="toggle('ep-twap-screener-data')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/twap-screener/data</span>
+      <span class="endpoint-desc">The TWAP screener's table (as its window shows it)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The lines of the TWAP screener window (MET-2308: Hyperliquid TWAP orders being executed): the feed's rows after the window's own
+        filter, coin grouping and sort, no group expanded. Response <code>{ status: "ok", count, sourceLive, groupByCoin, serverTimeOffsetMs, rows[] }</code>
+        (<code>sourceLive</code> false = the window's &laquo;stale data&raquo; note). Each line: <code>kind</code> (<code>Single</code> or
+        <code>Group</code>), <code>key</code> (<code>coin|market</code>), <code>coin</code>, <code>ticker</code>, <code>symbol</code>,
+        <code>market</code> (perp / spot), <code>dex</code>, <code>isFavorite</code>, <code>sizeUsd</code>, <code>orderSize30sUsd</code>,
+        <code>remainingUsd</code>, <code>startTime</code>, <code>endTime</code> (Unix ms), <code>wallets</code>, <code>side</code> (buy / sell; a group
+        whose TWAPs differ: <code>mixed</code>); a single TWAP also <code>id</code>, <code>twapId</code>, <code>user</code>, <code>sz</code>,
+        <code>executedSz</code>, <code>filledPct</code>, <code>minutes</code>, <code>reduceOnly</code>, <code>randomize</code>, <code>price</code>;
+        a group its TWAPs in <code>twaps[]</code>, largest first.</p>
+        <p><strong>Filters</strong>: <code>search</code> (coin, part of the ticker); <code>market</code> (all, perp, spot); <code>side</code>
+        (all, buy, sell); <code>groupByCoin</code>, <code>favoritesOnly</code>, <code>sortDescending</code> (true / false); <code>sortColumn</code>
+        (coin, side, size, order30s, filled, remaining, timeLeft, wallet); <code>favorites</code>, <code>hiddenCoins</code> (comma-separated
+        <code>coin|market</code>); <code>&lt;column&gt;Min</code> / <code>&lt;column&gt;Max</code> for size, order30s, remaining (USD), filled (%),
+        timeLeft (minutes). Example: <code>GET /api/twap-screener/data?search=ETH&amp;side=buy</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/twap-screener/settings (GET) -->
+  <div class="endpoint" id="ep-twap-screener-settings">
+    <div class="endpoint-header" onclick="toggle('ep-twap-screener-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/twap-screener/settings</span>
+      <span class="endpoint-desc">The TWAP screener window's saved settings + the filter names</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Response <code>{ settings, filters }</code>, as <code>GET /api/arbitrage-screener/settings</code>. Read only.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/screener/data (GET) -->
+  <div class="endpoint" id="ep-screener-merged-data">
+    <div class="endpoint-header" onclick="toggle('ep-screener-merged-data')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/screener/data</span>
+      <span class="endpoint-desc">The joined rows of several screener templates (one window, several checked templates)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p><code>GET /api/screener/data?templateIds=A,B</code> &mdash; the one table a screener window with these templates checked shows
+        (MC-1093): the union built by the window's own merge, in the first template's sort, one row per coin when the first template's
+        <code>oneRowPerCoin</code> is on (with 2+ templates, as in the window). Response <code>{ status: "ok", templateIds[], templateNames[],
+        oneRowPerCoin, count, rows[] }</code>; each row is a <code>/api/screener/templates/{templateId}/data</code> row plus
+        <code>templateNames[]</code> (the &laquo;Шаблон&raquo; column). With one template the rows equal that route's rows plus the template name.
+        <strong>Errors:</strong> no / non-numeric / repeated ids or another parameter &rarr; <code>400 { error, field, allowed[] }</code>; an
+        unknown id &rarr; <code>404</code>; no rows from the screener server within the deadline &rarr; <code>503 { status: "notConnected", reason }</code>.</p>
       </div>
     </div>
   </div>
@@ -3314,6 +3496,387 @@
     </div>
   </div>
 
+  <!-- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys -->
+  <div class="section-label">Settings pages</div>
+
+  <div class="docs" style="margin:8px 0 16px;">
+    <p>The pages <strong>Settings &rarr; General</strong> (&laquo;Общие&raquo;, Combo, Recording), <strong>Sound notifications</strong> and the <strong>hotkeys</strong> (read only). They are terminal-wide. A change is saved the way the page saves it, row by row, so open windows react exactly as to a change made on the page. A page that is already open shows the new values after it is reopened. Every field of a PUT is optional, every field is checked before the first one is saved, and the answer lists <code>changed</code> and the values each row allows (<code>allowed</code>). Names are accepted in any letter case.</p>
+  </div>
+
+  <!-- /api/settings/general (GET) -->
+  <div class="endpoint" id="ep-settings-general-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-general-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/general</span>
+      <span class="endpoint-desc">Settings &rarr; General (&laquo;Общие&raquo;) rows and their allowed values</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns every row of <strong>Settings &rarr; General &rarr; &laquo;Общие&raquo;</strong> as the page shows it, plus <code>allowed</code> and <code>readOnly</code>: <code>orderBookFps</code> (1&ndash;240), <code>magneticWindowEnabled</code>, <code>showPopupWhenClosingTerminal</code>, <code>showPopupWhenClosingWindowsAndTabs</code>, <code>showWarningWhenClosingWithActiveOrders</code> (MC-408: warn before closing with active orders or positions), <code>showTimeOnAllWindows</code>, <code>enableOrdersDragDrop</code>, <code>zoomPercentagePresets</code> / <code>zoomAbsolutePresets</code> (five numbers each, &ge; 0 / &ge; 1), <code>amountBarFillEdge</code> / <code>clusterBarFillEdge</code> (<code>Left</code> / <code>Right</code>), <code>showClusterChangePercent</code>, <code>tabStripPosition</code> / <code>openPositionPanelPosition</code> (<code>Top</code> / <code>Bottom</code>), <code>centeringMode</code> (<code>AllOrderBooks</code> / <code>ActiveWindowOnly</code>), <code>saveClusterDataLocally</code> and <code>allowShortOnSpotMarket</code> (read only). The version / update block and the API-key import and export are not part of the API.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsGeneralGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-general-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-general-get-status"></span>
+          <span class="response-time" id="resp-settings-general-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-general-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/general (PUT) -->
+  <div class="endpoint" id="ep-settings-general-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-general-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/general</span>
+      <span class="endpoint-desc">Change Settings &rarr; General rows (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any field of the GET above. Omitted fields keep their value; a field sent with its current value is not written. Every field is checked before anything is saved; each changed row is saved as the page saves it and open windows follow at once (the clock on every window, the close warning, the fill edges, the tab strip &hellip;). Returns the rows plus <code>changed</code>.</p><p><strong>Errors:</strong> unknown field, unknown name or a number out of range &rarr; <code>400</code> naming the field and the allowed values; <code>allowShortOnSpotMarket</code> in the body &rarr; <code>400</code> (read only: it changes which orders the terminal sends); nothing is written.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-settings-general-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"showWarningWhenClosingWithActiveOrders": true}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsGeneralPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-general-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-general-put-status"></span>
+          <span class="response-time" id="resp-settings-general-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-general-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/combo (GET) -->
+  <div class="endpoint" id="ep-settings-combo-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-combo-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/combo</span>
+      <span class="endpoint-desc">Settings &rarr; General &rarr; Combo rows, the exchange list and the allowed values</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>openIn</code> (<code>Window</code> / <code>WindowWithoutDock</code> / <code>Tab</code>), <code>defaultChart</code> (<code>TradingView</code> / <code>Regular</code>), <code>chartPosition</code> (<code>Bottom</code> / <code>Top</code> / <code>None</code>), <code>chartHeightPercent</code> (10&ndash;80), <code>windowHeight</code>, <code>orderBookWidth</code> (&ge; 0), <code>maxOrderBooksPerComboWindow</code> (3&ndash;100), <code>showComboChartHeader</code>, <code>showComboOrderBookHeader</code>, <code>linking</code> (<code>Separately</code> / <code>AllTogether</code>), <code>venueSelection</code> (<code>AllChecked</code> / <code>TopByTradesCount</code> / <code>TopByTurnover</code>), <code>venueMetricTimeFrame</code>, <code>topVenuesCount</code> (1&ndash;100) and <code>exchanges</code> &mdash; the page&#39;s exchange list in its order: <code>marketId</code>, <code>exchange</code>, <code>marketType</code>, <code>included</code>.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsComboGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-combo-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-combo-get-status"></span>
+          <span class="response-time" id="resp-settings-combo-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-combo-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/combo (PUT) -->
+  <div class="endpoint" id="ep-settings-combo-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-combo-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/combo</span>
+      <span class="endpoint-desc">Change Settings &rarr; Combo rows (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any field of the GET above. <code>exchanges</code> is a list of <code>{ "marketId": 3, "included": false }</code>; only the exchanges named change. The next combo window uses the new values. Returns the rows plus <code>changed</code>.</p><p><strong>Errors:</strong> unknown field, name, marketId or a number out of range &rarr; <code>400</code>, nothing written.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-settings-combo-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"maxOrderBooksPerComboWindow": 6}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsComboPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-combo-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-combo-put-status"></span>
+          <span class="response-time" id="resp-settings-combo-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-combo-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/recording (GET) -->
+  <div class="endpoint" id="ep-settings-recording-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-recording-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/recording</span>
+      <span class="endpoint-desc">Settings &rarr; General &rarr; Recording rows</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>recordingAvailable</code>, <code>framesPerSecond</code> (10&ndash;60), <code>quality</code> (<code>Low</code> / <code>Medium</code> / <code>High</code> / <code>Ultra</code>), <code>instantReplayBufferMinutes</code> (1&ndash;20), and read only: <code>outputFolder</code>, <code>recordMicrophone</code>, <code>microphone</code> (device id, <code>null</code> = the default microphone).</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsRecordingGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-recording-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-recording-get-status"></span>
+          <span class="response-time" id="resp-settings-recording-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-recording-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/recording (PUT) -->
+  <div class="endpoint" id="ep-settings-recording-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-recording-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/recording</span>
+      <span class="endpoint-desc">Change Settings &rarr; Recording rows (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>framesPerSecond</code>, <code>quality</code>, <code>instantReplayBufferMinutes</code>. It does not start or stop a recording. Returns the rows plus <code>changed</code>.</p><p><strong>Errors:</strong> <code>outputFolder</code>, <code>recordMicrophone</code> or <code>microphone</code> in the body &rarr; <code>400</code> (an API client never chooses where files go and never turns the microphone on); a value out of range &rarr; <code>400</code>; nothing is written.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-settings-recording-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"framesPerSecond": 25}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsRecordingPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-recording-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-recording-put-status"></span>
+          <span class="response-time" id="resp-settings-recording-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-recording-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/sounds (GET) -->
+  <div class="endpoint" id="ep-settings-sounds-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-sounds-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/sounds</span>
+      <span class="endpoint-desc">Settings &rarr; Sound notifications, per event</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>events</code>: one entry per event of the page (<code>Trade</code>, <code>SignalLevel</code>, <code>LargeAmount1</code>, <code>LargeAmount2</code>, <code>LargeAmountTicks</code>) with <code>allowRepeat</code>, <code>duration</code> (seconds, 1&ndash;60), <code>sound</code> (file name) and <code>custom</code> (a file the user picked on the page); <code>allowed.sound</code> lists the built-in sounds.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsSoundsGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-sounds-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-sounds-get-status"></span>
+          <span class="response-time" id="resp-settings-sounds-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-sounds-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/sounds (PUT) -->
+  <div class="endpoint" id="ep-settings-sounds-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-sounds-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/sounds</span>
+      <span class="endpoint-desc">Change sound notifications (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "events": [ { "event": "Trade", "allowRepeat": false }, { "event": "SignalLevel", "duration": 5, "sound": "ding.wav" } ] }</code>. Only the events and fields named change; the event&#39;s sound is replaced at once. Returns the events plus <code>changed</code> (the event names).</p><p><strong>Errors:</strong> unknown event, a duration out of range, or a sound that is not built in (a custom file is chosen on the page only) &rarr; <code>400</code>, nothing written.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-settings-sounds-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"events": [{"event": "Trade", "allowRepeat": false}, {"event": "SignalLevel", "duration": 5}]}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsSoundsPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-sounds-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-sounds-put-status"></span>
+          <span class="response-time" id="resp-settings-sounds-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-sounds-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/hotkeys (GET) -->
+  <div class="endpoint" id="ep-settings-hotkeys-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-hotkeys-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/hotkeys</span>
+      <span class="endpoint-desc">The hotkeys of the three pages (read only)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>common</code>, <code>orderBook</code> and <code>chart</code>: every action of the page, in its order, as <code>{ "action": "CancelAllOrders", "binding": "Ctrl+X" | null, "bound": true | false }</code>, and <code>writable: false</code>. No route writes a hotkey: a wrong binding is an unintended trading action. The user sets them on Settings &rarr; Hotkeys.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsHotkeysGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-hotkeys-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-hotkeys-get-status"></span>
+          <span class="response-time" id="resp-settings-hotkeys-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-hotkeys-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MC-1129: quick layout, combo chart, order book replay -->
+  <div class="section-label">Quick layout, combo chart, replay</div>
+
+  <div class="docs" style="margin:8px 0 16px;">
+    <p>Three terminal actions over the API, each doing what its button does: the &laquo;+&raquo; menu's <strong>quick layout</strong> (a tab of N&times;M empty order books, optionally a linked chart per book), the order book's <strong>&laquo;Open combo chart&raquo;</strong> (one window with 4 charts of one coin) and the order book's <strong>History replay</strong> (a recorded period played over an open book with its player bar). Nothing here places, moves or cancels an order; a replay's paper trading is not reachable through the API. Every field is checked before anything opens; an unknown body field is <code>400</code>. Times are Unix milliseconds or ISO 8601 (UTC unless a zone is named).</p>
+  </div>
+
+  <!-- /api/ui/quick-layouts (POST) -->
+  <div class="endpoint" id="ep-quick-layouts">
+    <div class="endpoint-header" onclick="toggle('ep-quick-layouts')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/quick-layouts</span>
+      <span class="endpoint-desc">Open a quick layout (grid of empty order books)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>rows</code></td><td>integer</td><td>yes</td><td>1&ndash;4, the picker's rows.</td></tr>
+          <tr><td><code>columns</code></td><td>integer</td><td>yes</td><td>1&ndash;20, the picker's columns.</td></tr>
+          <tr><td><code>withCharts</code></td><td>boolean</td><td>no</td><td>Each book with its own linked chart. Omitted &rarr; the saved &laquo;With charts&raquo; choice of the picker; the route never changes that saved value.</td></tr>
+          <tr><td><code>windowId</code></td><td>integer</td><td>no</td><td>An open workspace window (<code>GET /api/ui/state</code>): the grid becomes a new tab there. Omitted &rarr; a new workspace window, placed and sized as the menu's &laquo;new window&raquo; item does.</td></tr>
+          <tr><td><code>tabName</code></td><td>string</td><td>no</td><td>Omitted &rarr; the menu's name (<code>Tab N</code>).</td></tr>
+        </table>
+        <p>Answer: <code>{ windowId, tabId, tabName, newWindow, rows, columns, withCharts, cells[] }</code>, each cell <code>{ row, column, orderBook, chart }</code> in grid order (row by row, 0-based); <code>orderBook</code> and <code>chart</code> are document <code>externalId</code>s (<code>chart</code> is <code>null</code> without charts). Fill a book with <code>PUT /api/ui/documents/{externalId}/ticker</code>; its linked chart follows.</p>
+        <p><strong>Errors:</strong> <code>rows</code> / <code>columns</code> missing or out of range &rarr; <code>400</code> with <code>field</code> and <code>limits</code>; an empty <code>tabName</code> &rarr; <code>400</code>; a <code>windowId</code> that is not an open workspace window &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/combo-charts (POST) -->
+  <div class="endpoint" id="ep-combo-charts">
+    <div class="endpoint-header" onclick="toggle('ep-combo-charts')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/combo-charts</span>
+      <span class="endpoint-desc">Open a combo chart (4 charts of one coin)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "connectionId": 1, "ticker": "BTCUSDT" }</code>, both required. Opens what the order book's &laquo;Open combo chart&raquo; button opens: one window, one tab named after the ticker, 4 charts on their remembered timeframes, at the remembered size. Answer: <code>{ windowId, tabId, connectionId, ticker, charts[] }</code> &mdash; the 4 charts' <code>externalId</code>s in slot order. <code>GET /api/ui/state</code> marks the window with <code>isComboChart: true</code>.</p>
+        <p><strong>Errors:</strong> a field missing or a ticker the connection does not have &rarr; <code>400</code>; a connection that is not open &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/replay/availability (GET) -->
+  <div class="endpoint" id="ep-replay-availability">
+    <div class="endpoint-header" onclick="toggle('ep-replay-availability')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/replay/availability</span>
+      <span class="endpoint-desc">Is the market recorded, and which periods</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p><code>?Ticker=BTCUSDT&amp;From=&hellip;&amp;To=&hellip;</code>; <code>From</code> / <code>To</code> optional (omitted: the last 31 days up to now; at most 93 days). Answer for a recorded market: <code>{ connectionId, ticker, supported: true, from, to, minLengthMs, maxLengthMs, speeds[], hours[], periods[] }</code> &mdash; <code>hours</code> are the starts of the recorded hours the replay picker offers, <code>periods</code> the runs of consecutive recorded hours <code>{ from, to }</code>, never past now. A market the replay does not record: <code>{ connectionId, ticker, supported: false, reason }</code>.</p>
+        <p><strong>Errors:</strong> no <code>Ticker</code>, a bad time or range, an unknown ticker &rarr; <code>400</code>; a connection that is not open &rarr; <code>404</code>; the replay service unreachable &rarr; <code>502</code> with the picker's line &laquo;Recorded days unavailable: &hellip;&raquo;.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/replay (POST) -->
+  <div class="endpoint" id="ep-replay-start">
+    <div class="endpoint-header" onclick="toggle('ep-replay-start')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/replay</span>
+      <span class="endpoint-desc">Start a replay on an open order book</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "from": &hellip;, "to": &hellip;, "speed": 1, "autoPlay": true }</code>. Does what the replay picker's Play does on that book: the book shows the replay with its player bar (a replay already shown there is replaced). <code>from</code> / <code>to</code> required, 1 minute to 24 hours, not in the future; <code>speed</code> one of <code>0.25, 0.5, 1, 2, 4, 10</code> (default 1); <code>autoPlay</code> default <code>true</code> = it plays once downloaded, <code>false</code> = paused at the start. Answer: the replay state (below).</p>
+        <p><strong>Errors:</strong> a bad field &rarr; <code>400</code> with <code>field</code> (and <code>allowed</code> for <code>speed</code>); a chart, or a book without the History button (no ticker, a market the replay does not record) &rarr; <code>400</code>; a period with no recorded hour &rarr; <code>400</code> &laquo;Nothing recorded in this range&raquo;; an unknown document &rarr; <code>404</code>; a book on a tab not shown yet &rarr; <code>404</code> (activate its tab).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/replay (GET) -->
+  <div class="endpoint" id="ep-replay-status">
+    <div class="endpoint-header" onclick="toggle('ep-replay-status')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/replay</span>
+      <span class="endpoint-desc">Replay state, time, speed, period</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The replay state, as its player bar shows it (it follows clicks on the bar too): <code>{ state, reason, time, speed, from, to, progress }</code>. <code>state</code>: <code>loading</code> (downloading; <code>progress</code> 0&ndash;1), <code>playing</code>, <code>paused</code>, <code>ended</code> (paused at the end), <code>failed</code> (<code>reason</code> is the bar's line, e.g. &laquo;Nothing recorded in this range&raquo; or &laquo;Replay failed: &hellip;&raquo;). <code>time</code> is the replay clock; times in Unix milliseconds.</p>
+        <p><strong>Errors (the same on status, control and stop):</strong> no replay on that book &rarr; <code>409</code>; an unknown document or a book not shown &rarr; <code>404</code>; a chart &rarr; <code>400</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/replay/control (POST) -->
+  <div class="endpoint" id="ep-replay-control">
+    <div class="endpoint-header" onclick="toggle('ep-replay-control')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/replay/control</span>
+      <span class="endpoint-desc">Play / pause, speed, seek</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any of <code>{ "playing": true|false, "speed": 2, "seek": &hellip; }</code>, at least one. The same as the bar's play / pause button, its speed menu (<code>0.25, 0.5, 1, 2, 4, 10</code>) and a click on its strip; <code>seek</code> must be inside the period. Answer: the replay state after the change. While the period still downloads the bar takes no command: <code>409</code> with the state.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/replay/stop (POST) -->
+  <div class="endpoint" id="ep-replay-stop">
+    <div class="endpoint-header" onclick="toggle('ep-replay-stop')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/replay/stop</span>
+      <span class="endpoint-desc">Close the replay (the book is live again)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The bar's close button: the bar is gone, the replay is freed and the book shows the live market again. Answer: <code>{ stopped: true, externalId }</code>.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Notifications -->
   <div class="section-label">Notifications</div>
 
@@ -3439,6 +4002,7 @@
           <tr><td><code>geometry</code></td><td>object</td><td>no</td><td><code>{ top, left, width, height, isFullScreen, pinOnTop, isTopBarHidden }</code>. <code>pinOnTop</code> is nullable (tri-state in the model).</td></tr>
           <tr><td><code>monitor</code></td><td>integer</td><td><strong>always null</strong></td><td>Would be computed from geometry vs the screen list, but screen enumeration lives in a UI assembly the API does not reference; no dispatcher-safe helper is reachable, so this is reported as <code>null</code> (pre-authorized fallback).</td></tr>
           <tr><td><code>tabs</code></td><td>array</td><td>no</td><td>The window's tabs (see below).</td></tr>
+          <tr><td><code>isComboChart</code></td><td>boolean</td><td>absent</td><td>MC-1129: <code>true</code> on a combo chart window (&laquo;Open combo chart&raquo;, <code>POST /api/ui/combo-charts</code>); absent on every other window.</td></tr>
         </table>
 
         <h3>Tab</h3>
@@ -3504,7 +4068,7 @@
         <table>
           <tr><th>Field</th><th>Type</th><th>Nullable</th><th>Description</th></tr>
           <tr><td><code>watchlists</code></td><td>array</td><td>no</td><td>Open watchlist windows, each <code>{ id, externalId, geometry }</code>. A watchlist row has no visibility flag &mdash; every listed row is an open window.</td></tr>
-          <tr><td><code>screeners</code></td><td>array</td><td>no</td><td>Open screener windows, each <code>{ id, externalId, name, templateId, geometry }</code>. A screener row exists only while its window is open (created on open, removed on close), so every listed row is open.</td></tr>
+          <tr><td><code>screeners</code></td><td>array</td><td>no</td><td>Open screener windows, each <code>{ id, externalId, name, templateId, checkedTemplateIds, geometry }</code>; <code>checkedTemplateIds</code> (MC-1130) = the templates checked in the window, in order, the first is <code>templateId</code> (a window with one template reports that one). A screener row exists only while its window is open (created on open, removed on close), so every listed row is open.</td></tr>
           <tr><td><code>lineNotifications</code></td><td>object</td><td>yes</td><td>The line-notifications singleton: <code>{ id, isOpen, geometry }</code>. The row is always persisted; <code>isOpen</code> is <code>true</code> only when the window is actually shown &mdash; a persisted-but-hidden singleton reads <code>isOpen: false</code>. <code>null</code> if the family could not be read.</td></tr>
           <tr><td><code>finres</code></td><td>object</td><td>yes</td><td>The finres singleton, same shape/semantics as <code>lineNotifications</code>.</td></tr>
           <tr><td><code>userTrades</code></td><td>object</td><td>yes</td><td>Same <code>{ id, isOpen, geometry }</code> shape (MC-704): it describes the open &laquo;Trades&raquo; window &mdash; <code>id</code> is that window's id (the one <code>POST /api/ui/windows</code> returned), <code>isOpen</code> is <code>true</code> while it is open; with none open, <code>id</code> is <code>0</code> and <code>isOpen</code> <code>false</code>. Since MET-2229 there is one &laquo;Trades&raquo; window (a terminal upgraded from a multi-window build may still restore several; then this is the newest). For a docked window <code>geometry</code> is the window's stored rect, not where it floats on screen (the dock layout keeps that) &mdash; the open response carries where it landed. Every open one is in <code>userTradesWindows</code>.</td></tr>
@@ -3668,6 +4232,7 @@
           <tr><td><code>width</code></td><td>number</td><td>no</td><td>Window width. Omit for the type's default.</td></tr>
           <tr><td><code>monitor</code></td><td>integer</td><td>no</td><td>0-based target screen. Omit to place by virtual-desktop coordinate.</td></tr>
           <tr><td><code>templateId</code></td><td>integer</td><td>no</td><td><strong>Screener only.</strong> Open the screener already showing this saved template's filters and rows &mdash; the same state the window's own template picker produces. Omit for today's Default view. The synthetic Default (id <code>-1</code>) is accepted and resolves to Default. Ignored for any non-screener <code>windowType</code>.</td></tr>
+          <tr><td><code>templateIds</code></td><td>integer[]</td><td>no</td><td><strong>Screener only</strong> (MC-1130). Several templates checked in the window, in order &mdash; the first is the window's main template; the window shows their joined rows with the &laquo;Шаблон&raquo; column. Not together with <code>templateId</code> (400); a repeated id &rarr; 400; an unknown id &rarr; 404; with another <code>windowType</code> &rarr; 400. Read the window's rows with <code>GET /api/screener/data?templateIds=&hellip;</code>.</td></tr>
           <tr><td><code>connectionId</code></td><td>integer</td><td>no</td><td><strong><code>chart</code> / <code>tradingViewChart</code> / <code>timeAndSales</code> (MC-1127) only, with <code>ticker</code>.</strong> The connection (<code>GET /api/connections</code>) the chart opens on. Omit both for today's empty chart. (MC-1086)</td></tr>
           <tr><td><code>ticker</code></td><td>string</td><td>no</td><td><strong><code>chart</code> / <code>tradingViewChart</code> / <code>timeAndSales</code> (MC-1127) only, with <code>connectionId</code>.</strong> The instrument the chart opens on, found by search on that connection (<code>ETH</code> finds <code>ETHUSDT</code>): one call gives a chart with candles, no empty chart to switch afterwards. <code>connectionId</code> or <code>ticker</code> alone &rarr; <code>400 Give 'connectionId' and 'ticker' together.</code>; either on another type &rarr; <code>400</code> (an order book on a connection opens with <code>POST /api/combo</code> and <code>connections</code>); a ticker not on the connection &rarr; <code>400 Ticker '{ticker}' not found on connection {connectionId}</code>. Validated before anything opens. (MC-1086)</td></tr>
         </table>
@@ -4385,6 +4950,21 @@
           <tr><td><code>screener_frame</code></td><td>server &rarr; client</td><td>A full screener row set &mdash; the current snapshot on subscribe, then one per backend update</td><td><code>templateId</code>, <code>rows[]</code> &mdash; each with <code>ticker</code>, <code>wireTicker</code>, <code>isNewCoin</code>, <code>exchange</code>, <code>listedExchanges[]</code>, <code>columns[]</code> (<code>type</code> &mdash; the column number, see the list under <em>GET /api/screener/templates/{id}/data</em> (MET-1833); <code>timeFrame</code>, <code>time</code>, <code>metric</code>, <code>value</code>; <code>fundingRate</code> is scaled &times;100 as in the window)</td></tr>
         </table>
 
+        <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Arbitrage and TWAP screener streams</strong> (MC-1130) &mdash; the tables of <code>GET /api/arbitrage-screener/data</code> and <code>GET /api/twap-screener/data</code>, live. The subscribe <code>data</code> carries the same filters the GET takes, as JSON (<code>{}</code> = the window's saved settings; a list may be an array), e.g. <code>{ "netSpreadMin": 1, "pairSpotSpot": false }</code> or <code>{ "search": "ETH", "side": "buy" }</code>. An unknown name or a wrong value is the standard <code>error</code> frame naming it and the allowed values, and opens nothing. On subscribe the server acks, then sends the whole table after the first batch and again after every batch (the TWAP stream: after every change); a frame has the GET's shape &mdash; <code>status</code> <code>notConnected</code> with a <code>reason</code> while the feed cannot be reached. One stream per socket and feed: a repeat subscribe replaces it. Unsubscribe or a disconnect closes the stream's own upstream connection:</p>
+        <table>
+          <tr><th>Type</th><th>Direction</th><th>When</th><th>Data fields</th></tr>
+          <tr><td><code>arbitrage_screener_subscribe</code></td><td>client &rarr; server</td><td>Start (or replace) the arbitrage table stream</td><td>the filters of <code>GET /api/arbitrage-screener/data</code> (all optional)</td></tr>
+          <tr><td><code>arbitrage_screener_unsubscribe</code></td><td>client &rarr; server</td><td>Stop it (closes its upstream connection)</td><td><code>{}</code></td></tr>
+          <tr><td><code>arbitrage_screener_subscribed</code></td><td>server &rarr; client</td><td>Subscribe acknowledged</td><td>&mdash;</td></tr>
+          <tr><td><code>arbitrage_screener_unsubscribed</code></td><td>server &rarr; client</td><td>Unsubscribe acknowledged</td><td>&mdash;</td></tr>
+          <tr><td><code>arbitrage_screener_frame</code></td><td>server &rarr; client</td><td>The whole table after each batch</td><td><code>status</code>, <code>reason</code>, <code>count</code>, <code>searchHiddenByFilters</code>, <code>serverTimeOffsetMs</code>, <code>rows[]</code> (as the GET)</td></tr>
+          <tr><td><code>twap_screener_subscribe</code></td><td>client &rarr; server</td><td>Start (or replace) the TWAP table stream</td><td>the filters of <code>GET /api/twap-screener/data</code> (all optional)</td></tr>
+          <tr><td><code>twap_screener_unsubscribe</code></td><td>client &rarr; server</td><td>Stop it (closes its upstream connection)</td><td><code>{}</code></td></tr>
+          <tr><td><code>twap_screener_subscribed</code></td><td>server &rarr; client</td><td>Subscribe acknowledged</td><td>&mdash;</td></tr>
+          <tr><td><code>twap_screener_unsubscribed</code></td><td>server &rarr; client</td><td>Unsubscribe acknowledged</td><td>&mdash;</td></tr>
+          <tr><td><code>twap_screener_frame</code></td><td>server &rarr; client</td><td>The table after subscribe and after each change</td><td><code>status</code>, <code>reason</code>, <code>count</code>, <code>sourceLive</code>, <code>groupByCoin</code>, <code>serverTimeOffsetMs</code>, <code>rows[]</code> (as the GET)</td></tr>
+        </table>
+
         <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Density map stream</strong> (MET-1403) &mdash; the MetaBroker screener.v2 <strong>density map</strong> (orderbook walls) as a notifications feed: each wall becomes exactly ONE notification, on first sight of its id &mdash; the same semantics the terminal's Density Map window shows (a wall the feed removes and later re-broadcasts under the same id is shown again in the window, as on the MetaBroker page; on this API an id is delivered at most once per subscription, in the snapshot or in an update). The subscribe <code>data</code> carries the feed config; only <code>exchangeMarkets</code> is required (an empty list is rejected &mdash; upstream it means "nothing"), everything else defaults to the window's defaults: coefficients <code>3/2/1</code>, lifetimes <code>5</code> min, <code>includedQuoteAssets ["USDT"]</code> (valid assets: <code>USDT</code>, <code>USDC</code>, <code>OTHER</code>). Each <code>exchangeMarkets[]</code> entry is <code>{ "exchange", "market" }</code> &mdash; enums accept names or numbers (<code>exchange</code>: binance, gate, bybit, kucoin, bitget, mexc, okx, bingx, htx, bitmart, lbank, hyperliquid, upbit, asterdex, lighter, xt, edgex, bitunix, ourbit, whitebit, blofin, weex, polymarket; <code>market</code>: spot | futures). The base density size of the density map is always auto (MetaBroker MB-702 removed the manual mode): <code>bdsMode: "manual"</code> or a <code>bdsValue</code> in an entry is refused with an error frame naming the field (MET-1828); <code>bdsMode: "auto"</code> is accepted as a no-op. These two fields belong to <code>large_trades_subscribe</code>, where they apply. On subscribe the server acks with <code>density_map_subscribed</code>, then delivers a <code>density_map_snapshot</code> (may be empty &mdash; it resolves the loading state), then <code>density_map_update</code> batches. A repeat <code>density_map_subscribe</code> on the same socket <strong>replaces</strong> the config (upstream holds one density subscription per connection) and is answered with <code>density_map_subscribed</code> plus a fresh <code>density_map_snapshot</code> of the walls that match the new filters, without replaying already-notified walls as updates (MET-1803); each socket gets its own upstream feed, so API clients and the Density Map window never affect each other. Unsubscribe (or an abrupt disconnect) tears the upstream socket down:</p>
         <table>
           <tr><th>Type</th><th>Direction</th><th>When</th><th>Data fields</th></tr>
@@ -4821,12 +5401,18 @@
         <tr><td><code>GET/POST/PUT/DELETE /api/connections/{id}/user-levels</code></td><td>Read, create, modify (in place) and delete user (plain) levels for a ticker</td></tr>
         <tr><td><code>GET/PUT/POST/DELETE /api/connections/{id}/annotations</code></td><td>Read all three chart-annotation lists, replace a list (PUT), append one (POST) or delete by index / clear all &mdash; addressed by zero-based list index</td></tr>
         <tr><td><code>GET/PUT /api/chart-settings</code></td><td>Read, and partially update, the rows of Settings &rarr; Chart &mdash; the open-interest pane (<code>openInterestDisplayMode</code>), timeframes, volume, levels, trades and orders on charts, magnet, automatic levels</td></tr>
+        <tr><td><code>GET/PUT /api/settings/general</code>, <code>GET/PUT /api/settings/combo</code>, <code>GET/PUT /api/settings/recording</code>, <code>GET/PUT /api/settings/sounds</code></td><td>Read, and partially update, the Settings pages General (&laquo;Общие&raquo;, the close warning with active orders among them), Combo, Recording and Sound notifications &mdash; saved and applied as on the page; <code>allowShortOnSpotMarket</code>, the recording folder and the microphone are read only</td></tr>
+        <tr><td><code>GET /api/settings/hotkeys</code></td><td>Every hotkey action of the common, order book and chart pages with its key or <code>bound: false</code> (read only: no route writes a hotkey)</td></tr>
+        <tr><td><code>GET /api/trades</code>, <code>GET /api/trades/{tradeId}/orders</code></td><td>Trades history of the &laquo;Trades&raquo; window with its filters, paging and the totals of profit and commission for the whole filter; the orders of one trade (no exchange request)</td></tr>
+        <tr><td><code>GET /api/finres</code></td><td>PnL snapshot of the &laquo;Finres&raquo; window: result, fee, funds, available, blocked per connection and coin (no exchange request; <code>known: false</code> with a reason when nothing is held)</td></tr>
         <tr><td><code>POST /api/notifications</code></td><td>Inject a custom row into the notification feed (all fields optional, arbitrary event type)</td></tr>
         <tr><td><code>GET /api/ui/state</code></td><td>Full read-only inventory of the open UI: windows, tabs, order-book/chart documents and standalone charts (rebuilt from the saved layout)</td></tr>
         <tr><td><code>GET /api/ui/windows/{windowId}</code></td><td>The same inventory object for one window; unknown id &rarr; 404</td></tr>
         <tr><td><code>POST /api/ui/windows</code></td><td>Open a terminal window at a requested place/size (and monitor); omitted geometry &rarr; today's default placement</td></tr>
         <tr><td><code>PUT /api/ui/documents/{externalId}/link-number</code></td><td>Set one panel's link (binding-group) number; unknown document &rarr; 404</td></tr>
         <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>Re-point one addressed panel (any book or chart: linked, unlinked or empty) to a different market, as a manual pick does</td></tr>
+        <tr><td><code>POST /api/ui/quick-layouts</code>, <code>POST /api/ui/combo-charts</code></td><td>Open a quick layout (a grid of empty order books, optionally with linked charts) or a combo chart (4 charts of one coin), as their buttons do</td></tr>
+        <tr><td><code>GET /api/connections/{connectionId}/replay/availability</code>, <code>POST/GET /api/ui/documents/{externalId}/replay</code>, <code>POST &hellip;/replay/control</code>, <code>POST &hellip;/replay/stop</code></td><td>Order book replay: the recorded periods, then start, read, play / pause / speed / seek and close a replay on an open book</td></tr>
       </table>
 
       <h3>WebSocket streaming</h3>
@@ -4902,6 +5488,10 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
         <tr><td><code>open_interest_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving open interest for that ticker.</td></tr>
         <tr><td><code>density_map_subscribe</code></td><td><code>{ "exchangeMarkets": [{ "exchange": "binance", "market": "futures" }], "includedQuoteAssets": ["USDT"] }</code></td><td>Start the MetaBroker density-wall notifications stream. <code>exchangeMarkets</code> is required; optional coefficients (3/2/1), lifetimes (5&nbsp;min), quote assets and <code>assetClasses</code> (crypto, stablecoins, commodities, stocks, indices; default all). Re-subscribing replaces the config.</td></tr>
         <tr><td><code>density_map_unsubscribe</code></td><td><code>{}</code></td><td>Stop the density map stream.</td></tr>
+        <tr><td><code>arbitrage_screener_subscribe</code></td><td><code>{ "netSpreadMin": 1 }</code></td><td>Start (or replace) the Arbitrage screener table stream (MC-1130); the filters of <code>GET /api/arbitrage-screener/data</code>, <code>{}</code> = the window's settings.</td></tr>
+        <tr><td><code>arbitrage_screener_unsubscribe</code></td><td><code>{}</code></td><td>Stop it.</td></tr>
+        <tr><td><code>twap_screener_subscribe</code></td><td><code>{ "search": "ETH", "side": "buy" }</code></td><td>Start (or replace) the TWAP screener table stream (MC-1130); the filters of <code>GET /api/twap-screener/data</code>.</td></tr>
+        <tr><td><code>twap_screener_unsubscribe</code></td><td><code>{}</code></td><td>Stop it.</td></tr>
         <tr><td><code>large_trades_subscribe</code></td><td><code>{ "exchangeMarkets": [{ "exchange": "binance", "market": "futures" }], "aggregationMs": 500, "minAmountUsd": 100000 }</code></td><td>Start the MetaBroker aggregated large-trades stream (no snapshot &mdash; rows are final and append-only). Optional <code>assetClasses</code> (crypto, stablecoins, commodities, stocks, indices; default all). Re-subscribing replaces the config.</td></tr>
         <tr><td><code>large_trades_unsubscribe</code></td><td><code>{}</code></td><td>Stop the large trades stream.</td></tr>
         <tr><td><code>liquidations_subscribe</code></td><td><code>{ "exchanges": ["binance", "bybit", "okx"], "minNotionalUsd": 1000, "window": "h1", "backfill": 200 }</code></td><td>Start the MetaBroker cross-exchange liquidations stream (futures only). No MetaBroker login is needed. Re-subscribing replaces the filters and replays a snapshot.</td></tr>
@@ -4945,6 +5535,10 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
         <tr><td><code>annotations_snapshot</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>lineAnnotations[]</code>: <code>index</code>, <code>x1</code>, <code>x2</code>, <code>y1</code>, <code>y2</code>; <code>horizontalLineAnnotations[]</code>: <code>index</code>, <code>y</code>; <code>horizontalRayAnnotations[]</code>: <code>index</code>, <code>y</code>, <code>x1</code> &mdash; <code>y</code>/<code>y1</code>/<code>y2</code> are <strong>venue prices</strong> (same as GET; unresolvable ticker &rarr; <code>error</code> frame) (no <code>annotations_updated</code> &mdash; snapshot is one-shot)</td></tr>
         <tr><td><code>density_map_subscribed</code></td><td>&mdash; (a <code>density_map_snapshot</code> follows immediately)</td></tr>
         <tr><td><code>density_map_unsubscribed</code></td><td>&mdash;</td></tr>
+        <tr><td><code>arbitrage_screener_subscribed</code> / <code>arbitrage_screener_unsubscribed</code></td><td>&mdash;</td></tr>
+        <tr><td><code>arbitrage_screener_frame</code></td><td>the table of <code>GET /api/arbitrage-screener/data</code>: <code>status</code>, <code>reason</code>, <code>count</code>, <code>rows[]</code></td></tr>
+        <tr><td><code>twap_screener_subscribed</code> / <code>twap_screener_unsubscribed</code></td><td>&mdash;</td></tr>
+        <tr><td><code>twap_screener_frame</code></td><td>the table of <code>GET /api/twap-screener/data</code>: <code>status</code>, <code>reason</code>, <code>count</code>, <code>sourceLive</code>, <code>rows[]</code></td></tr>
         <tr><td><code>density_map_snapshot</code></td><td><code>notifications[]</code>: <code>id</code>, <code>exchange</code>, <code>exchangeLogo</code>, <code>market</code> (spot | futures), <code>ticker</code>, <code>side</code> (ask | bid), <code>price</code>, <code>distancePercent</code>, <code>sizeUsd</code>, <code>time</code> &mdash; may be empty (it resolves the loading state)</td></tr>
         <tr><td><code>density_map_update</code></td><td>Same shape as <code>density_map_snapshot</code> (newly seen walls &mdash; one notification per wall id, ever)</td></tr>
         <tr><td><code>large_trades_subscribed</code></td><td>&mdash; (no snapshot &mdash; updates follow as trades happen)</td></tr>
@@ -5677,6 +6271,96 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
       showResponse('chart-settings-put', status, statusClass(status), data, ms);
     } catch (e) {
       showResponse('chart-settings-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  // --- Settings pages (MC-1132) ---
+  async function sendSettingsGeneralGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/general');
+      showResponse('settings-general-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-general-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsGeneralPut() {
+    const bodyText = document.getElementById('f-settings-general-put-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', '/api/settings/general', body);
+      showResponse('settings-general-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-general-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsComboGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/combo');
+      showResponse('settings-combo-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-combo-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsComboPut() {
+    const bodyText = document.getElementById('f-settings-combo-put-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', '/api/settings/combo', body);
+      showResponse('settings-combo-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-combo-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsRecordingGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/recording');
+      showResponse('settings-recording-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-recording-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsRecordingPut() {
+    const bodyText = document.getElementById('f-settings-recording-put-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', '/api/settings/recording', body);
+      showResponse('settings-recording-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-recording-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsSoundsGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/sounds');
+      showResponse('settings-sounds-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-sounds-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsSoundsPut() {
+    const bodyText = document.getElementById('f-settings-sounds-put-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', '/api/settings/sounds', body);
+      showResponse('settings-sounds-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-sounds-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsHotkeysGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/hotkeys');
+      showResponse('settings-hotkeys-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-hotkeys-get', 'ERR', 'status-net', e.message, 0);
     }
   }
 
