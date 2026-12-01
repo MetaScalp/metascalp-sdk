@@ -286,6 +286,9 @@ class MetaScalpClient:
         (the ticker is found by search on the connection, e.g. "ETH" finds ETHUSDT); without them it opens empty.
         ``template_ids`` (screener only, not with ``template_id``): several templates checked in one window, the first is
         the main one; the window shows their joined rows with the template-name column.
+        MC-1127: ``window_type`` also takes positions, orders, densityTasks, timeAndSales, densityMap, liquidations,
+        largeTrades, arbitrageScreener, twapScreener and messenger (one window each: a shown one is raised and its id
+        returned); ``timeAndSales`` takes ``connection_id`` + ``ticker`` as a chart does.
         """
         body: dict = {"windowType": window_type}
         optional = {
