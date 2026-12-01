@@ -660,8 +660,10 @@ public class OrderBookSettingsDto
     public decimal? TicksLargeAmountUsd { get; set; }
     public string? SizeType { get; set; }
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
-    /// <summary>Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on.</summary>
+    /// <summary>Legacy bool of ExecutedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing true sets AllTrades, false sets Disabled.</summary>
     public bool? ShowExecutedOrders { get; set; }
+    /// <summary>The tape row «Show executed orders»: "Disabled", "AllTrades" (default) or "RemainingTrades" (only the entries still open; the next to close highlighted). A write also takes "off" / "all" / "remaining". Wins over ShowExecutedOrders when both are sent.</summary>
+    public string? ExecutedOrdersDisplayMode { get; set; }
 
     // Clusters
     public bool? ShowClusters { get; set; }

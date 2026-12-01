@@ -527,8 +527,10 @@ export interface OrderBookSettings {
     ticksLargeAmountUsd?: number;
     sizeType?: string;
     notificationTradeHasBeenMadeTicks?: boolean;
-    /** Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on. */
+    /** Legacy bool of executedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing true sets AllTrades, false sets Disabled. */
     showExecutedOrders?: boolean;
+    /** The tape row «Show executed orders». A write also takes "off" / "all" / "remaining"; wins over showExecutedOrders when both are sent. */
+    executedOrdersDisplayMode?: "Disabled" | "AllTrades" | "RemainingTrades" | "off" | "all" | "remaining";
 
     // Clusters
     showClusters?: boolean;
