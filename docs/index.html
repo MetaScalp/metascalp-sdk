@@ -1926,6 +1926,7 @@
         <p style="font-size:13px;color:var(--text-muted);">Ticks section: <code>ShowExecutedOrders</code> (boolean, default <code>true</code>; absent behaves as <code>true</code>) paints the terminal's own executed-order overlay (fill chips + position-size chip) on the tape &mdash; set <code>false</code> to hide it.</p>
         <p style="font-size:13px;color:var(--text-muted);">Auto-centering: <code>AutoCenterThreshold</code> (whole number <code>0</code>&ndash;<code>10</code>; <code>0</code> = off, <code>N</code> = the book re-centres once the spread is more than (10&nbsp;&minus;&nbsp;N)/10 of the way from the centre to the window edge; outside the range or a fraction &rarr; <code>400</code>, nothing written). <code>Autoscroll</code> is kept for old clients: it reads <code>true</code> when <code>AutoCenterThreshold</code> &gt; 0; writing <code>false</code> sets <code>0</code>, writing <code>true</code> while it is <code>0</code> sets the default <code>2</code>; an <code>AutoCenterThreshold</code> in the same request wins when it differs from the stored value (an unchanged echo of it does not mask the old field).</p>
         <p style="font-size:13px;color:var(--text-muted);">Large volume levels 3 and 4: <code>LargeAmount3</code>, <code>LargeAmount4</code> (coins), <code>LargeAmountUsd3</code>, <code>LargeAmountUsd4</code> (USD) and their alerts <code>NotificationLargeAmount3Detected</code>, <code>NotificationLargeAmount4Detected</code> &mdash; the same rows as <code>LargeAmount</code> / <code>LargeAmount2</code>. SL / TP labels: <code>ShowSlTpPnl</code> (boolean) shows the expected PnL in $ under the stop-loss and take-profit labels. Signal levels: <code>SignalLevelTriggerSource</code> (<code>TradePrice</code> &mdash; the default, a row never changed reports it &mdash; or <code>BestBidAsk</code>) is what triggers this instrument's signal levels; any other value &rarr; <code>400</code>, nothing written.</p>
+        <p style="font-size:13px;color:var(--text-muted);">Display fields (MC-1132): <code>AmountBarFillMode</code> and <code>ClusterBarFillMode</code> (<code>Manual</code> / <code>Automatic</code>), <code>AutomaticFillLargeOrdersCount</code> (&ge; 1), <code>AutomaticFillMultiplicationFactor</code> and <code>ClusterAutomaticFillMultiplicationFactor</code> (&ge; 0), <code>TicksDisplayMode</code> (<code>Standard</code> / <code>Smooth</code>), <code>SmoothTicksUpdateSpeed</code> (2&ndash;20), <code>HighlightTicksLargeAmount</code>, <code>ShowLiquidations</code>, <code>LiquidationsMinAmount</code> / <code>LiquidationsMinAmountUsd</code> (&ge; 0), <code>ClusterDataDisplayMode</code> (<code>Sum</code> / <code>Delta</code> / <code>BuyXSell</code>), <code>StretchLevelsAcrossClusters</code>, <code>StretchHoverToClusters</code>, <code>ClusterVisibleColumns</code> (1&ndash;100), <code>CustomClusterTimeFrames</code> (up to 10 strings such as <code>"15s"</code>, <code>"2m"</code>, <code>"2h"</code>; not a standard timeframe, not twice), <code>MaxDigitsInPriceScale</code> (1&ndash;15, <code>0</code> = the dash, nothing cut), <code>ShowIndexPrice</code>, <code>ShowLiquidationPrice</code>, <code>Show24hPriceChangePercent</code>, <code>ShowMarketDataPing</code>, <code>ShowMaxPositionSize</code>. Info panel: <code>InfoPanel</code> = <code>{ Enabled, PanelWidth (28&ndash;220), RowHighlightEnabled, RowHighlightColor ("#AARRGGBB"), Buttons: [{ Kind, Enabled, Order }], Metrics: [{ Kind, Enabled, Order, TimeFrame, Threshold, ThresholdColor }] }</code>. GET lists every button and metric kind in the panel&#39;s order; on a PUT only the kinds named change (for example <code>{"InfoPanel": {"Metrics": [{"Kind": "OpenInterestChangePercent", "Enabled": true}], "Buttons": [{"Kind": "Linking", "Order": 0}]}}</code>). An open order book shows the change at once. A wrong value &rarr; <code>400</code> naming the field and the allowed values, nothing written. Not on the route (they change how the terminal trades): trailing stop, isolated leverage, smart leverage, multi-orders, cancel-orders-on-close, and the alert channels.</p>
       </div>
       <div class="form-grid">
         <div class="form-group">
@@ -3447,6 +3448,387 @@
     </div>
   </div>
 
+  <!-- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys -->
+  <div class="section-label">Settings pages</div>
+
+  <div class="docs" style="margin:8px 0 16px;">
+    <p>The pages <strong>Settings &rarr; General</strong> (&laquo;Общие&raquo;, Combo, Recording), <strong>Sound notifications</strong> and the <strong>hotkeys</strong> (read only). They are terminal-wide. A change is saved the way the page saves it, row by row, so open windows react exactly as to a change made on the page. A page that is already open shows the new values after it is reopened. Every field of a PUT is optional, every field is checked before the first one is saved, and the answer lists <code>changed</code> and the values each row allows (<code>allowed</code>). Names are accepted in any letter case.</p>
+  </div>
+
+  <!-- /api/settings/general (GET) -->
+  <div class="endpoint" id="ep-settings-general-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-general-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/general</span>
+      <span class="endpoint-desc">Settings &rarr; General (&laquo;Общие&raquo;) rows and their allowed values</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns every row of <strong>Settings &rarr; General &rarr; &laquo;Общие&raquo;</strong> as the page shows it, plus <code>allowed</code> and <code>readOnly</code>: <code>orderBookFps</code> (1&ndash;240), <code>magneticWindowEnabled</code>, <code>showPopupWhenClosingTerminal</code>, <code>showPopupWhenClosingWindowsAndTabs</code>, <code>showWarningWhenClosingWithActiveOrders</code> (MC-408: warn before closing with active orders or positions), <code>showTimeOnAllWindows</code>, <code>enableOrdersDragDrop</code>, <code>zoomPercentagePresets</code> / <code>zoomAbsolutePresets</code> (five numbers each, &ge; 0 / &ge; 1), <code>amountBarFillEdge</code> / <code>clusterBarFillEdge</code> (<code>Left</code> / <code>Right</code>), <code>showClusterChangePercent</code>, <code>tabStripPosition</code> / <code>openPositionPanelPosition</code> (<code>Top</code> / <code>Bottom</code>), <code>centeringMode</code> (<code>AllOrderBooks</code> / <code>ActiveWindowOnly</code>), <code>saveClusterDataLocally</code> and <code>allowShortOnSpotMarket</code> (read only). The version / update block and the API-key import and export are not part of the API.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsGeneralGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-general-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-general-get-status"></span>
+          <span class="response-time" id="resp-settings-general-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-general-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/general (PUT) -->
+  <div class="endpoint" id="ep-settings-general-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-general-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/general</span>
+      <span class="endpoint-desc">Change Settings &rarr; General rows (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any field of the GET above. Omitted fields keep their value; a field sent with its current value is not written. Every field is checked before anything is saved; each changed row is saved as the page saves it and open windows follow at once (the clock on every window, the close warning, the fill edges, the tab strip &hellip;). Returns the rows plus <code>changed</code>.</p><p><strong>Errors:</strong> unknown field, unknown name or a number out of range &rarr; <code>400</code> naming the field and the allowed values; <code>allowShortOnSpotMarket</code> in the body &rarr; <code>400</code> (read only: it changes which orders the terminal sends); nothing is written.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-settings-general-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"showWarningWhenClosingWithActiveOrders": true}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsGeneralPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-general-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-general-put-status"></span>
+          <span class="response-time" id="resp-settings-general-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-general-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/combo (GET) -->
+  <div class="endpoint" id="ep-settings-combo-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-combo-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/combo</span>
+      <span class="endpoint-desc">Settings &rarr; General &rarr; Combo rows, the exchange list and the allowed values</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>openIn</code> (<code>Window</code> / <code>WindowWithoutDock</code> / <code>Tab</code>), <code>defaultChart</code> (<code>TradingView</code> / <code>Regular</code>), <code>chartPosition</code> (<code>Bottom</code> / <code>Top</code> / <code>None</code>), <code>chartHeightPercent</code> (10&ndash;80), <code>windowHeight</code>, <code>orderBookWidth</code> (&ge; 0), <code>maxOrderBooksPerComboWindow</code> (3&ndash;100), <code>showComboChartHeader</code>, <code>showComboOrderBookHeader</code>, <code>linking</code> (<code>Separately</code> / <code>AllTogether</code>), <code>venueSelection</code> (<code>AllChecked</code> / <code>TopByTradesCount</code> / <code>TopByTurnover</code>), <code>venueMetricTimeFrame</code>, <code>topVenuesCount</code> (1&ndash;100) and <code>exchanges</code> &mdash; the page&#39;s exchange list in its order: <code>marketId</code>, <code>exchange</code>, <code>marketType</code>, <code>included</code>.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsComboGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-combo-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-combo-get-status"></span>
+          <span class="response-time" id="resp-settings-combo-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-combo-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/combo (PUT) -->
+  <div class="endpoint" id="ep-settings-combo-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-combo-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/combo</span>
+      <span class="endpoint-desc">Change Settings &rarr; Combo rows (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any field of the GET above. <code>exchanges</code> is a list of <code>{ "marketId": 3, "included": false }</code>; only the exchanges named change. The next combo window uses the new values. Returns the rows plus <code>changed</code>.</p><p><strong>Errors:</strong> unknown field, name, marketId or a number out of range &rarr; <code>400</code>, nothing written.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-settings-combo-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"maxOrderBooksPerComboWindow": 6}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsComboPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-combo-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-combo-put-status"></span>
+          <span class="response-time" id="resp-settings-combo-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-combo-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/recording (GET) -->
+  <div class="endpoint" id="ep-settings-recording-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-recording-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/recording</span>
+      <span class="endpoint-desc">Settings &rarr; General &rarr; Recording rows</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>recordingAvailable</code>, <code>framesPerSecond</code> (10&ndash;60), <code>quality</code> (<code>Low</code> / <code>Medium</code> / <code>High</code> / <code>Ultra</code>), <code>instantReplayBufferMinutes</code> (1&ndash;20), and read only: <code>outputFolder</code>, <code>recordMicrophone</code>, <code>microphone</code> (device id, <code>null</code> = the default microphone).</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsRecordingGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-recording-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-recording-get-status"></span>
+          <span class="response-time" id="resp-settings-recording-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-recording-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/recording (PUT) -->
+  <div class="endpoint" id="ep-settings-recording-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-recording-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/recording</span>
+      <span class="endpoint-desc">Change Settings &rarr; Recording rows (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>framesPerSecond</code>, <code>quality</code>, <code>instantReplayBufferMinutes</code>. It does not start or stop a recording. Returns the rows plus <code>changed</code>.</p><p><strong>Errors:</strong> <code>outputFolder</code>, <code>recordMicrophone</code> or <code>microphone</code> in the body &rarr; <code>400</code> (an API client never chooses where files go and never turns the microphone on); a value out of range &rarr; <code>400</code>; nothing is written.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-settings-recording-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"framesPerSecond": 25}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsRecordingPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-recording-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-recording-put-status"></span>
+          <span class="response-time" id="resp-settings-recording-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-recording-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/sounds (GET) -->
+  <div class="endpoint" id="ep-settings-sounds-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-sounds-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/sounds</span>
+      <span class="endpoint-desc">Settings &rarr; Sound notifications, per event</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>events</code>: one entry per event of the page (<code>Trade</code>, <code>SignalLevel</code>, <code>LargeAmount1</code>, <code>LargeAmount2</code>, <code>LargeAmountTicks</code>) with <code>allowRepeat</code>, <code>duration</code> (seconds, 1&ndash;60), <code>sound</code> (file name) and <code>custom</code> (a file the user picked on the page); <code>allowed.sound</code> lists the built-in sounds.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsSoundsGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-sounds-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-sounds-get-status"></span>
+          <span class="response-time" id="resp-settings-sounds-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-sounds-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/sounds (PUT) -->
+  <div class="endpoint" id="ep-settings-sounds-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-sounds-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/sounds</span>
+      <span class="endpoint-desc">Change sound notifications (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "events": [ { "event": "Trade", "allowRepeat": false }, { "event": "SignalLevel", "duration": 5, "sound": "ding.wav" } ] }</code>. Only the events and fields named change; the event&#39;s sound is replaced at once. Returns the events plus <code>changed</code> (the event names).</p><p><strong>Errors:</strong> unknown event, a duration out of range, or a sound that is not built in (a custom file is chosen on the page only) &rarr; <code>400</code>, nothing written.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-settings-sounds-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"events": [{"event": "Trade", "allowRepeat": false}, {"event": "SignalLevel", "duration": 5}]}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsSoundsPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-sounds-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-sounds-put-status"></span>
+          <span class="response-time" id="resp-settings-sounds-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-sounds-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/hotkeys (GET) -->
+  <div class="endpoint" id="ep-settings-hotkeys-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-hotkeys-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/hotkeys</span>
+      <span class="endpoint-desc">The hotkeys of the three pages (read only)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>common</code>, <code>orderBook</code> and <code>chart</code>: every action of the page, in its order, as <code>{ "action": "CancelAllOrders", "binding": "Ctrl+X" | null, "bound": true | false }</code>, and <code>writable: false</code>. No route writes a hotkey: a wrong binding is an unintended trading action. The user sets them on Settings &rarr; Hotkeys.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendSettingsHotkeysGet()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-settings-hotkeys-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-settings-hotkeys-get-status"></span>
+          <span class="response-time" id="resp-settings-hotkeys-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-settings-hotkeys-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MC-1129: quick layout, combo chart, order book replay -->
+  <div class="section-label">Quick layout, combo chart, replay</div>
+
+  <div class="docs" style="margin:8px 0 16px;">
+    <p>Three terminal actions over the API, each doing what its button does: the &laquo;+&raquo; menu's <strong>quick layout</strong> (a tab of N&times;M empty order books, optionally a linked chart per book), the order book's <strong>&laquo;Open combo chart&raquo;</strong> (one window with 4 charts of one coin) and the order book's <strong>History replay</strong> (a recorded period played over an open book with its player bar). Nothing here places, moves or cancels an order; a replay's paper trading is not reachable through the API. Every field is checked before anything opens; an unknown body field is <code>400</code>. Times are Unix milliseconds or ISO 8601 (UTC unless a zone is named).</p>
+  </div>
+
+  <!-- /api/ui/quick-layouts (POST) -->
+  <div class="endpoint" id="ep-quick-layouts">
+    <div class="endpoint-header" onclick="toggle('ep-quick-layouts')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/quick-layouts</span>
+      <span class="endpoint-desc">Open a quick layout (grid of empty order books)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>rows</code></td><td>integer</td><td>yes</td><td>1&ndash;4, the picker's rows.</td></tr>
+          <tr><td><code>columns</code></td><td>integer</td><td>yes</td><td>1&ndash;20, the picker's columns.</td></tr>
+          <tr><td><code>withCharts</code></td><td>boolean</td><td>no</td><td>Each book with its own linked chart. Omitted &rarr; the saved &laquo;With charts&raquo; choice of the picker; the route never changes that saved value.</td></tr>
+          <tr><td><code>windowId</code></td><td>integer</td><td>no</td><td>An open workspace window (<code>GET /api/ui/state</code>): the grid becomes a new tab there. Omitted &rarr; a new workspace window, placed and sized as the menu's &laquo;new window&raquo; item does.</td></tr>
+          <tr><td><code>tabName</code></td><td>string</td><td>no</td><td>Omitted &rarr; the menu's name (<code>Tab N</code>).</td></tr>
+        </table>
+        <p>Answer: <code>{ windowId, tabId, tabName, newWindow, rows, columns, withCharts, cells[] }</code>, each cell <code>{ row, column, orderBook, chart }</code> in grid order (row by row, 0-based); <code>orderBook</code> and <code>chart</code> are document <code>externalId</code>s (<code>chart</code> is <code>null</code> without charts). Fill a book with <code>PUT /api/ui/documents/{externalId}/ticker</code>; its linked chart follows.</p>
+        <p><strong>Errors:</strong> <code>rows</code> / <code>columns</code> missing or out of range &rarr; <code>400</code> with <code>field</code> and <code>limits</code>; an empty <code>tabName</code> &rarr; <code>400</code>; a <code>windowId</code> that is not an open workspace window &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/combo-charts (POST) -->
+  <div class="endpoint" id="ep-combo-charts">
+    <div class="endpoint-header" onclick="toggle('ep-combo-charts')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/combo-charts</span>
+      <span class="endpoint-desc">Open a combo chart (4 charts of one coin)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "connectionId": 1, "ticker": "BTCUSDT" }</code>, both required. Opens what the order book's &laquo;Open combo chart&raquo; button opens: one window, one tab named after the ticker, 4 charts on their remembered timeframes, at the remembered size. Answer: <code>{ windowId, tabId, connectionId, ticker, charts[] }</code> &mdash; the 4 charts' <code>externalId</code>s in slot order. <code>GET /api/ui/state</code> marks the window with <code>isComboChart: true</code>.</p>
+        <p><strong>Errors:</strong> a field missing or a ticker the connection does not have &rarr; <code>400</code>; a connection that is not open &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/replay/availability (GET) -->
+  <div class="endpoint" id="ep-replay-availability">
+    <div class="endpoint-header" onclick="toggle('ep-replay-availability')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/replay/availability</span>
+      <span class="endpoint-desc">Is the market recorded, and which periods</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p><code>?Ticker=BTCUSDT&amp;From=&hellip;&amp;To=&hellip;</code>; <code>From</code> / <code>To</code> optional (omitted: the last 31 days up to now; at most 93 days). Answer for a recorded market: <code>{ connectionId, ticker, supported: true, from, to, minLengthMs, maxLengthMs, speeds[], hours[], periods[] }</code> &mdash; <code>hours</code> are the starts of the recorded hours the replay picker offers, <code>periods</code> the runs of consecutive recorded hours <code>{ from, to }</code>, never past now. A market the replay does not record: <code>{ connectionId, ticker, supported: false, reason }</code>.</p>
+        <p><strong>Errors:</strong> no <code>Ticker</code>, a bad time or range, an unknown ticker &rarr; <code>400</code>; a connection that is not open &rarr; <code>404</code>; the replay service unreachable &rarr; <code>502</code> with the picker's line &laquo;Recorded days unavailable: &hellip;&raquo;.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/replay (POST) -->
+  <div class="endpoint" id="ep-replay-start">
+    <div class="endpoint-header" onclick="toggle('ep-replay-start')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/replay</span>
+      <span class="endpoint-desc">Start a replay on an open order book</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "from": &hellip;, "to": &hellip;, "speed": 1, "autoPlay": true }</code>. Does what the replay picker's Play does on that book: the book shows the replay with its player bar (a replay already shown there is replaced). <code>from</code> / <code>to</code> required, 1 minute to 24 hours, not in the future; <code>speed</code> one of <code>0.25, 0.5, 1, 2, 4, 10</code> (default 1); <code>autoPlay</code> default <code>true</code> = it plays once downloaded, <code>false</code> = paused at the start. Answer: the replay state (below).</p>
+        <p><strong>Errors:</strong> a bad field &rarr; <code>400</code> with <code>field</code> (and <code>allowed</code> for <code>speed</code>); a chart, or a book without the History button (no ticker, a market the replay does not record) &rarr; <code>400</code>; a period with no recorded hour &rarr; <code>400</code> &laquo;Nothing recorded in this range&raquo;; an unknown document &rarr; <code>404</code>; a book on a tab not shown yet &rarr; <code>404</code> (activate its tab).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/replay (GET) -->
+  <div class="endpoint" id="ep-replay-status">
+    <div class="endpoint-header" onclick="toggle('ep-replay-status')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/replay</span>
+      <span class="endpoint-desc">Replay state, time, speed, period</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The replay state, as its player bar shows it (it follows clicks on the bar too): <code>{ state, reason, time, speed, from, to, progress }</code>. <code>state</code>: <code>loading</code> (downloading; <code>progress</code> 0&ndash;1), <code>playing</code>, <code>paused</code>, <code>ended</code> (paused at the end), <code>failed</code> (<code>reason</code> is the bar's line, e.g. &laquo;Nothing recorded in this range&raquo; or &laquo;Replay failed: &hellip;&raquo;). <code>time</code> is the replay clock; times in Unix milliseconds.</p>
+        <p><strong>Errors (the same on status, control and stop):</strong> no replay on that book &rarr; <code>409</code>; an unknown document or a book not shown &rarr; <code>404</code>; a chart &rarr; <code>400</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/replay/control (POST) -->
+  <div class="endpoint" id="ep-replay-control">
+    <div class="endpoint-header" onclick="toggle('ep-replay-control')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/replay/control</span>
+      <span class="endpoint-desc">Play / pause, speed, seek</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any of <code>{ "playing": true|false, "speed": 2, "seek": &hellip; }</code>, at least one. The same as the bar's play / pause button, its speed menu (<code>0.25, 0.5, 1, 2, 4, 10</code>) and a click on its strip; <code>seek</code> must be inside the period. Answer: the replay state after the change. While the period still downloads the bar takes no command: <code>409</code> with the state.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/replay/stop (POST) -->
+  <div class="endpoint" id="ep-replay-stop">
+    <div class="endpoint-header" onclick="toggle('ep-replay-stop')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/replay/stop</span>
+      <span class="endpoint-desc">Close the replay (the book is live again)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The bar's close button: the bar is gone, the replay is freed and the book shows the live market again. Answer: <code>{ stopped: true, externalId }</code>.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Notifications -->
   <div class="section-label">Notifications</div>
 
@@ -3572,6 +3954,7 @@
           <tr><td><code>geometry</code></td><td>object</td><td>no</td><td><code>{ top, left, width, height, isFullScreen, pinOnTop, isTopBarHidden }</code>. <code>pinOnTop</code> is nullable (tri-state in the model).</td></tr>
           <tr><td><code>monitor</code></td><td>integer</td><td><strong>always null</strong></td><td>Would be computed from geometry vs the screen list, but screen enumeration lives in a UI assembly the API does not reference; no dispatcher-safe helper is reachable, so this is reported as <code>null</code> (pre-authorized fallback).</td></tr>
           <tr><td><code>tabs</code></td><td>array</td><td>no</td><td>The window's tabs (see below).</td></tr>
+          <tr><td><code>isComboChart</code></td><td>boolean</td><td>absent</td><td>MC-1129: <code>true</code> on a combo chart window (&laquo;Open combo chart&raquo;, <code>POST /api/ui/combo-charts</code>); absent on every other window.</td></tr>
         </table>
 
         <h3>Tab</h3>
@@ -4921,12 +5304,16 @@
         <tr><td><code>GET/POST/PUT/DELETE /api/connections/{id}/user-levels</code></td><td>Read, create, modify (in place) and delete user (plain) levels for a ticker</td></tr>
         <tr><td><code>GET/PUT/POST/DELETE /api/connections/{id}/annotations</code></td><td>Read all three chart-annotation lists, replace a list (PUT), append one (POST) or delete by index / clear all &mdash; addressed by zero-based list index</td></tr>
         <tr><td><code>GET/PUT /api/chart-settings</code></td><td>Read, and partially update, the rows of Settings &rarr; Chart &mdash; the open-interest pane (<code>openInterestDisplayMode</code>), timeframes, volume, levels, trades and orders on charts, magnet, automatic levels</td></tr>
+        <tr><td><code>GET/PUT /api/settings/general</code>, <code>GET/PUT /api/settings/combo</code>, <code>GET/PUT /api/settings/recording</code>, <code>GET/PUT /api/settings/sounds</code></td><td>Read, and partially update, the Settings pages General (&laquo;Общие&raquo;, the close warning with active orders among them), Combo, Recording and Sound notifications &mdash; saved and applied as on the page; <code>allowShortOnSpotMarket</code>, the recording folder and the microphone are read only</td></tr>
+        <tr><td><code>GET /api/settings/hotkeys</code></td><td>Every hotkey action of the common, order book and chart pages with its key or <code>bound: false</code> (read only: no route writes a hotkey)</td></tr>
         <tr><td><code>POST /api/notifications</code></td><td>Inject a custom row into the notification feed (all fields optional, arbitrary event type)</td></tr>
         <tr><td><code>GET /api/ui/state</code></td><td>Full read-only inventory of the open UI: windows, tabs, order-book/chart documents and standalone charts (rebuilt from the saved layout)</td></tr>
         <tr><td><code>GET /api/ui/windows/{windowId}</code></td><td>The same inventory object for one window; unknown id &rarr; 404</td></tr>
         <tr><td><code>POST /api/ui/windows</code></td><td>Open a terminal window at a requested place/size (and monitor); omitted geometry &rarr; today's default placement</td></tr>
         <tr><td><code>PUT /api/ui/documents/{externalId}/link-number</code></td><td>Set one panel's link (binding-group) number; unknown document &rarr; 404</td></tr>
         <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>Re-point one addressed panel (any book or chart: linked, unlinked or empty) to a different market, as a manual pick does</td></tr>
+        <tr><td><code>POST /api/ui/quick-layouts</code>, <code>POST /api/ui/combo-charts</code></td><td>Open a quick layout (a grid of empty order books, optionally with linked charts) or a combo chart (4 charts of one coin), as their buttons do</td></tr>
+        <tr><td><code>GET /api/connections/{connectionId}/replay/availability</code>, <code>POST/GET /api/ui/documents/{externalId}/replay</code>, <code>POST &hellip;/replay/control</code>, <code>POST &hellip;/replay/stop</code></td><td>Order book replay: the recorded periods, then start, read, play / pause / speed / seek and close a replay on an open book</td></tr>
       </table>
 
       <h3>WebSocket streaming</h3>
@@ -5785,6 +6172,96 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
       showResponse('chart-settings-put', status, statusClass(status), data, ms);
     } catch (e) {
       showResponse('chart-settings-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  // --- Settings pages (MC-1132) ---
+  async function sendSettingsGeneralGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/general');
+      showResponse('settings-general-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-general-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsGeneralPut() {
+    const bodyText = document.getElementById('f-settings-general-put-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', '/api/settings/general', body);
+      showResponse('settings-general-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-general-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsComboGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/combo');
+      showResponse('settings-combo-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-combo-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsComboPut() {
+    const bodyText = document.getElementById('f-settings-combo-put-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', '/api/settings/combo', body);
+      showResponse('settings-combo-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-combo-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsRecordingGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/recording');
+      showResponse('settings-recording-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-recording-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsRecordingPut() {
+    const bodyText = document.getElementById('f-settings-recording-put-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', '/api/settings/recording', body);
+      showResponse('settings-recording-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-recording-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsSoundsGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/sounds');
+      showResponse('settings-sounds-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-sounds-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsSoundsPut() {
+    const bodyText = document.getElementById('f-settings-sounds-put-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', '/api/settings/sounds', body);
+      showResponse('settings-sounds-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-sounds-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendSettingsHotkeysGet() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/settings/hotkeys');
+      showResponse('settings-hotkeys-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('settings-hotkeys-get', 'ERR', 'status-net', e.message, 0);
     }
   }
 
