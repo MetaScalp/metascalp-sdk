@@ -2714,6 +2714,8 @@
         (<code>columnSettings[]</code>, <code>columnFilters[]</code>, <code>marketFilters[]</code>,
         <code>coinTags[]</code>, <code>numberOfRows</code>, <code>activeFilter</code>, the new-coin flags,
         <code>oneRowPerCoin</code> (MC-1130: &laquo;one row per coin&raquo; of a window with several checked templates, read from the first one; a PUT without it keeps the stored value),
+        <code>quotes</code> + <code>quotesOtherAll</code> (MC-1188: the &laquo;Котировки&raquo; row &mdash; upper-case quote list and &laquo;every quote but USDT / USDC&raquo;; both <code>null</code> = untouched, the template sends no quote filter; a PUT without <code>quotesOtherAll</code> keeps the stored selection),
+        <code>marketFilters[]</code> states <code>marginState</code>, <code>coinmState</code>, <code>optionsState</code>, <code>usdcState</code>, <code>cryptoState</code>, <code>currencyState</code> (MC-1188, 0 none / 1 include / 2 exclude),
         &hellip;). The synthetic <code>Default</code> template (id <code>-1</code>) is always first.</p>
       </div>
       <div class="actions-row">
