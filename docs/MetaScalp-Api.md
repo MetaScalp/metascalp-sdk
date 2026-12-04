@@ -2430,6 +2430,14 @@ All order book settings endpoints require a valid `{ConnectionId}` in the URL pa
 > If none is open → **`409`** (open the order book so the conversion has a live price); unknown ticker →
 > `404`. **Nothing is written in either case.**
 
+> **Working volumes in percent (third set).** `tradeAmountPercent1..5` are a percent of the account balance WITHOUT
+> leverage (defaults `100 / 50 / 25 / 10 / 5`; a value never set reads back as its default). They are unitless: never
+> converted by price or currency and never paired with the coin fields. At order send time the terminal computes
+> `usd = total balance × percent / 100` and sizes the order exactly like a USD working volume. PUT: each value `> 0`
+> with at most one decimal place, no upper limit (`300` is valid with leverage); `selectedTradeAmountPercentIndex`
+> is `1..5`. `tradeAmountType` reads and takes the panel mode: `Currency`, `Coin` or `Percent`. A bad value answers
+> `400` and writes nothing.
+
 #### Get Order Book Settings
 
 Returns all order book settings for a specific ticker on a connection.
@@ -2614,6 +2622,8 @@ Content-Type: application/json
 |-----------|---------------|
 | Missing ticker | `Query parameter 'Ticker' is required` |
 | Invalid enum value | `Invalid ShowRuler value: 'X'` |
+| Percent working volume not `> 0` or with two decimals | `Invalid TradeAmountPercent1 value: '12.34' (must be > 0 with at most one decimal place)` |
+| Percent slot outside `1..5` | `Invalid SelectedTradeAmountPercentIndex value: '6' (must be 1..5)` |
 | No settings found | `No order book settings found for this ticker` |
 
 **Examples:**
