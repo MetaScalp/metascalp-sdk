@@ -3569,7 +3569,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Returns <code>openIn</code> (<code>Window</code> / <code>WindowWithoutDock</code> / <code>Tab</code>), <code>defaultChart</code> (<code>TradingView</code> / <code>Regular</code>), <code>chartPosition</code> (<code>Bottom</code> / <code>Top</code> / <code>None</code>), <code>chartHeightPercent</code> (10&ndash;80), <code>windowHeight</code>, <code>orderBookWidth</code> (&ge; 0), <code>maxOrderBooksPerComboWindow</code> (3&ndash;100), <code>showComboChartHeader</code>, <code>showComboOrderBookHeader</code>, <code>linking</code> (<code>Separately</code> / <code>AllTogether</code>), <code>venueSelection</code> (<code>AllChecked</code> / <code>TopByTradesCount</code> / <code>TopByTurnover</code>), <code>venueMetricTimeFrame</code>, <code>topVenuesCount</code> (1&ndash;100) and <code>exchanges</code> &mdash; the page&#39;s exchange list in its order: <code>marketId</code>, <code>exchange</code>, <code>marketType</code>, <code>included</code>.</p>
+        <p>Returns <code>openIn</code> (<code>Window</code> / <code>WindowWithoutDock</code> / <code>Tab</code>), <code>defaultChart</code> (<code>TradingView</code> / <code>Regular</code> / <code>Lightweight</code>), <code>chartPosition</code> (<code>Bottom</code> / <code>Top</code> / <code>None</code>), <code>chartHeightPercent</code> (10&ndash;80), <code>windowHeight</code>, <code>orderBookWidth</code> (&ge; 0), <code>maxOrderBooksPerComboWindow</code> (3&ndash;100), <code>showComboChartHeader</code>, <code>showComboOrderBookHeader</code>, <code>linking</code> (<code>Separately</code> / <code>AllTogether</code>), <code>venueSelection</code> (<code>AllChecked</code> / <code>TopByTradesCount</code> / <code>TopByTurnover</code>), <code>venueMetricTimeFrame</code>, <code>topVenuesCount</code> (1&ndash;100) and <code>exchanges</code> &mdash; the page&#39;s exchange list in its order: <code>marketId</code>, <code>exchange</code>, <code>marketType</code>, <code>included</code>.</p>
       </div>
       <div class="actions-row">
         <button class="btn btn-primary" onclick="sendSettingsComboGet()">Send Request</button>
@@ -4051,7 +4051,7 @@
         <table>
           <tr><th>Field</th><th>Type</th><th>Nullable</th><th>Description</th></tr>
           <tr><td><code>timeFrame</code></td><td>string</td><td>no</td><td>Chart time frame enum name (<code>None</code>, <code>M1</code>, &hellip;).</td></tr>
-          <tr><td><code>engine</code></td><td>string</td><td>no</td><td>Chart engine: <code>Regular</code> or <code>TradingView</code>.</td></tr>
+          <tr><td><code>engine</code></td><td>string</td><td>no</td><td>Chart engine: <code>Regular</code>, <code>TradingView</code> or <code>Lightweight</code> (TradingView Lightweight Charts, MC-1195: a combo opened with <code>defaultChart</code> <code>Lightweight</code>).</td></tr>
           <tr><td><code>xVisibleRangeDiff</code></td><td>integer</td><td>no</td><td>Visible x-range span.</td></tr>
           <tr><td><code>pinMarketType</code></td><td>boolean</td><td>no</td><td>Whether the market type is pinned.</td></tr>
           <tr><td><code>geometry</code></td><td>object</td><td>yes</td><td>Own window geometry for <strong>standalone</strong> charts; <code>null</code> for charts docked inside a tab.</td></tr>

@@ -597,7 +597,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/general", rows)
 
     async def get_combo_settings(self) -> dict:
-        """Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
+        """Settings -> General -> Combo: where a combo opens, its chart (defaultChart: TradingView / Regular / Lightweight), sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
 
         Rows as the page shows them plus "allowed".
         """
