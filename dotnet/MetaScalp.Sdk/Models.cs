@@ -774,6 +774,16 @@ public class OrderBookSettingsDto
 {
     // Trading
     public bool? NotificationTradeHasBeenMade { get; set; }
+    /// <summary>The mode button under the book: "Currency", "Coin" or "Percent".</summary>
+    public string? TradeAmountType { get; set; }
+    /// <summary>Working volumes in percent of the balance WITHOUT leverage (&gt; 0, one decimal, no upper limit; defaults 100/50/25/10/5).</summary>
+    public decimal? TradeAmountPercent1 { get; set; }
+    public decimal? TradeAmountPercent2 { get; set; }
+    public decimal? TradeAmountPercent3 { get; set; }
+    public decimal? TradeAmountPercent4 { get; set; }
+    public decimal? TradeAmountPercent5 { get; set; }
+    /// <summary>The selected percent slot, 1..5.</summary>
+    public int? SelectedTradeAmountPercentIndex { get; set; }
     public int? OrderTypeDefault { get; set; }
     public decimal? DefaultOrderCoin { get; set; }
     public decimal? DefaultOrderUsd { get; set; }

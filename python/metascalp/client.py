@@ -479,6 +479,9 @@ class MetaScalpClient:
         ``ShowSlTpPnl=True`` shows the expected PnL in $ under the stop-loss and take-profit labels.
         ``SignalLevelTriggerSource="TradePrice" | "BestBidAsk"`` is what triggers this instrument's signal
         levels (a row never changed reports TradePrice; any other value -> HTTP 400).
+        Working volumes in percent of the balance WITHOUT leverage: ``TradeAmountPercent1`` .. ``TradeAmountPercent5``
+        (> 0, one decimal, no upper limit; defaults 100/50/25/10/5), ``SelectedTradeAmountPercentIndex`` (1..5) and
+        ``TradeAmountType="Currency" | "Coin" | "Percent"`` (the mode button under the book); a bad value -> HTTP 400.
         """
         return await self._put(
             f"/api/connections/{connection_id}/orderbook-settings?Ticker={ticker}",
