@@ -52,7 +52,7 @@ Use HTTP to discover connections, query data, and execute trades:
 | `POST /api/notifications` | Inject a custom row into the notification feed |
 | `GET /api/ui/state` | Full read-only inventory of the open UI (windows, tabs, documents) |
 | `GET /api/ui/windows/{windowId}` | The same inventory object for one window |
-| `POST /api/ui/windows` | Open a terminal window of a given type at an explicit place/size/monitor |
+| `POST /api/ui/windows` | Open a terminal window of a given type at an explicit place/size/monitor (charts: `chart` and `tradingViewChart` only; a Lightweight chart opens only in a combo with `defaultChart` `Lightweight`) |
 | `POST /api/ui/windows/{windowId}/close` | Close one terminal window through the app's own close path |
 | `POST /api/ui/windows/{windowId}/activate` | Bring one terminal window to the front |
 | `PUT /api/ui/documents/{externalId}/link-number` | Set one panel's link (binding-group) number |
@@ -1847,7 +1847,7 @@ GET http://127.0.0.1:{port}/api/ui/state
 | Field | Type | Nullable | Description |
 |-------|------|----------|-------------|
 | `timeFrame` | string | no | Chart time frame enum name (`None`, `M1`, …). |
-| `engine` | string | no | Chart engine: `Regular` or `TradingView`. |
+| `engine` | string | no | Chart engine: `Regular`, `TradingView` or `Lightweight` (TradingView Lightweight Charts, MC-1195: a combo opened with `defaultChart` `Lightweight`). |
 | `xVisibleRangeDiff` | integer | no | Visible x-range span. |
 | `pinMarketType` | boolean | no | Whether the market type is pinned. |
 | `geometry` | object | yes | Own window geometry for standalone charts; `null` for charts docked inside a tab. |
@@ -3168,7 +3168,7 @@ edges, tab strip …). Answers: the rows + `changed` (PUT) + `allowed` (+ `readO
 | Route | Rows | Read only |
 |---|---|---|
 | `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally` | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
-| `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
+| `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular` / `Lightweight`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
 | `GET/PUT /api/settings/recording` | `framesPerSecond` (10–60), `quality` (`Low` / `Medium` / `High` / `Ultra`), `instantReplayBufferMinutes` (1–20) | `outputFolder`, `recordMicrophone`, `microphone` (a PUT naming one → `400`) |
 | `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`), `allowRepeat`, `duration` (1–60 s), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |
 | `GET /api/settings/hotkeys` | `common`, `orderBook`, `chart`: `[{"action": "cancel_all_orders", "binding": "O", "bound": true}]`, `writable: false` | everything — no write route |

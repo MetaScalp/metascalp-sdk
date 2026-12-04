@@ -467,7 +467,7 @@ export class MetaScalpClient {
     return this.put('/api/settings/general', update);
   }
 
-  /** Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus `allowed`. */
+  /** Settings -> General -> Combo: where a combo opens, its chart (defaultChart: TradingView / Regular / Lightweight), sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus `allowed`. */
   async getComboSettings(): Promise<SettingsPageResponse> {
     return this.get('/api/settings/combo');
   }
