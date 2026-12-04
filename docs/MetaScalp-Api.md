@@ -2980,7 +2980,9 @@ GET http://127.0.0.1:{port}/api/appearance/themes/{themeId}/text-styles
 Returns `{ themeId, textStyles[] }`, one row per «Шрифты» row: `{ element, group, label, size, bold, italic, color,
 hasStyle }`. `group` is `orderBook`, `tapeClusters`, `windows` or `charts`; `size` / `bold` / `italic` are the
 effective values. The info-panel rows' `color` is that metric's colour and large volume level 1 / 2 show the
-level's colour, as on the page. The two chip-background rows have `hasStyle: false` (colour only).
+level's colour, as on the page. The four chip-background rows
+(`OrderBookLimitOrderChipBackgroundBuy` / `Sell`, `OrderBookStopOrderChipBackgroundBuy` / `Sell`) have `hasStyle: false`
+(colour only); not set, they show the side colour (buy = profit, sell = loss) the chips wear.
 
 #### Update Theme Text Styles
 
