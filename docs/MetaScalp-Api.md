@@ -2980,7 +2980,11 @@ GET http://127.0.0.1:{port}/api/appearance/themes/{themeId}/text-styles
 Returns `{ themeId, textStyles[] }`, one row per «Шрифты» row: `{ element, group, label, size, bold, italic, color,
 hasStyle }`. `group` is `orderBook`, `tapeClusters`, `windows` or `charts`; `size` / `bold` / `italic` are the
 effective values. The info-panel rows' `color` is that metric's colour and large volume level 1 / 2 show the
-level's colour, as on the page. The two chip-background rows have `hasStyle: false` (colour only).
+level's colour, as on the page. The four chip-background rows (`OrderBookLimitOrderChipBackgroundBuy` / `Sell`,
+`OrderBookStopOrderChipBackgroundBuy` / `Sell`) have `hasStyle: false` (colour only); not set, they show the side colour
+(buy = profit, sell = loss). `OrderBookSelectedVolumeBackground` (MC-1184, «Фон выбранного объёма», right under
+`OrderBookVolumeButtons`) is the plaque of the selected working volume: colour only; not set, it shows the theme highlight
+colour the plaque wears today.
 
 #### Update Theme Text Styles
 
@@ -2991,7 +2995,7 @@ Content-Type: application/json
 
 Body `{ "textStyles": { "<element>": { "size": 8-20, "bold": true, "italic": false, "color": "#RRGGBB" }, ... } }`;
 every field is optional, at least one per element. A value equal to the element's default is stored as «not set»,
-as on the page. A chip-background row takes `color` only (`size` / `bold` / `italic` → `400`). Returns the whole
+as on the page. A colour-only row (`hasStyle: false`) takes `color` only (`size` / `bold` / `italic` → `400`). Returns the whole
 `{ themeId, textStyles[] }`.
 
 ```json
