@@ -3353,7 +3353,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Returns <code>{ themeId, textStyles[] }</code>; each row is <code>{ element, group, label, size, bold, italic, color, hasStyle }</code> &mdash; the effective values. <code>group</code> is <code>orderBook</code>, <code>tapeClusters</code>, <code>windows</code> or <code>charts</code>. The two chip-background rows have <code>hasStyle: false</code> (colour only).</p>
+        <p>Returns <code>{ themeId, textStyles[] }</code>; each row is <code>{ element, group, label, size, bold, italic, color, hasStyle }</code> &mdash; the effective values. <code>group</code> is <code>orderBook</code>, <code>tapeClusters</code>, <code>windows</code> or <code>charts</code>. The four chip-background rows (<code>OrderBookLimitOrderChipBackgroundBuy</code> / <code>Sell</code>, <code>OrderBookStopOrderChipBackgroundBuy</code> / <code>Sell</code>) have <code>hasStyle: false</code> (colour only); not set, they show the side colour (buy = profit, sell = loss) the chips wear. <code>OrderBookSelectedVolumeBackground</code> (MC-1184, &laquo;Фон выбранного объёма&raquo;, right under <code>OrderBookVolumeButtons</code>) is the plaque of the selected working volume: colour only; not set, it shows the theme highlight colour the plaque wears today.</p>
       </div>
       <div class="form-grid">
         <div class="form-group">
