@@ -2490,6 +2490,8 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/orderbook-settings?Ti
     "FullDepth": true,
     "TicksLargeAmount": 0.0,
     "TicksLargeAmountUsd": 0.0,
+    "TicksRemoveBelowAmount": 0.0,
+    "TicksRemoveBelowAmountUsd": 0.0,
     "SizeType": "Coin",
     "NotificationTradeHasBeenMadeTicks": false,
     "ShowExecutedOrders": true,
@@ -2563,6 +2565,8 @@ Settings field reference:
 |-------|------|-------------|
 | `TicksLargeAmount` | decimal | Large tick highlight threshold (base asset) |
 | `TicksLargeAmountUsd` | decimal | Large tick highlight threshold (USD) |
+| `TicksRemoveBelowAmount` | decimal | «Удалять тики объёмом менее» (base asset, ≥ 0, default `0` = off): a trade whose tape volume — after `AddingTicksForAPeriod` merged it — is below it never enters the tape and does not move it. Applies while the book shows coin sizes. Only the tape: clusters, Big-Tick alerts, Time & Sales and `trade_update` still carry every trade |
+| `TicksRemoveBelowAmountUsd` | decimal | The same threshold in USD (≥ 0, default `0` = off); applies while the book shows USD sizes |
 | `NotificationTradeHasBeenMadeTicks` | boolean | Notify on large ticks |
 | `ShowExecutedOrders` | boolean | Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default `true`; absent behaves as `true` |
 
