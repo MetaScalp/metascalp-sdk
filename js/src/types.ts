@@ -652,6 +652,10 @@ export interface OrderBookSettings {
     // Ticks
     ticksLargeAmount?: number;
     ticksLargeAmountUsd?: number;
+    /** «Удалять тики объёмом менее», coin: a trade below it never enters the tape and does not move it (>= 0; 0 = off). Applies while the book shows coin sizes. */
+    ticksRemoveBelowAmount?: number;
+    /** «Удалять тики объёмом менее», USD: the same threshold in USD (>= 0; 0 = off). Applies while the book shows USD sizes. */
+    ticksRemoveBelowAmountUsd?: number;
     sizeType?: string;
     notificationTradeHasBeenMadeTicks?: boolean;
     /** Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on. */

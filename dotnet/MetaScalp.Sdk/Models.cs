@@ -825,6 +825,10 @@ public class OrderBookSettingsDto
     // Ticks
     public decimal? TicksLargeAmount { get; set; }
     public decimal? TicksLargeAmountUsd { get; set; }
+    /// <summary>«Удалять тики объёмом менее», coin: a trade below it never enters the tape and does not move it (≥ 0; 0 = off). Applies while the book shows coin sizes.</summary>
+    public decimal? TicksRemoveBelowAmount { get; set; }
+    /// <summary>«Удалять тики объёмом менее», USD: the same threshold in USD (≥ 0; 0 = off). Applies while the book shows USD sizes.</summary>
+    public decimal? TicksRemoveBelowAmountUsd { get; set; }
     public string? SizeType { get; set; }
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
     /// <summary>Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on.</summary>

@@ -2490,6 +2490,8 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/orderbook-settings?Ti
     "FullDepth": true,
     "TicksLargeAmount": 0.0,
     "TicksLargeAmountUsd": 0.0,
+    "TicksRemoveBelowAmount": 0.0,
+    "TicksRemoveBelowAmountUsd": 0.0,
     "SizeType": "Coin",
     "NotificationTradeHasBeenMadeTicks": false,
     "ShowExecutedOrders": true,
@@ -2537,6 +2539,7 @@ Settings field reference:
 | `AmountBarFillMode`, `ClusterBarFillMode` | string | `"Manual"` / `"Automatic"`; with `AutomaticFillLargeOrdersCount` (≥ 1), `AutomaticFillMultiplicationFactor`, `ClusterAutomaticFillMultiplicationFactor` (≥ 0) |
 | `TicksDisplayMode`, `SmoothTicksUpdateSpeed` | string, int | `"Standard"` / `"Smooth"`; speed 2–20 |
 | `HighlightTicksLargeAmount`, `ShowLiquidations`, `LiquidationsMinAmount`, `LiquidationsMinAmountUsd` | boolean, decimal | Tape: large-trade highlight, liquidations and their minimum size (≥ 0) |
+| `TicksRemoveBelowAmount`, `TicksRemoveBelowAmountUsd` | decimal | «Удалять тики объёмом менее» coin / USD (≥ 0, default `0` = off). A trade whose tape volume (after `AddingTicksForAPeriod` merged it) is below the threshold never enters the tape and does not move it. The coin row applies while the book shows coin sizes, the USD row otherwise. Only the tape: clusters, Big-Tick alerts, Time & Sales and the `trade_update` stream still carry every trade |
 | `ClusterDataDisplayMode`, `StretchLevelsAcrossClusters`, `StretchHoverToClusters`, `ClusterVisibleColumns`, `CustomClusterTimeFrames` | string, boolean, int, string[] | `"Sum"` / `"Delta"` / `"BuyXSell"`; columns 1–100; up to 10 own timeframes such as `"15s"`, `"2m"`, `"2h"` |
 | `MaxDigitsInPriceScale`, `ShowIndexPrice`, `ShowLiquidationPrice`, `Show24hPriceChangePercent`, `ShowMarketDataPing`, `ShowMaxPositionSize` | int, boolean | Price digits 1–15 (`0` = nothing cut) and what the book shows |
 | `UseLargeAmountDetectionArea` | boolean | Use price range for large amount detection |

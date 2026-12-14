@@ -471,6 +471,8 @@ class MetaScalpClient:
 
         Any settings key is passed straight through, e.g.
         ``ShowExecutedOrders=False`` hides the tape's executed-order overlay (fill chips + position-size chip);
+        ``TicksRemoveBelowAmount`` / ``TicksRemoveBelowAmountUsd`` (>= 0, 0 = off) is "Удалять тики объёмом менее"
+        coin / USD: a trade below it never enters the tape and does not move it (coin row for coin sizes, USD otherwise);
         ``AutoCenterThreshold=5`` sets auto-centering (whole 0..10, 0 = off; outside the range -> HTTP 400).
         The legacy ``Autoscroll`` still works: False sets the threshold to 0, True while it is 0 sets the default.
         Large volume levels 3 and 4 are ``LargeAmount3`` / ``LargeAmount4`` (coins), ``LargeAmountUsd3`` /
