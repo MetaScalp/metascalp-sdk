@@ -3081,6 +3081,7 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
 | `showUserLevels`, `showSignalLevels` | bool | User levels and signal levels on charts |
 | `showTradesOnAllCharts`, `showOrdersOnAllCharts` | bool | Own trades and own orders on every chart |
 | `showPercentFromCurrentPrice` | bool | Percent from the current price at the crosshair |
+| `clusterChartsEnabled` | bool | «Включить кластерные графики»: zoomed-in candles of the Meta and TradingView charts show the volume per price row inside them, as the order book clusters of the instrument (default `false`) |
 | `magnetEnabled`, `magnetMode` | bool, `Weak` / `Medium` / `Strong` | Drawing magnet |
 | `openChartFromOrderBook` | `SeparateWindow` / `Docked` | Where a chart opened from an order book goes |
 | `chartOrderManagement`, `confirmChartOrderActions` | `Off` / `On`, bool | Moving and cancelling orders and setting SL / TP by dragging on the chart, and whether each action asks first |
@@ -3102,6 +3103,7 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
   "showTradesOnAllCharts": false,
   "showOrdersOnAllCharts": false,
   "showPercentFromCurrentPrice": false,
+  "clusterChartsEnabled": false,
   "magnetEnabled": false,
   "magnetMode": "Weak",
   "openChartFromOrderBook": "SeparateWindow",
