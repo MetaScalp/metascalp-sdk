@@ -829,8 +829,8 @@ public class OrderBookSettingsDto
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
     /// <summary>Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on.</summary>
     public bool? ShowExecutedOrders { get; set; }
-    /// <summary>The standard tape glides smoothly to its new place on each new trade. Default off; works while TicksDisplayMode is Standard.</summary>
-    public bool? AnimatedTape { get; set; }
+    /// <summary>Tape mode: "Standard" | "Smooth" | "Animated" (the standard tape that glides smoothly to its new place on each new trade).</summary>
+    public string? TicksDisplayMode { get; set; }
 
     // Clusters
     public bool? ShowClusters { get; set; }

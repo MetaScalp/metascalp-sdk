@@ -2493,7 +2493,6 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/orderbook-settings?Ti
     "SizeType": "Coin",
     "NotificationTradeHasBeenMadeTicks": false,
     "ShowExecutedOrders": true,
-    "AnimatedTape": false,
     "ShowClusters": false,
     "ClusterTimeFrame": "M1",
     "SoundNotification": true
@@ -2536,7 +2535,7 @@ Settings field reference:
 | `SignalLevelTriggerSource` | string | What triggers this instrument's signal levels: `"TradePrice"` (the default — a row never changed reports it) or `"BestBidAsk"`. Any other value → `400`, nothing written |
 | `InfoPanel` | object | The info panel: `Enabled`, `PanelWidth` (28–220), `RowHighlightEnabled`, `RowHighlightColor`, `Buttons[{Kind, Enabled, Order}]`, `Metrics[{Kind, Enabled, Order, TimeFrame, Threshold, ThresholdColor}]`. GET lists every kind in the panel's order; a PUT changes only the kinds named; the open book shows it at once |
 | `AmountBarFillMode`, `ClusterBarFillMode` | string | `"Manual"` / `"Automatic"`; with `AutomaticFillLargeOrdersCount` (≥ 1), `AutomaticFillMultiplicationFactor`, `ClusterAutomaticFillMultiplicationFactor` (≥ 0) |
-| `TicksDisplayMode`, `SmoothTicksUpdateSpeed` | string, int | `"Standard"` / `"Smooth"`; speed 2–20 |
+| `TicksDisplayMode`, `SmoothTicksUpdateSpeed` | string, int | `"Standard"` / `"Smooth"` / `"Animated"` (the standard tape that glides smoothly to its new place on each new trade); speed 2–20 |
 | `HighlightTicksLargeAmount`, `ShowLiquidations`, `LiquidationsMinAmount`, `LiquidationsMinAmountUsd` | boolean, decimal | Tape: large-trade highlight, liquidations and their minimum size (≥ 0) |
 | `ClusterDataDisplayMode`, `StretchLevelsAcrossClusters`, `StretchHoverToClusters`, `ClusterVisibleColumns`, `CustomClusterTimeFrames` | string, boolean, int, string[] | `"Sum"` / `"Delta"` / `"BuyXSell"`; columns 1–100; up to 10 own timeframes such as `"15s"`, `"2m"`, `"2h"` |
 | `MaxDigitsInPriceScale`, `ShowIndexPrice`, `ShowLiquidationPrice`, `Show24hPriceChangePercent`, `ShowMarketDataPing`, `ShowMaxPositionSize` | int, boolean | Price digits 1–15 (`0` = nothing cut) and what the book shows |
@@ -2566,7 +2565,6 @@ Settings field reference:
 | `TicksLargeAmountUsd` | decimal | Large tick highlight threshold (USD) |
 | `NotificationTradeHasBeenMadeTicks` | boolean | Notify on large ticks |
 | `ShowExecutedOrders` | boolean | Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default `true`; absent behaves as `true` |
-| `AnimatedTape` | boolean | The standard tape glides smoothly to its new place on each new trade. Default `false`. Works while `TicksDisplayMode` is `Standard`; in `Smooth` the value is kept and has no effect |
 
 **Clusters**
 
