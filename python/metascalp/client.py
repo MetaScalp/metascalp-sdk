@@ -464,14 +464,15 @@ class MetaScalpClient:
         """Update order book settings (partial update). Only provided fields are changed.
 
         Enum-valued fields take their string name, e.g. ShowRuler="Percent",
-        ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd" and
+        ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd",
+        TicksDisplayMode="Standard" | "Smooth" | "Animated" (Animated: the standard tape glides smoothly to its
+        new place on each new trade) and
         ZoomStepMode="Linear" | "Logarithmic" (Linear moves the compression by one unit
         per wheel notch, Logarithmic by one rung of the 1, 2, 5, 10, 20, 50 ... ladder;
         a row saved before the field existed reads back null and behaves as Linear).
 
         Any settings key is passed straight through, e.g.
         ``ShowExecutedOrders=False`` hides the tape's executed-order overlay (fill chips + position-size chip);
-        ``AnimatedTape=True`` makes the standard tape glide smoothly on each new trade (default False; works in TicksDisplayMode Standard);
         ``AutoCenterThreshold=5`` sets auto-centering (whole 0..10, 0 = off; outside the range -> HTTP 400).
         The legacy ``Autoscroll`` still works: False sets the threshold to 0, True while it is 0 sets the default.
         Large volume levels 3 and 4 are ``LargeAmount3`` / ``LargeAmount4`` (coins), ``LargeAmountUsd3`` /
