@@ -656,6 +656,8 @@ export interface OrderBookSettings {
     notificationTradeHasBeenMadeTicks?: boolean;
     /** Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on. */
     showExecutedOrders?: boolean;
+    /** The standard tape glides smoothly to its new place on each new trade. Default off; works while ticksDisplayMode is Standard. */
+    animatedTape?: boolean;
 
     // Clusters
     showClusters?: boolean;
