@@ -713,8 +713,6 @@ export interface AppearanceGeneral {
   clusterColorBlendMode: string;
   /** «Скрывать иконки бирж в стаканах и графиках»: true removes the exchange icon from every order-book and chart header (default false). */
   hideExchangeIcons: boolean;
-  /** «Новогоднее настроение»; the festive look shows only from 15 December to 14 January. */
-  newYearMood: boolean;
 }
 
 export interface AppearanceState {
