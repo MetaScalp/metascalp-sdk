@@ -829,6 +829,8 @@ public class OrderBookSettingsDto
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
     /// <summary>Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on.</summary>
     public bool? ShowExecutedOrders { get; set; }
+    /// <summary>Tape mode: "Standard" | "Smooth" | "Animated" (the standard tape that glides smoothly to its new place on each new trade).</summary>
+    public string? TicksDisplayMode { get; set; }
 
     // Clusters
     public bool? ShowClusters { get; set; }
@@ -872,6 +874,8 @@ public class AppearanceGeneral
     public string SlTpChipPosition { get; set; } = "";
     public string PriceMarkerPosition { get; set; } = "";
     public string ClusterColorBlendMode { get; set; } = "";
+    /// <summary>«Скрывать иконки бирж в стаканах и графиках» (default false).</summary>
+    public bool HideExchangeIcons { get; set; }
 }
 
 /// <summary>Every field is optional: null = not sent = unchanged.</summary>
@@ -927,6 +931,10 @@ public class AppearanceGeneralUpdate
     /// <summary>Classic or Soft: cluster colour blending.</summary>
     [JsonProperty("clusterColorBlendMode", NullValueHandling = NullValueHandling.Ignore)]
     public string? ClusterColorBlendMode { get; set; }
+
+    /// <summary>true removes the exchange icon from every order-book and chart header at once; false brings it back.</summary>
+    [JsonProperty("hideExchangeIcons", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? HideExchangeIcons { get; set; }
 }
 
 public class AppearanceState
