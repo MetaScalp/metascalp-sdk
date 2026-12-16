@@ -506,6 +506,9 @@ class MetaScalpClient:
         highlightPricesOnBaseLevelsFactor, actionBarWidth (0-40), clusterColumnWidth (0-200),
         limitOrderButtonPosition (Left / Right), errorDisplayDuration (1-7), designType (Standard / Simplified),
         orderSizeChipPosition, slTpChipPosition, priceMarkerPosition (Left / Right), clusterColorBlendMode (Classic / Soft),
+        newYearAnimationOff (true / false: «Отключить новогоднюю анимацию»), splashSound («Звук заставки»:
+        ChristmasWhoosh, Chimes, HoHoHo, SantaClaus, NewYearSong, SellingBananas, HardYear, KarginShnorhavor,
+        XoziBud, BozheMoy, EsKuzem, None or Custom; heard at the next launch),
         hideExchangeIcons (true / false: the exchange icon in the order-book and chart headers).
         A bad value or range -> 400 and nothing is saved.
         """
