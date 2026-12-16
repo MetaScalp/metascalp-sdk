@@ -876,6 +876,8 @@ public class AppearanceGeneral
     public string ClusterColorBlendMode { get; set; } = "";
     /// <summary>«Скрывать иконки бирж в стаканах и графиках» (default false).</summary>
     public bool HideExchangeIcons { get; set; }
+    /// <summary>«Новогоднее настроение»; the festive look shows only from 15 December to 14 January.</summary>
+    public bool NewYearMood { get; set; }
 }
 
 /// <summary>Every field is optional: null = not sent = unchanged.</summary>
@@ -935,6 +937,9 @@ public class AppearanceGeneralUpdate
     /// <summary>true removes the exchange icon from every order-book and chart header at once; false brings it back.</summary>
     [JsonProperty("hideExchangeIcons", NullValueHandling = NullValueHandling.Ignore)]
     public bool? HideExchangeIcons { get; set; }
+    /// <summary>«Новогоднее настроение» on / off.</summary>
+    [JsonProperty("newYearMood", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? NewYearMood { get; set; }
 }
 
 public class AppearanceState

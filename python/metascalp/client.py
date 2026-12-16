@@ -504,7 +504,8 @@ class MetaScalpClient:
         highlightPricesOnBaseLevelsFactor, actionBarWidth (0-40), clusterColumnWidth (0-200),
         limitOrderButtonPosition (Left / Right), errorDisplayDuration (1-7), designType (Standard / Simplified),
         orderSizeChipPosition, slTpChipPosition, priceMarkerPosition (Left / Right), clusterColorBlendMode (Classic / Soft),
-        hideExchangeIcons (true / false: the exchange icon in the order-book and chart headers).
+        hideExchangeIcons (true / false: the exchange icon in the order-book and chart headers),
+        newYearMood (true / false: «Новогоднее настроение»).
         A bad value or range -> 400 and nothing is saved.
         """
         return await self._put("/api/appearance/general", options)
