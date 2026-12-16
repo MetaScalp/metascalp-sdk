@@ -601,16 +601,6 @@ export interface NotificationUpdateData {
 export interface OrderBookSettings {
     // Trading
     notificationTradeHasBeenMade?: boolean;
-    /** The mode button under the book: USD, Coin or the percent set. */
-    tradeAmountType?: 'Currency' | 'Coin' | 'Percent';
-    /** Working volumes in percent of the balance WITHOUT leverage (> 0, one decimal, no upper limit; defaults 100/50/25/10/5). */
-    tradeAmountPercent1?: number;
-    tradeAmountPercent2?: number;
-    tradeAmountPercent3?: number;
-    tradeAmountPercent4?: number;
-    tradeAmountPercent5?: number;
-    /** The selected percent slot, 1..5. */
-    selectedTradeAmountPercentIndex?: number;
     orderTypeDefault?: number;
     defaultOrderCoin?: number;
     defaultOrderUsd?: number;
@@ -662,10 +652,6 @@ export interface OrderBookSettings {
     // Ticks
     ticksLargeAmount?: number;
     ticksLargeAmountUsd?: number;
-    /** «Удалять тики объёмом менее», coin: a trade below it never enters the tape and does not move it (>= 0; 0 = off). Applies while the book shows coin sizes. */
-    ticksRemoveBelowAmount?: number;
-    /** «Удалять тики объёмом менее», USD: the same threshold in USD (>= 0; 0 = off). Applies while the book shows USD sizes. */
-    ticksRemoveBelowAmountUsd?: number;
     sizeType?: string;
     notificationTradeHasBeenMadeTicks?: boolean;
     /** Legacy bool of executedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades. */
@@ -727,8 +713,6 @@ export interface AppearanceGeneral {
   clusterColorBlendMode: string;
   /** «Скрывать иконки бирж в стаканах и графиках»: true removes the exchange icon from every order-book and chart header (default false). */
   hideExchangeIcons: boolean;
-  /** «Новогоднее настроение»; the festive look shows only from 15 December to 14 January. */
-  newYearMood: boolean;
 }
 
 export interface AppearanceState {
@@ -810,8 +794,6 @@ export interface ChartSettings {
   showOrdersOnAllCharts: boolean;
   /** Percent from the current price at the crosshair. */
   showPercentFromCurrentPrice: boolean;
-  /** «Включить кластерные графики»: zoomed-in candles show the volume per price row (default false). */
-  clusterChartsEnabled: boolean;
   /** Drawing magnet. */
   magnetEnabled: boolean;
   /** Weak, Medium or Strong. */

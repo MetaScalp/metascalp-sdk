@@ -475,8 +475,6 @@ class MetaScalpClient:
         ``ExecutedOrdersDisplayMode="RemainingTrades"`` draws only the entries still open in the position (also
         "Disabled" / "AllTrades", or "off" / "all" / "remaining"); the legacy ``ShowExecutedOrders`` bool maps
         False -> "Disabled", True keeps "AllTrades" / "RemainingTrades" (only "Disabled" -> "AllTrades");
-        ``TicksRemoveBelowAmount`` / ``TicksRemoveBelowAmountUsd`` (>= 0, 0 = off) is "Удалять тики объёмом менее"
-        coin / USD: a trade below it never enters the tape and does not move it (coin row for coin sizes, USD otherwise);
         ``AutoCenterThreshold=5`` sets auto-centering (whole 0..10, 0 = off; outside the range -> HTTP 400).
         The legacy ``Autoscroll`` still works: False sets the threshold to 0, True while it is 0 sets the default.
         Large volume levels 3 and 4 are ``LargeAmount3`` / ``LargeAmount4`` (coins), ``LargeAmountUsd3`` /
@@ -485,9 +483,6 @@ class MetaScalpClient:
         ``ShowSlTpPnl=True`` shows the expected PnL in $ under the stop-loss and take-profit labels.
         ``SignalLevelTriggerSource="TradePrice" | "BestBidAsk"`` is what triggers this instrument's signal
         levels (a row never changed reports TradePrice; any other value -> HTTP 400).
-        Working volumes in percent of the balance WITHOUT leverage: ``TradeAmountPercent1`` .. ``TradeAmountPercent5``
-        (> 0, one decimal, no upper limit; defaults 100/50/25/10/5), ``SelectedTradeAmountPercentIndex`` (1..5) and
-        ``TradeAmountType="Currency" | "Coin" | "Percent"`` (the mode button under the book); a bad value -> HTTP 400.
         """
         return await self._put(
             f"/api/connections/{connection_id}/orderbook-settings?Ticker={ticker}",
@@ -511,8 +506,7 @@ class MetaScalpClient:
         highlightPricesOnBaseLevelsFactor, actionBarWidth (0-40), clusterColumnWidth (0-200),
         limitOrderButtonPosition (Left / Right), errorDisplayDuration (1-7), designType (Standard / Simplified),
         orderSizeChipPosition, slTpChipPosition, priceMarkerPosition (Left / Right), clusterColorBlendMode (Classic / Soft),
-        hideExchangeIcons (true / false: the exchange icon in the order-book and chart headers),
-        newYearMood (true / false: «Новогоднее настроение»).
+        hideExchangeIcons (true / false: the exchange icon in the order-book and chart headers).
         A bad value or range -> 400 and nothing is saved.
         """
         return await self._put("/api/appearance/general", options)
@@ -571,8 +565,7 @@ class MetaScalpClient:
         Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
         timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
         showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
-        showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
-        magnetMode (Weak / Medium / Strong),
+        showPercentFromCurrentPrice, magnetEnabled, magnetMode (Weak / Medium / Strong),
         openChartFromOrderBook (SeparateWindow / Docked), chartOrderManagement (Off / On),
         confirmChartOrderActions, autoLevelFractalWidth (1-10), autoLevelHistoryDepth (100-5000),
         autoLevelRenderedCap (1-100). "allowed" lists the names and limits each choice row takes.
@@ -609,7 +602,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/general", rows)
 
     async def get_combo_settings(self) -> dict:
-        """Settings -> General -> Combo: where a combo opens, its chart (defaultChart: TradingView / Regular / Lightweight), sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
+        """Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
 
         Rows as the page shows them plus "allowed".
         """
