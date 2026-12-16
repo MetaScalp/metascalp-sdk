@@ -890,10 +890,12 @@ public class AppearanceGeneral
     public string SlTpChipPosition { get; set; } = "";
     public string PriceMarkerPosition { get; set; } = "";
     public string ClusterColorBlendMode { get; set; } = "";
+    /// <summary>«Отключить новогоднюю анимацию» (default false): true removes the snow, the snow button, the splash snow and the splash sound.</summary>
+    public bool NewYearAnimationOff { get; set; }
+    /// <summary>«Звук заставки»: "ChristmasWhoosh" (default), "Chimes", "HoHoHo", "SantaClaus", "NewYearSong", "SellingBananas", "HardYear", "KarginShnorhavor", "XoziBud", "BozheMoy", "EsKuzem", "None" or "Custom" (the user's own file, uploaded on the Display page). Heard at the next launch.</summary>
+    public string SplashSound { get; set; } = "";
     /// <summary>«Скрывать иконки бирж в стаканах и графиках» (default false).</summary>
     public bool HideExchangeIcons { get; set; }
-    /// <summary>«Новогоднее настроение»; the festive look shows only from 15 December to 14 January.</summary>
-    public bool NewYearMood { get; set; }
 }
 
 /// <summary>Every field is optional: null = not sent = unchanged.</summary>
@@ -950,12 +952,17 @@ public class AppearanceGeneralUpdate
     [JsonProperty("clusterColorBlendMode", NullValueHandling = NullValueHandling.Ignore)]
     public string? ClusterColorBlendMode { get; set; }
 
+    /// <summary>true removes the snow and the snow button at once, and the splash snow and the splash sound from the next launch.</summary>
+    [JsonProperty("newYearAnimationOff", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? NewYearAnimationOff { get; set; }
+
+    /// <summary>The splash sound (the names of AppearanceGeneral.SplashSound); "Custom" without an uploaded file is a 400. Silent while NewYearAnimationOff is true.</summary>
+    [JsonProperty("splashSound", NullValueHandling = NullValueHandling.Ignore)]
+    public string? SplashSound { get; set; }
+
     /// <summary>true removes the exchange icon from every order-book and chart header at once; false brings it back.</summary>
     [JsonProperty("hideExchangeIcons", NullValueHandling = NullValueHandling.Ignore)]
     public bool? HideExchangeIcons { get; set; }
-    /// <summary>«Новогоднее настроение» on / off.</summary>
-    [JsonProperty("newYearMood", NullValueHandling = NullValueHandling.Ignore)]
-    public bool? NewYearMood { get; set; }
 }
 
 public class AppearanceState
