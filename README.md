@@ -177,7 +177,7 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `GET` | `/api/screener/data?templateIds=A,B` | The joined rows of several checked templates (one screener window), each with `templateNames` |
 | `GET` | `/api/arbitrage-screener/data`, `.../settings` | The Arbitrage screener's pairs as its window shows them (per-request filters), the window's settings |
 | `GET` | `/api/twap-screener/data`, `.../settings` | The TWAP screener's lines as its window shows them (per-request filters), the window's settings |
-| `GET/PUT` | `/api/appearance`, `/api/appearance/general`, `/api/appearance/active-theme` | Settings → Display: themes and the thirteen display options (`GET .../font-families` lists the fonts) |
+| `GET/PUT` | `/api/appearance`, `/api/appearance/general`, `/api/appearance/active-theme` | Settings → Display: themes and the display options (incl. `hideExchangeIcons`, «Скрывать иконки бирж в стаканах и графиках») (`GET .../font-families` lists the fonts) |
 | `POST/PUT/DELETE` | `/api/appearance/themes[/{themeId}]` | Copy, rename, delete a theme (built-in themes are read-only: 409) |
 | `GET/PUT` | `/api/appearance/themes/{themeId}/colors`, `.../text-styles` | Every colour row and every «Шрифты» row of a theme |
 | `GET/PUT` | `/api/chart-settings` | Settings → Chart: read / partially update every row — the open-interest pane (`openInterestDisplayMode`: `None` / `Histogram` / `Chart`), timeframes, volume, levels, trades and orders on charts, magnet, automatic levels |

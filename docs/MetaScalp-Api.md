@@ -2872,6 +2872,7 @@ Returns `{ activeThemeId, themes[], general }`. Each theme is `{ id, name, isBui
 | `slTpChipPosition` | string | `Left`, `Right` — «Метки SL / TP» |
 | `priceMarkerPosition` | string | `Left`, `Right` — «Маркеры цен MP / IP / LP» |
 | `clusterColorBlendMode` | string | `Classic`, `Soft` — «Смешивание цветов кластеров» |
+| `hideExchangeIcons` | bool | «Скрывать иконки бирж в стаканах и графиках»: `true` removes the exchange icon with its market badge from every order-book and chart header at once (default `false`) |
 
 The last four are the values the page shows, also when the row was never changed (a fresh profile: `Right`, the
 cancel button's side, the cancel button's side, `Classic`).

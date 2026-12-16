@@ -709,6 +709,8 @@ export interface AppearanceGeneral {
   priceMarkerPosition: string;
   /** Classic or Soft: cluster colour blending. */
   clusterColorBlendMode: string;
+  /** «Скрывать иконки бирж в стаканах и графиках»: true removes the exchange icon from every order-book and chart header (default false). */
+  hideExchangeIcons: boolean;
 }
 
 export interface AppearanceState {
