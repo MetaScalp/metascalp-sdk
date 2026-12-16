@@ -464,13 +464,17 @@ class MetaScalpClient:
         """Update order book settings (partial update). Only provided fields are changed.
 
         Enum-valued fields take their string name, e.g. ShowRuler="Percent",
-        ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd" and
+        ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd",
+        TicksDisplayMode="Standard" | "Smooth" | "Animated" (Animated: the standard tape glides smoothly to its
+        new place on each new trade) and
         ZoomStepMode="Linear" | "Logarithmic" (Linear moves the compression by one unit
         per wheel notch, Logarithmic by one rung of the 1, 2, 5, 10, 20, 50 ... ladder;
         a row saved before the field existed reads back null and behaves as Linear).
 
         Any settings key is passed straight through, e.g.
-        ``ShowExecutedOrders=False`` hides the tape's executed-order overlay (fill chips + position-size chip);
+        ``ExecutedOrdersDisplayMode="RemainingTrades"`` draws only the entries still open in the position (also
+        "Disabled" / "AllTrades", or "off" / "all" / "remaining"); the legacy ``ShowExecutedOrders`` bool maps
+        False -> "Disabled", True keeps "AllTrades" / "RemainingTrades" (only "Disabled" -> "AllTrades");
         ``AutoCenterThreshold=5`` sets auto-centering (whole 0..10, 0 = off; outside the range -> HTTP 400).
         The legacy ``Autoscroll`` still works: False sets the threshold to 0, True while it is 0 sets the default.
         Large volume levels 3 and 4 are ``LargeAmount3`` / ``LargeAmount4`` (coins), ``LargeAmountUsd3`` /
@@ -504,7 +508,9 @@ class MetaScalpClient:
         Keys: language (ru, en, zh-Hans, hy-AM, uk-UA), font, orderBookFontSize (8-20),
         highlightPricesOnBaseLevelsFactor, actionBarWidth (0-40), clusterColumnWidth (0-200),
         limitOrderButtonPosition (Left / Right), errorDisplayDuration (1-7), designType (Standard / Simplified),
-        orderSizeChipPosition, slTpChipPosition, priceMarkerPosition (Left / Right), clusterColorBlendMode (Classic / Soft).
+        orderSizeChipPosition, slTpChipPosition, priceMarkerPosition (Left / Right), clusterColorBlendMode (Classic / Soft),
+        hideExchangeIcons (true / false: the exchange icon in the order-book and chart headers),
+        newYearMood (true / false: «Новогоднее настроение»).
         A bad value or range -> 400 and nothing is saved.
         """
         return await self._put("/api/appearance/general", options)
@@ -563,7 +569,8 @@ class MetaScalpClient:
         Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
         timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
         showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
-        showPercentFromCurrentPrice, magnetEnabled, magnetMode (Weak / Medium / Strong),
+        showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
+        magnetMode (Weak / Medium / Strong),
         openChartFromOrderBook (SeparateWindow / Docked), chartOrderManagement (Off / On),
         confirmChartOrderActions, autoLevelFractalWidth (1-10), autoLevelHistoryDepth (100-5000),
         autoLevelRenderedCap (1-100). "allowed" lists the names and limits each choice row takes.
@@ -600,7 +607,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/general", rows)
 
     async def get_combo_settings(self) -> dict:
-        """Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
+        """Settings -> General -> Combo: where a combo opens, its chart (defaultChart: TradingView / Regular / Lightweight), sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
 
         Rows as the page shows them plus "allowed".
         """
