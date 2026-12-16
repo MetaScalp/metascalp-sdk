@@ -2824,6 +2824,10 @@ unknown id → 404; no rows within the deadline → 503.
 - `GET /api/ui/state` screener rows carry `checkedTemplateIds` (one template → that one).
 - Template settings (`GET` / `POST` / `PUT /api/screener/templates`) carry `oneRowPerCoin`; a `PUT` without it keeps the
   stored value.
+- MC-1188: template settings carry `quotes` (upper-case list) and `quotesOtherAll` (bool) — the «Котировки» row; both
+  `null` = untouched (no quote filter, the old request). A `PUT` without `quotesOtherAll` keeps the stored selection.
+  `marketFilters[]` items carry the new market states `marginState`, `coinmState`, `optionsState`, `usdcState`,
+  `cryptoState`, `currencyState` (0 none / 1 include / 2 exclude); 29 more venues appear in the screener picker.
 
 #### WebSocket: `arbitrage_screener_subscribe` / `twap_screener_subscribe`
 
