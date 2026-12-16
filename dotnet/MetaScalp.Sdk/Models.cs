@@ -67,7 +67,10 @@ public class OrderDto
 public class OrdersResponse
 {
     public long ConnectionId { get; set; }
-    public string Ticker { get; set; } = "";
+    /// <summary>Null when the request named no ticker (every open order of the account, MC-1131).</summary>
+    public string? Ticker { get; set; }
+    /// <summary>Only without a ticker: true = one account-wide exchange read, false = the Orders window's per-ticker reads.</summary>
+    public bool? AccountWide { get; set; }
     public int Count { get; set; }
     public List<OrderDto> Orders { get; set; } = new();
 }
@@ -185,7 +188,7 @@ public class ComboResponse : StatusResponse
 /// <summary>POST /api/ui/windows. Geometry omitted: the window lands where it does today for its type.</summary>
 public class OpenWindowRequest
 {
-    /// <summary>workspace, lightWorkspace, chart, tradingViewChart, watchlist, screener, lineNotifications, finres, userTrades or listing.</summary>
+    /// <summary>workspace, lightWorkspace, chart, tradingViewChart, watchlist, screener, lineNotifications, finres, userTrades, listing, positions, orders, densityTasks, timeAndSales, densityMap, liquidations, largeTrades, arbitrageScreener, twapScreener or messenger (the last ten since MC-1127: one window each, a shown one is raised).</summary>
     public string WindowType { get; set; } = "";
 
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
@@ -208,11 +211,15 @@ public class OpenWindowRequest
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public long? TemplateId { get; set; }
 
-    /// <summary>chart / tradingViewChart only, with <see cref="Ticker"/>: the connection the chart opens on. Null: an empty chart, as before.</summary>
+    /// <summary>Screener only, not with <see cref="TemplateId"/> (MC-1130): several templates checked in one window, the first is the main one.</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public List<long>? TemplateIds { get; set; }
+
+    /// <summary>chart / tradingViewChart / timeAndSales only, with <see cref="Ticker"/>: the connection the chart or tape opens on. Null: an empty chart, as before.</summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public long? ConnectionId { get; set; }
 
-    /// <summary>chart / tradingViewChart only, with <see cref="ConnectionId"/>: the ticker, found by search on that connection (ETH finds ETHUSDT).</summary>
+    /// <summary>chart / tradingViewChart / timeAndSales only, with <see cref="ConnectionId"/>: the ticker, found by search on that connection (ETH finds ETHUSDT).</summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public string? Ticker { get; set; }
 }
@@ -236,6 +243,166 @@ public class SetDocumentTickerRequest
     /// <summary>Null: the document's own connection. Required for an empty document.</summary>
     [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
     public long? ConnectionId { get; set; }
+}
+
+/// <summary>MC-1129: POST /api/ui/quick-layouts, the «+» menu's quick layout. Unset fields are not sent.</summary>
+public class QuickLayoutRequest
+{
+    /// <summary>1-4, the picker's rows.</summary>
+    public int Rows { get; set; }
+
+    /// <summary>1-20, the picker's columns.</summary>
+    public int Columns { get; set; }
+
+    /// <summary>Each book with its own linked chart. Null: the picker's saved «With charts» choice (never changed by the route).</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public bool? WithCharts { get; set; }
+
+    /// <summary>An open workspace window (GET /api/ui/state): the grid becomes a new tab there. Null: a new workspace window.</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public long? WindowId { get; set; }
+
+    /// <summary>Null: the menu's name (Tab N).</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public string? TabName { get; set; }
+}
+
+/// <summary>One cell of a quick layout, in grid order (row by row, 0-based).</summary>
+public class QuickLayoutCell
+{
+    public int Row { get; set; }
+    public int Column { get; set; }
+
+    /// <summary>The order book's externalId.</summary>
+    public string OrderBook { get; set; } = "";
+
+    /// <summary>The book's linked chart's externalId; null without charts.</summary>
+    public string? Chart { get; set; }
+}
+
+/// <summary>Response of <c>OpenQuickLayoutAsync</c>: the window, the tab and its documents by cell.</summary>
+public class QuickLayoutResponse
+{
+    public long WindowId { get; set; }
+    public long TabId { get; set; }
+    public string? TabName { get; set; }
+    public bool NewWindow { get; set; }
+    public int Rows { get; set; }
+    public int Columns { get; set; }
+    public bool WithCharts { get; set; }
+    public List<QuickLayoutCell> Cells { get; set; } = new();
+}
+
+/// <summary>MC-1129: POST /api/ui/combo-charts, the order book's «Open combo chart».</summary>
+public class ComboChartRequest
+{
+    public long ConnectionId { get; set; }
+
+    /// <summary>Found by search on the connection, e.g. BTCUSDT.</summary>
+    public string Ticker { get; set; } = "";
+}
+
+/// <summary>Response of <c>OpenComboChartAsync</c>: one window, one tab named after the ticker, 4 charts.</summary>
+public class ComboChartResponse
+{
+    public long WindowId { get; set; }
+    public long? TabId { get; set; }
+    public long ConnectionId { get; set; }
+    public string Ticker { get; set; } = "";
+
+    /// <summary>The 4 charts' externalIds in slot order.</summary>
+    public List<string> Charts { get; set; } = new();
+}
+
+/// <summary>A run of consecutive recorded hours, Unix milliseconds.</summary>
+public class ReplayPeriod
+{
+    public long From { get; set; }
+    public long To { get; set; }
+}
+
+/// <summary>Response of <c>GetReplayAvailabilityAsync</c>. A market the replay does not record: Supported = false with
+/// a Reason, the other fields unset.</summary>
+public class ReplayAvailabilityResponse
+{
+    public long ConnectionId { get; set; }
+    public string Ticker { get; set; } = "";
+    public bool Supported { get; set; }
+    public string? Reason { get; set; }
+
+    /// <summary>The range read, Unix milliseconds.</summary>
+    public long? From { get; set; }
+    public long? To { get; set; }
+
+    /// <summary>The shortest and the longest replay.</summary>
+    public long? MinLengthMs { get; set; }
+    public long? MaxLengthMs { get; set; }
+
+    /// <summary>The player bar's speeds.</summary>
+    public List<double> Speeds { get; set; } = new();
+
+    /// <summary>Starts of the recorded hours (Unix milliseconds), oldest first.</summary>
+    public List<long> Hours { get; set; } = new();
+
+    /// <summary>Runs of consecutive recorded hours, never past now.</summary>
+    public List<ReplayPeriod> Periods { get; set; } = new();
+}
+
+/// <summary>MC-1129: POST /api/ui/documents/{externalId}/replay, the replay picker's Play. Times in Unix milliseconds.</summary>
+public class StartReplayRequest
+{
+    public long From { get; set; }
+    public long To { get; set; }
+
+    /// <summary>0.25, 0.5, 1, 2, 4 or 10. Null: 1.</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public double? Speed { get; set; }
+
+    /// <summary>Null: true (plays once downloaded); false = paused at the start.</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public bool? AutoPlay { get; set; }
+}
+
+/// <summary>MC-1129: POST /api/ui/documents/{externalId}/replay/control. Give at least one; unset fields are not sent.</summary>
+public class ControlReplayRequest
+{
+    /// <summary>true = play, false = pause.</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public bool? Playing { get; set; }
+
+    /// <summary>0.25, 0.5, 1, 2, 4 or 10.</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public double? Speed { get; set; }
+
+    /// <summary>A moment inside the period, Unix milliseconds.</summary>
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public long? Seek { get; set; }
+}
+
+/// <summary>The replay of an order book as its player bar shows it. Times in Unix milliseconds.</summary>
+public class ReplayState
+{
+    /// <summary>loading, playing, paused, ended (paused at the end) or failed.</summary>
+    public string State { get; set; } = "";
+
+    /// <summary>On failed: the bar's line («Nothing recorded in this range», «Replay failed: …»); otherwise null.</summary>
+    public string? Reason { get; set; }
+
+    /// <summary>The replay clock.</summary>
+    public long Time { get; set; }
+    public double Speed { get; set; }
+    public long From { get; set; }
+    public long To { get; set; }
+
+    /// <summary>Download progress, 0-1.</summary>
+    public double Progress { get; set; }
+}
+
+/// <summary>Response of <c>StopReplayAsync</c>.</summary>
+public class StopReplayResponse
+{
+    public bool Stopped { get; set; }
+    public string ExternalId { get; set; } = "";
 }
 
 /// <summary>The <see cref="ComboRequest.Exchanges"/> list. Converts from a list or array of plain names, so code
@@ -662,6 +829,8 @@ public class OrderBookSettingsDto
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
     /// <summary>Legacy bool of ExecutedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades.</summary>
     public bool? ShowExecutedOrders { get; set; }
+    /// <summary>Tape mode: "Standard" | "Smooth" | "Animated" (the standard tape that glides smoothly to its new place on each new trade).</summary>
+    public string? TicksDisplayMode { get; set; }
     /// <summary>The tape row «Show executed orders»: "Disabled", "AllTrades" (default) or "RemainingTrades" (only the entries still open; the next to close highlighted). A write also takes "off" / "all" / "remaining". Wins over ShowExecutedOrders when both are sent.</summary>
     public string? ExecutedOrdersDisplayMode { get; set; }
 
@@ -707,6 +876,10 @@ public class AppearanceGeneral
     public string SlTpChipPosition { get; set; } = "";
     public string PriceMarkerPosition { get; set; } = "";
     public string ClusterColorBlendMode { get; set; } = "";
+    /// <summary>«Скрывать иконки бирж в стаканах и графиках» (default false).</summary>
+    public bool HideExchangeIcons { get; set; }
+    /// <summary>«Новогоднее настроение»; the festive look shows only from 15 December to 14 January.</summary>
+    public bool NewYearMood { get; set; }
 }
 
 /// <summary>Every field is optional: null = not sent = unchanged.</summary>
@@ -762,6 +935,13 @@ public class AppearanceGeneralUpdate
     /// <summary>Classic or Soft: cluster colour blending.</summary>
     [JsonProperty("clusterColorBlendMode", NullValueHandling = NullValueHandling.Ignore)]
     public string? ClusterColorBlendMode { get; set; }
+
+    /// <summary>true removes the exchange icon from every order-book and chart header at once; false brings it back.</summary>
+    [JsonProperty("hideExchangeIcons", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? HideExchangeIcons { get; set; }
+    /// <summary>«Новогоднее настроение» on / off.</summary>
+    [JsonProperty("newYearMood", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? NewYearMood { get; set; }
 }
 
 public class AppearanceState
@@ -892,6 +1072,9 @@ public class ChartSettings
     /// <summary>Percent from the current price at the crosshair.</summary>
     public bool ShowPercentFromCurrentPrice { get; set; }
 
+    /// <summary>«Включить кластерные графики»: zoomed-in candles show the volume per price row (default false).</summary>
+    public bool ClusterChartsEnabled { get; set; }
+
     /// <summary>Drawing magnet.</summary>
     public bool MagnetEnabled { get; set; }
 
@@ -985,6 +1168,9 @@ public class ChartSettingsUpdate
 
     [JsonProperty("showPercentFromCurrentPrice", NullValueHandling = NullValueHandling.Ignore)]
     public bool? ShowPercentFromCurrentPrice { get; set; }
+
+    [JsonProperty("clusterChartsEnabled", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ClusterChartsEnabled { get; set; }
 
     [JsonProperty("magnetEnabled", NullValueHandling = NullValueHandling.Ignore)]
     public bool? MagnetEnabled { get; set; }
@@ -1269,4 +1455,51 @@ public class LiquidationsMetadataData
 {
     public LiquidationsTotalsDto? Totals { get; set; }
     public List<TopTokenDto> TopTokens { get; set; } = new();
+}
+
+// ---- Aggregated order book (MC-1128) ----
+
+public class OpenAggregatedOrderBookRequest
+{
+    /// <summary>A workspace or light-workspace tab id from GET /api/ui/state.</summary>
+    [JsonProperty("tabId")]
+    public long TabId { get; set; }
+
+    /// <summary>With Ticker: the connection the book trades on (the main exchange).</summary>
+    [JsonProperty("connectionId", NullValueHandling = NullValueHandling.Ignore)]
+    public long? ConnectionId { get; set; }
+
+    /// <summary>With ConnectionId: the coin on that connection.</summary>
+    [JsonProperty("ticker", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Ticker { get; set; }
+
+    /// <summary>The merged connections in the order the book shows them; needs the coin. null = the default set.</summary>
+    [JsonProperty("sourceConnectionIds", NullValueHandling = NullValueHandling.Ignore)]
+    public List<long>? SourceConnectionIds { get; set; }
+}
+
+public class AggregatedOrderBookSourcesRequest
+{
+    /// <summary>The merged connections in the order to show them; the main connection is always merged. null = keep.</summary>
+    [JsonProperty("sourceConnectionIds", NullValueHandling = NullValueHandling.Ignore)]
+    public List<long>? SourceConnectionIds { get; set; }
+
+    /// <summary>The connection to trade on; one of SourceConnectionIds when both are given. null = keep.</summary>
+    [JsonProperty("mainConnectionId", NullValueHandling = NullValueHandling.Ignore)]
+    public long? MainConnectionId { get; set; }
+}
+
+public class AggregatedOrderBookResponse
+{
+    [JsonProperty("status")] public string Status { get; set; } = "";
+    [JsonProperty("externalId")] public Guid ExternalId { get; set; }
+    [JsonProperty("id")] public long? Id { get; set; }
+    [JsonProperty("kind")] public string Kind { get; set; } = "";
+    [JsonProperty("tabId")] public long? TabId { get; set; }
+    [JsonProperty("connectionId")] public long? ConnectionId { get; set; }
+    [JsonProperty("ticker")] public string? Ticker { get; set; }
+    [JsonProperty("sourceConnectionIds")] public List<long> SourceConnectionIds { get; set; } = new();
+
+    /// <summary>Set when the book was added but a later step did not land in time.</summary>
+    [JsonProperty("warning")] public string? Warning { get; set; }
 }
