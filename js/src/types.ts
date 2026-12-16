@@ -794,8 +794,6 @@ export interface ChartSettings {
   showOrdersOnAllCharts: boolean;
   /** Percent from the current price at the crosshair. */
   showPercentFromCurrentPrice: boolean;
-  /** «Включить кластерные графики»: zoomed-in candles show the volume per price row (default false). */
-  clusterChartsEnabled: boolean;
   /** Drawing magnet. */
   magnetEnabled: boolean;
   /** Weak, Medium or Strong. */

@@ -565,8 +565,7 @@ class MetaScalpClient:
         Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
         timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
         showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
-        showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
-        magnetMode (Weak / Medium / Strong),
+        showPercentFromCurrentPrice, magnetEnabled, magnetMode (Weak / Medium / Strong),
         openChartFromOrderBook (SeparateWindow / Docked), chartOrderManagement (Off / On),
         confirmChartOrderActions, autoLevelFractalWidth (1-10), autoLevelHistoryDepth (100-5000),
         autoLevelRenderedCap (1-100). "allowed" lists the names and limits each choice row takes.
