@@ -656,6 +656,8 @@ export interface OrderBookSettings {
     notificationTradeHasBeenMadeTicks?: boolean;
     /** Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on. */
     showExecutedOrders?: boolean;
+    /** Tape mode: "Standard" | "Smooth" | "Animated" (the standard tape that glides smoothly to its new place on each new trade). */
+    ticksDisplayMode?: string;
 
     // Clusters
     showClusters?: boolean;
@@ -707,6 +709,8 @@ export interface AppearanceGeneral {
   priceMarkerPosition: string;
   /** Classic or Soft: cluster colour blending. */
   clusterColorBlendMode: string;
+  /** «Скрывать иконки бирж в стаканах и графиках»: true removes the exchange icon from every order-book and chart header (default false). */
+  hideExchangeIcons: boolean;
 }
 
 export interface AppearanceState {

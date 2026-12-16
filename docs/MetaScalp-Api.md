@@ -52,7 +52,7 @@ Use HTTP to discover connections, query data, and execute trades:
 | `POST /api/notifications` | Inject a custom row into the notification feed |
 | `GET /api/ui/state` | Full read-only inventory of the open UI (windows, tabs, documents) |
 | `GET /api/ui/windows/{windowId}` | The same inventory object for one window |
-| `POST /api/ui/windows` | Open a terminal window of a given type at an explicit place/size/monitor |
+| `POST /api/ui/windows` | Open a terminal window of a given type at an explicit place/size/monitor (charts: `chart` and `tradingViewChart` only; a Lightweight chart opens only in a combo with `defaultChart` `Lightweight`) |
 | `POST /api/ui/windows/{windowId}/close` | Close one terminal window through the app's own close path |
 | `POST /api/ui/windows/{windowId}/activate` | Bring one terminal window to the front |
 | `PUT /api/ui/documents/{externalId}/link-number` | Set one panel's link (binding-group) number |
@@ -1847,7 +1847,7 @@ GET http://127.0.0.1:{port}/api/ui/state
 | Field | Type | Nullable | Description |
 |-------|------|----------|-------------|
 | `timeFrame` | string | no | Chart time frame enum name (`None`, `M1`, …). |
-| `engine` | string | no | Chart engine: `Regular` or `TradingView`. |
+| `engine` | string | no | Chart engine: `Regular`, `TradingView` or `Lightweight` (TradingView Lightweight Charts, MC-1195: a combo opened with `defaultChart` `Lightweight`). |
 | `xVisibleRangeDiff` | integer | no | Visible x-range span. |
 | `pinMarketType` | boolean | no | Whether the market type is pinned. |
 | `geometry` | object | yes | Own window geometry for standalone charts; `null` for charts docked inside a tab. |
@@ -2535,7 +2535,7 @@ Settings field reference:
 | `SignalLevelTriggerSource` | string | What triggers this instrument's signal levels: `"TradePrice"` (the default — a row never changed reports it) or `"BestBidAsk"`. Any other value → `400`, nothing written |
 | `InfoPanel` | object | The info panel: `Enabled`, `PanelWidth` (28–220), `RowHighlightEnabled`, `RowHighlightColor`, `Buttons[{Kind, Enabled, Order}]`, `Metrics[{Kind, Enabled, Order, TimeFrame, Threshold, ThresholdColor}]`. GET lists every kind in the panel's order; a PUT changes only the kinds named; the open book shows it at once |
 | `AmountBarFillMode`, `ClusterBarFillMode` | string | `"Manual"` / `"Automatic"`; with `AutomaticFillLargeOrdersCount` (≥ 1), `AutomaticFillMultiplicationFactor`, `ClusterAutomaticFillMultiplicationFactor` (≥ 0) |
-| `TicksDisplayMode`, `SmoothTicksUpdateSpeed` | string, int | `"Standard"` / `"Smooth"`; speed 2–20 |
+| `TicksDisplayMode`, `SmoothTicksUpdateSpeed` | string, int | `"Standard"` / `"Smooth"` / `"Animated"` (the standard tape that glides smoothly to its new place on each new trade); speed 2–20 |
 | `HighlightTicksLargeAmount`, `ShowLiquidations`, `LiquidationsMinAmount`, `LiquidationsMinAmountUsd` | boolean, decimal | Tape: large-trade highlight, liquidations and their minimum size (≥ 0) |
 | `ClusterDataDisplayMode`, `StretchLevelsAcrossClusters`, `StretchHoverToClusters`, `ClusterVisibleColumns`, `CustomClusterTimeFrames` | string, boolean, int, string[] | `"Sum"` / `"Delta"` / `"BuyXSell"`; columns 1–100; up to 10 own timeframes such as `"15s"`, `"2m"`, `"2h"` |
 | `MaxDigitsInPriceScale`, `ShowIndexPrice`, `ShowLiquidationPrice`, `Show24hPriceChangePercent`, `ShowMarketDataPing`, `ShowMaxPositionSize` | int, boolean | Price digits 1–15 (`0` = nothing cut) and what the book shows |
@@ -2824,6 +2824,10 @@ unknown id → 404; no rows within the deadline → 503.
 - `GET /api/ui/state` screener rows carry `checkedTemplateIds` (one template → that one).
 - Template settings (`GET` / `POST` / `PUT /api/screener/templates`) carry `oneRowPerCoin`; a `PUT` without it keeps the
   stored value.
+- MC-1188: template settings carry `quotes` (upper-case list) and `quotesOtherAll` (bool) — the «Котировки» row; both
+  `null` = untouched (no quote filter, the old request). A `PUT` without `quotesOtherAll` keeps the stored selection.
+  `marketFilters[]` items carry the new market states `marginState`, `coinmState`, `optionsState`, `usdcState`,
+  `cryptoState`, `currencyState` (0 none / 1 include / 2 exclude); 29 more venues appear in the screener picker.
 
 #### WebSocket: `arbitrage_screener_subscribe` / `twap_screener_subscribe`
 
@@ -2872,6 +2876,7 @@ Returns `{ activeThemeId, themes[], general }`. Each theme is `{ id, name, isBui
 | `slTpChipPosition` | string | `Left`, `Right` — «Метки SL / TP» |
 | `priceMarkerPosition` | string | `Left`, `Right` — «Маркеры цен MP / IP / LP» |
 | `clusterColorBlendMode` | string | `Classic`, `Soft` — «Смешивание цветов кластеров» |
+| `hideExchangeIcons` | bool | «Скрывать иконки бирж в стаканах и графиках»: `true` removes the exchange icon with its market badge from every order-book and chart header at once (default `false`) |
 
 The last four are the values the page shows, also when the row was never changed (a fresh profile: `Right`, the
 cancel button's side, the cancel button's side, `Classic`).
@@ -2980,7 +2985,11 @@ GET http://127.0.0.1:{port}/api/appearance/themes/{themeId}/text-styles
 Returns `{ themeId, textStyles[] }`, one row per «Шрифты» row: `{ element, group, label, size, bold, italic, color,
 hasStyle }`. `group` is `orderBook`, `tapeClusters`, `windows` or `charts`; `size` / `bold` / `italic` are the
 effective values. The info-panel rows' `color` is that metric's colour and large volume level 1 / 2 show the
-level's colour, as on the page. The two chip-background rows have `hasStyle: false` (colour only).
+level's colour, as on the page. The four chip-background rows (`OrderBookLimitOrderChipBackgroundBuy` / `Sell`,
+`OrderBookStopOrderChipBackgroundBuy` / `Sell`) have `hasStyle: false` (colour only); not set, they show the side colour
+(buy = profit, sell = loss). `OrderBookSelectedVolumeBackground` (MC-1184, «Фон выбранного объёма», right under
+`OrderBookVolumeButtons`) is the plaque of the selected working volume: colour only; not set, it shows the theme highlight
+colour the plaque wears today.
 
 #### Update Theme Text Styles
 
@@ -2991,7 +3000,7 @@ Content-Type: application/json
 
 Body `{ "textStyles": { "<element>": { "size": 8-20, "bold": true, "italic": false, "color": "#RRGGBB" }, ... } }`;
 every field is optional, at least one per element. A value equal to the element's default is stored as «not set»,
-as on the page. A chip-background row takes `color` only (`size` / `bold` / `italic` → `400`). Returns the whole
+as on the page. A colour-only row (`hasStyle: false`) takes `color` only (`size` / `bold` / `italic` → `400`). Returns the whole
 `{ themeId, textStyles[] }`.
 
 ```json
@@ -3170,7 +3179,7 @@ edges, tab strip …). Answers: the rows + `changed` (PUT) + `allowed` (+ `readO
 | Route | Rows | Read only |
 |---|---|---|
 | `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally` | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
-| `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
+| `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular` / `Lightweight`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
 | `GET/PUT /api/settings/recording` | `framesPerSecond` (10–60), `quality` (`Low` / `Medium` / `High` / `Ultra`), `instantReplayBufferMinutes` (1–20) | `outputFolder`, `recordMicrophone`, `microphone` (a PUT naming one → `400`) |
 | `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`), `allowRepeat`, `duration` (1–60 s), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |
 | `GET /api/settings/hotkeys` | `common`, `orderBook`, `chart`: `[{"action": "cancel_all_orders", "binding": "O", "bound": true}]`, `writable: false` | everything — no write route |

@@ -464,7 +464,9 @@ class MetaScalpClient:
         """Update order book settings (partial update). Only provided fields are changed.
 
         Enum-valued fields take their string name, e.g. ShowRuler="Percent",
-        ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd" and
+        ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd",
+        TicksDisplayMode="Standard" | "Smooth" | "Animated" (Animated: the standard tape glides smoothly to its
+        new place on each new trade) and
         ZoomStepMode="Linear" | "Logarithmic" (Linear moves the compression by one unit
         per wheel notch, Logarithmic by one rung of the 1, 2, 5, 10, 20, 50 ... ladder;
         a row saved before the field existed reads back null and behaves as Linear).
@@ -501,7 +503,8 @@ class MetaScalpClient:
         Keys: language (ru, en, zh-Hans, hy-AM, uk-UA), font, orderBookFontSize (8-20),
         highlightPricesOnBaseLevelsFactor, actionBarWidth (0-40), clusterColumnWidth (0-200),
         limitOrderButtonPosition (Left / Right), errorDisplayDuration (1-7), designType (Standard / Simplified),
-        orderSizeChipPosition, slTpChipPosition, priceMarkerPosition (Left / Right), clusterColorBlendMode (Classic / Soft).
+        orderSizeChipPosition, slTpChipPosition, priceMarkerPosition (Left / Right), clusterColorBlendMode (Classic / Soft),
+        hideExchangeIcons (true / false: the exchange icon in the order-book and chart headers).
         A bad value or range -> 400 and nothing is saved.
         """
         return await self._put("/api/appearance/general", options)
@@ -598,7 +601,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/general", rows)
 
     async def get_combo_settings(self) -> dict:
-        """Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
+        """Settings -> General -> Combo: where a combo opens, its chart (defaultChart: TradingView / Regular / Lightweight), sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
 
         Rows as the page shows them plus "allowed".
         """
