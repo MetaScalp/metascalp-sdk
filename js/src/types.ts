@@ -601,6 +601,16 @@ export interface NotificationUpdateData {
 export interface OrderBookSettings {
     // Trading
     notificationTradeHasBeenMade?: boolean;
+    /** The mode button under the book: USD, Coin or the percent set. */
+    tradeAmountType?: 'Currency' | 'Coin' | 'Percent';
+    /** Working volumes in percent of the balance WITHOUT leverage (> 0, one decimal, no upper limit; defaults 100/50/25/10/5). */
+    tradeAmountPercent1?: number;
+    tradeAmountPercent2?: number;
+    tradeAmountPercent3?: number;
+    tradeAmountPercent4?: number;
+    tradeAmountPercent5?: number;
+    /** The selected percent slot, 1..5. */
+    selectedTradeAmountPercentIndex?: number;
     orderTypeDefault?: number;
     defaultOrderCoin?: number;
     defaultOrderUsd?: number;
@@ -658,8 +668,12 @@ export interface OrderBookSettings {
     ticksRemoveBelowAmountUsd?: number;
     sizeType?: string;
     notificationTradeHasBeenMadeTicks?: boolean;
-    /** Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on. */
+    /** Legacy bool of executedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades. */
     showExecutedOrders?: boolean;
+    /** Tape mode: "Standard" | "Smooth" | "Animated" (the standard tape that glides smoothly to its new place on each new trade). */
+    ticksDisplayMode?: string;
+    /** The tape row «Show executed orders». A write also takes "off" / "all" / "remaining"; wins over showExecutedOrders when both are sent. */
+    executedOrdersDisplayMode?: "Disabled" | "AllTrades" | "RemainingTrades" | "off" | "all" | "remaining";
 
     // Clusters
     showClusters?: boolean;
@@ -711,6 +725,10 @@ export interface AppearanceGeneral {
   priceMarkerPosition: string;
   /** Classic or Soft: cluster colour blending. */
   clusterColorBlendMode: string;
+  /** «Скрывать иконки бирж в стаканах и графиках»: true removes the exchange icon from every order-book and chart header (default false). */
+  hideExchangeIcons: boolean;
+  /** «Новогоднее настроение»; the festive look shows only from 15 December to 14 January. */
+  newYearMood: boolean;
 }
 
 export interface AppearanceState {
@@ -792,6 +810,8 @@ export interface ChartSettings {
   showOrdersOnAllCharts: boolean;
   /** Percent from the current price at the crosshair. */
   showPercentFromCurrentPrice: boolean;
+  /** «Включить кластерные графики»: zoomed-in candles show the volume per price row (default false). */
+  clusterChartsEnabled: boolean;
   /** Drawing magnet. */
   magnetEnabled: boolean;
   /** Weak, Medium or Strong. */

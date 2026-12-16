@@ -774,6 +774,16 @@ public class OrderBookSettingsDto
 {
     // Trading
     public bool? NotificationTradeHasBeenMade { get; set; }
+    /// <summary>The mode button under the book: "Currency", "Coin" or "Percent".</summary>
+    public string? TradeAmountType { get; set; }
+    /// <summary>Working volumes in percent of the balance WITHOUT leverage (&gt; 0, one decimal, no upper limit; defaults 100/50/25/10/5).</summary>
+    public decimal? TradeAmountPercent1 { get; set; }
+    public decimal? TradeAmountPercent2 { get; set; }
+    public decimal? TradeAmountPercent3 { get; set; }
+    public decimal? TradeAmountPercent4 { get; set; }
+    public decimal? TradeAmountPercent5 { get; set; }
+    /// <summary>The selected percent slot, 1..5.</summary>
+    public int? SelectedTradeAmountPercentIndex { get; set; }
     public int? OrderTypeDefault { get; set; }
     public decimal? DefaultOrderCoin { get; set; }
     public decimal? DefaultOrderUsd { get; set; }
@@ -831,8 +841,12 @@ public class OrderBookSettingsDto
     public decimal? TicksRemoveBelowAmountUsd { get; set; }
     public string? SizeType { get; set; }
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
-    /// <summary>Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on.</summary>
+    /// <summary>Legacy bool of ExecutedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades.</summary>
     public bool? ShowExecutedOrders { get; set; }
+    /// <summary>Tape mode: "Standard" | "Smooth" | "Animated" (the standard tape that glides smoothly to its new place on each new trade).</summary>
+    public string? TicksDisplayMode { get; set; }
+    /// <summary>The tape row «Show executed orders»: "Disabled", "AllTrades" (default) or "RemainingTrades" (only the entries still open; the next to close highlighted). A write also takes "off" / "all" / "remaining". Wins over ShowExecutedOrders when both are sent.</summary>
+    public string? ExecutedOrdersDisplayMode { get; set; }
 
     // Clusters
     public bool? ShowClusters { get; set; }
@@ -876,6 +890,10 @@ public class AppearanceGeneral
     public string SlTpChipPosition { get; set; } = "";
     public string PriceMarkerPosition { get; set; } = "";
     public string ClusterColorBlendMode { get; set; } = "";
+    /// <summary>«Скрывать иконки бирж в стаканах и графиках» (default false).</summary>
+    public bool HideExchangeIcons { get; set; }
+    /// <summary>«Новогоднее настроение»; the festive look shows only from 15 December to 14 January.</summary>
+    public bool NewYearMood { get; set; }
 }
 
 /// <summary>Every field is optional: null = not sent = unchanged.</summary>
@@ -931,6 +949,13 @@ public class AppearanceGeneralUpdate
     /// <summary>Classic or Soft: cluster colour blending.</summary>
     [JsonProperty("clusterColorBlendMode", NullValueHandling = NullValueHandling.Ignore)]
     public string? ClusterColorBlendMode { get; set; }
+
+    /// <summary>true removes the exchange icon from every order-book and chart header at once; false brings it back.</summary>
+    [JsonProperty("hideExchangeIcons", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? HideExchangeIcons { get; set; }
+    /// <summary>«Новогоднее настроение» on / off.</summary>
+    [JsonProperty("newYearMood", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? NewYearMood { get; set; }
 }
 
 public class AppearanceState
@@ -1061,6 +1086,9 @@ public class ChartSettings
     /// <summary>Percent from the current price at the crosshair.</summary>
     public bool ShowPercentFromCurrentPrice { get; set; }
 
+    /// <summary>«Включить кластерные графики»: zoomed-in candles show the volume per price row (default false).</summary>
+    public bool ClusterChartsEnabled { get; set; }
+
     /// <summary>Drawing magnet.</summary>
     public bool MagnetEnabled { get; set; }
 
@@ -1154,6 +1182,9 @@ public class ChartSettingsUpdate
 
     [JsonProperty("showPercentFromCurrentPrice", NullValueHandling = NullValueHandling.Ignore)]
     public bool? ShowPercentFromCurrentPrice { get; set; }
+
+    [JsonProperty("clusterChartsEnabled", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ClusterChartsEnabled { get; set; }
 
     [JsonProperty("magnetEnabled", NullValueHandling = NullValueHandling.Ignore)]
     public bool? MagnetEnabled { get; set; }

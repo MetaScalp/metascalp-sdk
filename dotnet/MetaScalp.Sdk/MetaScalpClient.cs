@@ -375,7 +375,7 @@ public class MetaScalpClient : IDisposable
     public Task<JObject> UpdateGeneralSettingsAsync(object update, CancellationToken ct = default)
         => PutAsync<JObject>("/api/settings/general", update, ct);
 
-    /// <summary>Settings -&gt; General -&gt; Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; General -&gt; Combo: where a combo opens, its chart (defaultChart: TradingView / Regular / Lightweight), sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetComboSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/combo", ct);
 
