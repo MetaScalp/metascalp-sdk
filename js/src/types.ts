@@ -662,10 +662,6 @@ export interface OrderBookSettings {
     // Ticks
     ticksLargeAmount?: number;
     ticksLargeAmountUsd?: number;
-    /** «Удалять тики объёмом менее», coin: a trade below it never enters the tape and does not move it (>= 0; 0 = off). Applies while the book shows coin sizes. */
-    ticksRemoveBelowAmount?: number;
-    /** «Удалять тики объёмом менее», USD: the same threshold in USD (>= 0; 0 = off). Applies while the book shows USD sizes. */
-    ticksRemoveBelowAmountUsd?: number;
     sizeType?: string;
     notificationTradeHasBeenMadeTicks?: boolean;
     /** Legacy bool of executedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades. */
