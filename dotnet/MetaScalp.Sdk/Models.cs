@@ -774,16 +774,6 @@ public class OrderBookSettingsDto
 {
     // Trading
     public bool? NotificationTradeHasBeenMade { get; set; }
-    /// <summary>The mode button under the book: "Currency", "Coin" or "Percent".</summary>
-    public string? TradeAmountType { get; set; }
-    /// <summary>Working volumes in percent of the balance WITHOUT leverage (&gt; 0, one decimal, no upper limit; defaults 100/50/25/10/5).</summary>
-    public decimal? TradeAmountPercent1 { get; set; }
-    public decimal? TradeAmountPercent2 { get; set; }
-    public decimal? TradeAmountPercent3 { get; set; }
-    public decimal? TradeAmountPercent4 { get; set; }
-    public decimal? TradeAmountPercent5 { get; set; }
-    /// <summary>The selected percent slot, 1..5.</summary>
-    public int? SelectedTradeAmountPercentIndex { get; set; }
     public int? OrderTypeDefault { get; set; }
     public decimal? DefaultOrderCoin { get; set; }
     public decimal? DefaultOrderUsd { get; set; }
@@ -835,10 +825,6 @@ public class OrderBookSettingsDto
     // Ticks
     public decimal? TicksLargeAmount { get; set; }
     public decimal? TicksLargeAmountUsd { get; set; }
-    /// <summary>«Удалять тики объёмом менее», coin: a trade below it never enters the tape and does not move it (≥ 0; 0 = off). Applies while the book shows coin sizes.</summary>
-    public decimal? TicksRemoveBelowAmount { get; set; }
-    /// <summary>«Удалять тики объёмом менее», USD: the same threshold in USD (≥ 0; 0 = off). Applies while the book shows USD sizes.</summary>
-    public decimal? TicksRemoveBelowAmountUsd { get; set; }
     public string? SizeType { get; set; }
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
     /// <summary>Legacy bool of ExecutedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades.</summary>
@@ -1093,9 +1079,6 @@ public class ChartSettings
     /// <summary>Percent from the current price at the crosshair.</summary>
     public bool ShowPercentFromCurrentPrice { get; set; }
 
-    /// <summary>«Включить кластерные графики»: zoomed-in candles show the volume per price row (default false).</summary>
-    public bool ClusterChartsEnabled { get; set; }
-
     /// <summary>Drawing magnet.</summary>
     public bool MagnetEnabled { get; set; }
 
@@ -1189,9 +1172,6 @@ public class ChartSettingsUpdate
 
     [JsonProperty("showPercentFromCurrentPrice", NullValueHandling = NullValueHandling.Ignore)]
     public bool? ShowPercentFromCurrentPrice { get; set; }
-
-    [JsonProperty("clusterChartsEnabled", NullValueHandling = NullValueHandling.Ignore)]
-    public bool? ClusterChartsEnabled { get; set; }
 
     [JsonProperty("magnetEnabled", NullValueHandling = NullValueHandling.Ignore)]
     public bool? MagnetEnabled { get; set; }

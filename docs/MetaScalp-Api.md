@@ -52,7 +52,7 @@ Use HTTP to discover connections, query data, and execute trades:
 | `POST /api/notifications` | Inject a custom row into the notification feed |
 | `GET /api/ui/state` | Full read-only inventory of the open UI (windows, tabs, documents) |
 | `GET /api/ui/windows/{windowId}` | The same inventory object for one window |
-| `POST /api/ui/windows` | Open a terminal window of a given type at an explicit place/size/monitor (charts: `chart` and `tradingViewChart` only; a Lightweight chart opens only in a combo with `defaultChart` `Lightweight`) |
+| `POST /api/ui/windows` | Open a terminal window of a given type at an explicit place/size/monitor |
 | `POST /api/ui/windows/{windowId}/close` | Close one terminal window through the app's own close path |
 | `POST /api/ui/windows/{windowId}/activate` | Bring one terminal window to the front |
 | `PUT /api/ui/documents/{externalId}/link-number` | Set one panel's link (binding-group) number |
@@ -1847,7 +1847,7 @@ GET http://127.0.0.1:{port}/api/ui/state
 | Field | Type | Nullable | Description |
 |-------|------|----------|-------------|
 | `timeFrame` | string | no | Chart time frame enum name (`None`, `M1`, …). |
-| `engine` | string | no | Chart engine: `Regular`, `TradingView` or `Lightweight` (TradingView Lightweight Charts, MC-1195: a combo opened with `defaultChart` `Lightweight`). |
+| `engine` | string | no | Chart engine: `Regular` or `TradingView`. |
 | `xVisibleRangeDiff` | integer | no | Visible x-range span. |
 | `pinMarketType` | boolean | no | Whether the market type is pinned. |
 | `geometry` | object | yes | Own window geometry for standalone charts; `null` for charts docked inside a tab. |
@@ -2430,14 +2430,6 @@ All order book settings endpoints require a valid `{ConnectionId}` in the URL pa
 > If none is open → **`409`** (open the order book so the conversion has a live price); unknown ticker →
 > `404`. **Nothing is written in either case.**
 
-> **Working volumes in percent (third set).** `tradeAmountPercent1..5` are a percent of the account balance WITHOUT
-> leverage (defaults `100 / 50 / 25 / 10 / 5`; a value never set reads back as its default). They are unitless: never
-> converted by price or currency and never paired with the coin fields. At order send time the terminal computes
-> `usd = total balance × percent / 100` and sizes the order exactly like a USD working volume. PUT: each value `> 0`
-> with at most one decimal place, no upper limit (`300` is valid with leverage); `selectedTradeAmountPercentIndex`
-> is `1..5`. `tradeAmountType` reads and takes the panel mode: `Currency`, `Coin` or `Percent`. A bad value answers
-> `400` and writes nothing.
-
 #### Get Order Book Settings
 
 Returns all order book settings for a specific ticker on a connection.
@@ -2498,8 +2490,6 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/orderbook-settings?Ti
     "FullDepth": true,
     "TicksLargeAmount": 0.0,
     "TicksLargeAmountUsd": 0.0,
-    "TicksRemoveBelowAmount": 0.0,
-    "TicksRemoveBelowAmountUsd": 0.0,
     "SizeType": "Coin",
     "NotificationTradeHasBeenMadeTicks": false,
     "ShowExecutedOrders": true,
@@ -2548,7 +2538,6 @@ Settings field reference:
 | `AmountBarFillMode`, `ClusterBarFillMode` | string | `"Manual"` / `"Automatic"`; with `AutomaticFillLargeOrdersCount` (≥ 1), `AutomaticFillMultiplicationFactor`, `ClusterAutomaticFillMultiplicationFactor` (≥ 0) |
 | `TicksDisplayMode`, `SmoothTicksUpdateSpeed` | string, int | `"Standard"` / `"Smooth"` / `"Animated"` (the standard tape that glides smoothly to its new place on each new trade); speed 2–20 |
 | `HighlightTicksLargeAmount`, `ShowLiquidations`, `LiquidationsMinAmount`, `LiquidationsMinAmountUsd` | boolean, decimal | Tape: large-trade highlight, liquidations and their minimum size (≥ 0) |
-| `TicksRemoveBelowAmount`, `TicksRemoveBelowAmountUsd` | decimal | «Удалять тики объёмом менее» coin / USD (≥ 0, default `0` = off). A trade whose tape volume (after `AddingTicksForAPeriod` merged it) is below the threshold never enters the tape and does not move it. The coin row applies while the book shows coin sizes, the USD row otherwise. Only the tape: clusters, Big-Tick alerts, Time & Sales and the `trade_update` stream still carry every trade |
 | `ClusterDataDisplayMode`, `StretchLevelsAcrossClusters`, `StretchHoverToClusters`, `ClusterVisibleColumns`, `CustomClusterTimeFrames` | string, boolean, int, string[] | `"Sum"` / `"Delta"` / `"BuyXSell"`; columns 1–100; up to 10 own timeframes such as `"15s"`, `"2m"`, `"2h"` |
 | `MaxDigitsInPriceScale`, `ShowIndexPrice`, `ShowLiquidationPrice`, `Show24hPriceChangePercent`, `ShowMarketDataPing`, `ShowMaxPositionSize` | int, boolean | Price digits 1–15 (`0` = nothing cut) and what the book shows |
 | `UseLargeAmountDetectionArea` | boolean | Use price range for large amount detection |
@@ -2627,8 +2616,6 @@ Content-Type: application/json
 |-----------|---------------|
 | Missing ticker | `Query parameter 'Ticker' is required` |
 | Invalid enum value | `Invalid ShowRuler value: 'X'` |
-| Percent working volume not `> 0` or with two decimals | `Invalid TradeAmountPercent1 value: '12.34' (must be > 0 with at most one decimal place)` |
-| Percent slot outside `1..5` | `Invalid SelectedTradeAmountPercentIndex value: '6' (must be 1..5)` |
 | No settings found | `No order book settings found for this ticker` |
 
 **Examples:**
@@ -3107,7 +3094,6 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
 | `showUserLevels`, `showSignalLevels` | bool | User levels and signal levels on charts |
 | `showTradesOnAllCharts`, `showOrdersOnAllCharts` | bool | Own trades and own orders on every chart |
 | `showPercentFromCurrentPrice` | bool | Percent from the current price at the crosshair |
-| `clusterChartsEnabled` | bool | «Включить кластерные графики»: zoomed-in candles of the Meta and TradingView charts show the volume per price row inside them, as the order book clusters of the instrument (default `false`) |
 | `magnetEnabled`, `magnetMode` | bool, `Weak` / `Medium` / `Strong` | Drawing magnet |
 | `openChartFromOrderBook` | `SeparateWindow` / `Docked` | Where a chart opened from an order book goes |
 | `chartOrderManagement`, `confirmChartOrderActions` | `Off` / `On`, bool | Moving and cancelling orders and setting SL / TP by dragging on the chart, and whether each action asks first |
@@ -3129,7 +3115,6 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
   "showTradesOnAllCharts": false,
   "showOrdersOnAllCharts": false,
   "showPercentFromCurrentPrice": false,
-  "clusterChartsEnabled": false,
   "magnetEnabled": false,
   "magnetMode": "Weak",
   "openChartFromOrderBook": "SeparateWindow",
@@ -3196,7 +3181,7 @@ edges, tab strip …). Answers: the rows + `changed` (PUT) + `allowed` (+ `readO
 | Route | Rows | Read only |
 |---|---|---|
 | `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally` | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
-| `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular` / `Lightweight`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
+| `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
 | `GET/PUT /api/settings/recording` | `framesPerSecond` (10–60), `quality` (`Low` / `Medium` / `High` / `Ultra`), `instantReplayBufferMinutes` (1–20) | `outputFolder`, `recordMicrophone`, `microphone` (a PUT naming one → `400`) |
 | `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`), `allowRepeat`, `duration` (1–60 s), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |
 | `GET /api/settings/hotkeys` | `common`, `orderBook`, `chart`: `[{"action": "cancel_all_orders", "binding": "O", "bound": true}]`, `writable: false` | everything — no write route |
