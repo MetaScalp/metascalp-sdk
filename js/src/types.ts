@@ -601,6 +601,16 @@ export interface NotificationUpdateData {
 export interface OrderBookSettings {
     // Trading
     notificationTradeHasBeenMade?: boolean;
+    /** The mode button under the book: USD, Coin or the percent set. */
+    tradeAmountType?: 'Currency' | 'Coin' | 'Percent';
+    /** Working volumes in percent of the balance WITHOUT leverage (> 0, one decimal, no upper limit; defaults 100/50/25/10/5). */
+    tradeAmountPercent1?: number;
+    tradeAmountPercent2?: number;
+    tradeAmountPercent3?: number;
+    tradeAmountPercent4?: number;
+    tradeAmountPercent5?: number;
+    /** The selected percent slot, 1..5. */
+    selectedTradeAmountPercentIndex?: number;
     orderTypeDefault?: number;
     defaultOrderCoin?: number;
     defaultOrderUsd?: number;
