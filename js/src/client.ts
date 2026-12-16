@@ -14,6 +14,9 @@ import type {
   ComboResponse,
   CloseTabResponse,
   ActivateTabResponse,
+  OpenWindowRequest,
+  OpenWindowResponse,
+  SetDocumentTickerRequest,
   SignalLevelsResponse,
   PlaceSignalLevelRequest,
   OrderBookSettingsResponse,
@@ -23,6 +26,8 @@ import type {
   ClusterSnapshotResponse,
   OpenInterestResponse,
   OpenInterestHistoryResponse,
+  OpenInterestCandlesResponse,
+  GetOpenInterestCandlesOptions,
   ClusterTimeFrame,
   GetClusterSnapshotOptions,
   AppearanceState,
@@ -32,6 +37,27 @@ import type {
   ThemeColorsResponse,
   ThemeTextStylesResponse,
   AppearanceTextStyleUpdate,
+  ChartSettings,
+  ChartSettingsResponse,
+  SettingsPageResponse,
+  HotkeysResponse,
+  QuickLayoutRequest,
+  QuickLayoutResponse,
+  ComboChartRequest,
+  ComboChartResponse,
+  GetReplayAvailabilityOptions,
+  ReplayAvailabilityResponse,
+  StartReplayRequest,
+  ControlReplayRequest,
+  ReplayState,
+  StopReplayResponse,
+  TradesQuery,
+  TradesResponse,
+  TradeOrdersResponse,
+  FinresResponse,
+  OpenAggregatedOrderBookRequest,
+  AggregatedOrderBookSourcesRequest,
+  AggregatedOrderBookResponse,
 } from './types';
 
 const HTTP_PORT_START = 17845;
@@ -96,8 +122,14 @@ export class MetaScalpClient {
 
   // ---- Trading Data ----
 
-  async getOrders(connectionId: number, ticker: string): Promise<OrdersResponse> {
-    return this.get(`/api/connections/${connectionId}/orders?Ticker=${encodeURIComponent(ticker)}`);
+  /**
+   * Open orders of a connection. With a ticker: that ticker. Without one (MC-1131): every open order of the account, read
+   * the way the Orders window reads them after a restart (one account-wide request where the exchange has one).
+   */
+  async getOrders(connectionId: number, ticker?: string): Promise<OrdersResponse> {
+    return ticker
+      ? this.get(`/api/connections/${connectionId}/orders?Ticker=${encodeURIComponent(ticker)}`)
+      : this.get(`/api/connections/${connectionId}/orders`);
   }
 
   async getPositions(connectionId: number): Promise<PositionsResponse> {
@@ -145,6 +177,86 @@ export class MetaScalpClient {
   /** Makes ONE tab (by id) the selected tab of its window. Idempotent when already selected; 404 for an unknown id. */
   async activateTab(tabId: number): Promise<ActivateTabResponse> {
     return this.post(`/api/ui/tabs/${tabId}/activate`, {});
+  }
+
+  /**
+   * Opens ONE terminal window (POST /api/ui/windows). A `chart` or `tradingViewChart` given `connectionId` + `ticker`
+   * opens already showing that instrument; without them it opens empty, as before; so does a `timeAndSales` tape.
+   * MC-1127: also positions, orders, densityTasks, densityMap, liquidations, largeTrades, arbitrageScreener,
+   * twapScreener and messenger (one window each: a shown one is raised and its id returned).
+   */
+  async openWindow(request: OpenWindowRequest): Promise<OpenWindowResponse> {
+    return this.post('/api/ui/windows', request);
+  }
+
+  /**
+   * Switches ONE open order book or chart (by its `externalId` from GET /api/ui/state) to a ticker, as the user's own
+   * pick in its header does: an unlinked or empty document takes it, a linked one moves its whole link group. The
+   * link number never changes.
+   */
+  async setDocumentTicker(externalId: string, request: SetDocumentTickerRequest): Promise<{ status: string }> {
+    return this.put(`/api/ui/documents/${encodeURIComponent(externalId)}/ticker`, request);
+  }
+
+  // ---- Quick layout, combo chart, order book replay ----
+
+  /**
+   * Opens a quick layout, as the «+» menu does: a tab with a grid of empty order books (rows 1-4, columns 1-20),
+   * each with a linked chart when `withCharts` is on. Resolves to the window, the tab and its documents by cell;
+   * fill a book with `setDocumentTicker`. 400 on a field out of range, 404 for a `windowId` that is not open.
+   */
+  async openQuickLayout(request: QuickLayoutRequest): Promise<QuickLayoutResponse> {
+    return this.post('/api/ui/quick-layouts', request);
+  }
+
+  /**
+   * Opens a combo chart, as the order book's «Open combo chart» does: one window, one tab named after the ticker,
+   * 4 charts. GET /api/ui/state marks the window `isComboChart: true`.
+   */
+  async openComboChart(request: ComboChartRequest): Promise<ComboChartResponse> {
+    return this.post('/api/ui/combo-charts', request);
+  }
+
+  /**
+   * Is the market recorded by the order book replay, and which hours / periods: what the replay picker shows.
+   * Without `options` the last 31 days up to now; at most 93 days. The replay service unreachable answers 502.
+   */
+  async getReplayAvailability(
+    connectionId: number,
+    ticker: string,
+    options: GetReplayAvailabilityOptions = {},
+  ): Promise<ReplayAvailabilityResponse> {
+    const qs: string[] = [`Ticker=${encodeURIComponent(ticker)}`];
+    if (options.from !== undefined) qs.push(`From=${encodeURIComponent(String(options.from))}`);
+    if (options.to !== undefined) qs.push(`To=${encodeURIComponent(String(options.to))}`);
+    return this.get(`/api/connections/${connectionId}/replay/availability?${qs.join('&')}`);
+  }
+
+  /**
+   * Plays a recorded period over ONE open order book (its `externalId`), as the replay picker's Play does; a replay
+   * already shown there is replaced. 400 for a chart, a book without the History button or a period with nothing
+   * recorded; 404 for an unknown document or a book whose tab is not shown.
+   */
+  async startReplay(externalId: string, request: StartReplayRequest): Promise<ReplayState> {
+    return this.post(`/api/ui/documents/${encodeURIComponent(externalId)}/replay`, request);
+  }
+
+  /** The replay of an order book as its player bar shows it. 409 when no replay is running there. */
+  async getReplayStatus(externalId: string): Promise<ReplayState> {
+    return this.get(`/api/ui/documents/${encodeURIComponent(externalId)}/replay`);
+  }
+
+  /**
+   * The player bar's play / pause, speed menu and strip click; give at least one field. Resolves to the state after
+   * the change. 409 while the period still downloads (the error body carries the state in `replay`) or with no replay.
+   */
+  async controlReplay(externalId: string, request: ControlReplayRequest): Promise<ReplayState> {
+    return this.post(`/api/ui/documents/${encodeURIComponent(externalId)}/replay/control`, request);
+  }
+
+  /** The player bar's close button: the book is live again. 409 when no replay is running there. */
+  async stopReplay(externalId: string): Promise<StopReplayResponse> {
+    return this.post(`/api/ui/documents/${encodeURIComponent(externalId)}/replay/stop`, {});
   }
 
   // ---- Order Book Settings ----
@@ -218,6 +330,25 @@ export class MetaScalpClient {
    */
   async getOpenInterestHistory(connectionId: number, ticker: string, timeFrame: string): Promise<OpenInterestHistoryResponse> {
     return this.get(`/api/connections/${connectionId}/open-interest/history?Ticker=${encodeURIComponent(ticker)}&TimeFrame=${timeFrame}`);
+  }
+
+  /**
+   * Open interest by the second (MET-2380): open / high / low / close candles from MetaScalp's cluster service, not from
+   * the exchange. Base coin, oldest first; `time` is the candle's START. Timeframes S1, S5, S10, S15, S30 (any other
+   * answers 400). Without `options.from` / `options.to` the newest 1000 candles up to now; `from` alone = from that time
+   * up to now. The service keeps one day. When it has nothing for the request the answer is candlesAvailable = false
+   * with a reason and no candles; a service failure answers 502.
+   */
+  async getOpenInterestCandles(
+    connectionId: number,
+    ticker: string,
+    timeFrame: string,
+    options: GetOpenInterestCandlesOptions = {},
+  ): Promise<OpenInterestCandlesResponse> {
+    const qs: string[] = [`Ticker=${encodeURIComponent(ticker)}`, `TimeFrame=${timeFrame}`];
+    if (options.from !== undefined) qs.push(`From=${encodeURIComponent(String(options.from))}`);
+    if (options.to !== undefined) qs.push(`To=${encodeURIComponent(String(options.to))}`);
+    return this.get(`/api/connections/${connectionId}/open-interest/candles?${qs.join('&')}`);
   }
 
   // ---- Signal Levels ----
@@ -303,6 +434,160 @@ export class MetaScalpClient {
   /** Writes «Fonts» rows: element -> `{ size (8-20), bold, italic, color }`; the two chip-background rows take color only. */
   async updateThemeTextStyles(themeId: number, textStyles: Record<string, AppearanceTextStyleUpdate>): Promise<ThemeTextStylesResponse> {
     return this.put(`/api/appearance/themes/${themeId}/text-styles`, { textStyles });
+  }
+
+  // ---- Chart settings (Settings -> Chart) ----
+
+  /**
+   * Every row of Settings -> Chart, the open-interest pane (`openInterestDisplayMode`) among them, plus `allowed`:
+   * the names and limits each choice row takes. Terminal-wide: one value for every chart.
+   */
+  async getChartSettings(): Promise<ChartSettingsResponse> {
+    return this.get('/api/chart-settings');
+  }
+
+  /**
+   * Changes only the given rows (omitted = unchanged; a row sent with its current value is not written). Choice rows
+   * take a name from `allowed`, in any letter case. Returns the rows after the change plus `changed` — the fields
+   * this request changed. 400 on an unknown field, an unknown name or a number out of range (nothing saved).
+   */
+  async updateChartSettings(update: Partial<ChartSettings>): Promise<ChartSettingsResponse> {
+    return this.put('/api/chart-settings', update);
+  }
+
+  // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
+
+  /** Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, fill edges, tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only. Rows as the page shows them plus `allowed`. */
+  async getGeneralSettings(): Promise<SettingsPageResponse> {
+    return this.get('/api/settings/general');
+  }
+
+  /** Changes only the given rows (all checked first; 400 and nothing saved on a wrong one). Returns the rows plus `changed`. */
+  async updateGeneralSettings(update: Record<string, unknown>): Promise<SettingsPageResponse> {
+    return this.put('/api/settings/general', update);
+  }
+
+  /** Settings -> General -> Combo: where a combo opens, its chart (defaultChart: TradingView / Regular / Lightweight), sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus `allowed`. */
+  async getComboSettings(): Promise<SettingsPageResponse> {
+    return this.get('/api/settings/combo');
+  }
+
+  /** Changes only the given rows (all checked first; 400 and nothing saved on a wrong one). Returns the rows plus `changed`. */
+  async updateComboSettings(update: Record<string, unknown>): Promise<SettingsPageResponse> {
+    return this.put('/api/settings/combo', update);
+  }
+
+  /** Settings -> General -> Recording: frames per second, quality, the instant-replay buffer; the output folder and the microphone are read only. Rows as the page shows them plus `allowed`. */
+  async getRecordingSettings(): Promise<SettingsPageResponse> {
+    return this.get('/api/settings/recording');
+  }
+
+  /** Changes only the given rows (all checked first; 400 and nothing saved on a wrong one). Returns the rows plus `changed`. */
+  async updateRecordingSettings(update: Record<string, unknown>): Promise<SettingsPageResponse> {
+    return this.put('/api/settings/recording', update);
+  }
+
+  /** Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus `allowed`. */
+  async getSoundSettings(): Promise<SettingsPageResponse> {
+    return this.get('/api/settings/sounds');
+  }
+
+  /** Changes only the given rows (all checked first; 400 and nothing saved on a wrong one). Returns the rows plus `changed`. */
+  async updateSoundSettings(update: Record<string, unknown>): Promise<SettingsPageResponse> {
+    return this.put('/api/settings/sounds', update);
+  }
+
+  /** Every hotkey action of the common, order book and chart pages with its key, or `bound: false`. Read only. */
+  async getHotkeys(): Promise<HotkeysResponse> {
+    return this.get('/api/settings/hotkeys');
+  }
+
+  // ---- Arbitrage / TWAP screener tables, merged screener table (MC-1130, read only) ----
+
+  private static filtersQuery(filters: Record<string, string | number | boolean | Array<string | number>> = {}): string {
+    const parts = Object.entries(filters)
+      .filter(([, v]) => v !== undefined && v !== null)
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(Array.isArray(v) ? v.join(',') : String(v))}`);
+    return parts.length ? `?${parts.join('&')}` : '';
+  }
+
+  /**
+   * The Arbitrage screener window's pairs, in its order. No filter = the window's saved settings; a filter is a setting
+   * of the window by its name and applies to this read only, e.g. `{ netSpreadMin: 1, pairSpotSpot: false, search: 'ETH' }`.
+   * Each row carries both legs in the terminal's names and `comboLegs` (a POST /api/combo `legs` value as it is).
+   * 400 names a wrong filter; 503 = the feed is not reachable (with the reason).
+   */
+  async getArbitrageScreener(filters?: Record<string, string | number | boolean | Array<string | number>>): Promise<Record<string, any>> {
+    return this.get('/api/arbitrage-screener/data' + MetaScalpClient.filtersQuery(filters));
+  }
+
+  /** The Arbitrage screener window's saved settings and every filter name a read takes. */
+  async getArbitrageScreenerSettings(): Promise<Record<string, any>> {
+    return this.get('/api/arbitrage-screener/settings');
+  }
+
+  /** The TWAP screener window's lines (filtered, grouped by coin, sorted as the window), e.g. `{ search: 'ETH', side: 'buy' }`. */
+  async getTwapScreener(filters?: Record<string, string | number | boolean | Array<string | number>>): Promise<Record<string, any>> {
+    return this.get('/api/twap-screener/data' + MetaScalpClient.filtersQuery(filters));
+  }
+
+  /** The TWAP screener window's saved settings and every filter name a read takes. */
+  async getTwapScreenerSettings(): Promise<Record<string, any>> {
+    return this.get('/api/twap-screener/settings');
+  }
+
+  /** The joined rows a screener window with these templates checked shows, each with `templateNames`. */
+  async getScreenerMergedData(templateIds: number[]): Promise<Record<string, any>> {
+    return this.get(`/api/screener/data?templateIds=${encodeURIComponent(templateIds.join(','))}`);
+  }
+
+  // ---- Trades history and PnL (MC-1131; reads of what the terminal holds, no exchange request) ----
+
+  /** The Trades window's rows with its filters and paging, plus the totals of profit and commission of the whole filter. */
+  async getTrades(query: TradesQuery = {}): Promise<TradesResponse> {
+    const params = new URLSearchParams();
+    if (query.connectionIds?.length) params.set('connectionIds', query.connectionIds.join(','));
+    if (query.ticker) params.set('ticker', query.ticker);
+    if (query.direction) params.set('direction', query.direction);
+    if (query.closeDateFrom !== undefined) params.set('closeDateFrom', String(query.closeDateFrom));
+    if (query.closeDateTo !== undefined) params.set('closeDateTo', String(query.closeDateTo));
+    if (query.page !== undefined) params.set('page', String(query.page));
+    if (query.pageSize !== undefined) params.set('pageSize', String(query.pageSize));
+    const qs = params.toString();
+    return this.get(`/api/trades${qs ? `?${qs}` : ''}`);
+  }
+
+  /** The orders (fills) the Trades window shows under one trade. */
+  async getTradeOrders(tradeId: number): Promise<TradeOrdersResponse> {
+    return this.get(`/api/trades/${tradeId}/orders`);
+  }
+
+  /** The Finres (PnL) window's values now, per connection and coin; every coin, the hidden ones too. */
+  async getFinres(connectionId?: number): Promise<FinresResponse> {
+    return this.get(connectionId === undefined ? '/api/finres' : `/api/finres?connectionId=${connectionId}`);
+  }
+
+  // ---- Aggregated order book ----
+
+  /**
+   * Adds an aggregated order book (one ladder that merges the books of one coin from several connections) to a workspace
+   * tab, as the "+" menu item does. With `connectionId` + `ticker` it opens on that coin and trades on that connection;
+   * `sourceConnectionIds` are the merged connections in the order the book shows them. No order is placed.
+   * 404 on an unknown tab; 400 (nothing added) on a source the book does not offer for the coin.
+   */
+  async openAggregatedOrderBook(request: OpenAggregatedOrderBookRequest): Promise<AggregatedOrderBookResponse> {
+    return this.post('/api/ui/aggregated-order-books', request);
+  }
+
+  /**
+   * Sets the merged connections (set and order) and/or the main connection of an open aggregated order book; the book
+   * applies it at once and keeps it after a restart. 400 (nothing changed) on a connection it does not offer for its coin.
+   */
+  async setAggregatedOrderBookSources(
+    externalId: string,
+    request: AggregatedOrderBookSourcesRequest,
+  ): Promise<AggregatedOrderBookResponse> {
+    return this.put(`/api/ui/aggregated-order-books/${encodeURIComponent(externalId)}/sources`, request);
   }
 
   // ---- HTTP helpers ----

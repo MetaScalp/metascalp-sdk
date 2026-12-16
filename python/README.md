@@ -149,12 +149,16 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `GET` | `/api/connections` | List active exchange connections |
 | `GET` | `/api/connections/{id}` | Get single connection details |
 | `GET` | `/api/connections/{id}/tickers` | List available tickers (`?Refresh=true` re-fetches from the exchange) |
-| `GET` | `/api/connections/{id}/orders?Ticker=X` | Get open orders |
+| `GET` | `/api/connections/{id}/orders?Ticker=X` | Get open orders (without `Ticker`: every open order of the account, as the Orders window reads them) |
+| `GET` | `/api/trades` | Trades history of the Trades window (filters `connectionIds`, `ticker`, `direction`, `closeDateFrom`, `closeDateTo`, `page`, `pageSize` 1-100) with `totalProfit` / `totalCommission` of the whole filter; no exchange request |
+| `GET` | `/api/trades/{tradeId}/orders` | The orders (fills) the Trades window shows under one trade |
+| `GET` | `/api/finres` | PnL snapshot of the Finres window: result, fee, funds, available, blocked per connection and coin (`known: false` with a reason when nothing is held); no exchange request |
 | `GET` | `/api/connections/{id}/positions` | Get open positions |
 | `GET` | `/api/connections/{id}/balance` | Get account balances |
 | `GET` | `/api/connections/{id}/orderbook-snapshot?Ticker=X` | One-shot fresh order book snapshot from the exchange REST endpoint |
 | `GET` | `/api/connections/{id}/open-interest?Ticker=X` | Current open interest in base coin (derivative venues with open interest; `501` with a reason elsewhere) |
 | `GET` | `/api/connections/{id}/open-interest/history?Ticker=X&TimeFrame=M5` | Open-interest history (base coin; `historyAvailable=false` on seconds/M1/M3) |
+| `GET` | `/api/connections/{id}/open-interest/candles?Ticker=X&TimeFrame=S5` | Open interest by the second: open / high / low / close candles of 1–30 s for the last day, from MetaScalp's cluster service (optional `From` / `To`; `candlesAvailable=false` with a reason when the service has none) |
 | `GET` | `/api/connections/{id}/cluster-snapshot?Ticker=X&TimeFrame=M5` | Cluster (volume profile) snapshot; `Columns=1..100` fills more history than the default 10 columns |
 | `POST` | `/api/connections/{id}/orders` | Place an order |
 | `POST` | `/api/connections/{id}/orders/cancel` | Cancel an order |
@@ -162,14 +166,20 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `GET/POST/PUT/DELETE` | `/api/connections/{id}/signal-levels[/{slId}]` | Full signal-level CRUD (+ `DELETE /api/signal-levels/triggered`) |
 | `GET/POST/PUT/DELETE` | `/api/connections/{id}/user-levels[/{ulId}]` | Full user (plain) level CRUD |
 | `GET/PUT/POST/DELETE` | `/api/connections/{id}/annotations[/{type}[/{index}]]` | Chart annotations: read all three lists, replace a list, append one, delete by index, clear all |
-| `GET/PUT` | `/api/connections/{id}/orderbook-settings?Ticker=X` | Read / partially update order book settings (incl. `ZoomStepMode`: `Linear` / `Logarithmic`; `ShowExecutedOrders` — the tape's executed-order overlay toggle; `AutoCenterThreshold` — auto-centering 0–10, `Autoscroll` kept as its legacy on/off view) |
-| `GET/PUT` | `/api/appearance`, `/api/appearance/general`, `/api/appearance/active-theme` | Settings → Display: themes and the fourteen display options (`GET .../font-families` lists the fonts) |
+| `GET/PUT` | `/api/connections/{id}/orderbook-settings?Ticker=X` | Read / partially update order book settings (incl. `ZoomStepMode`: `Linear` / `Logarithmic`; `ShowExecutedOrders` — the tape's executed-order overlay toggle; `TicksDisplayMode` — `Standard` / `Smooth` / `Animated` (the standard tape glides smoothly to its new place on each new trade); `AutoCenterThreshold` — auto-centering 0–10, `Autoscroll` kept as its legacy on/off view; `LargeAmount3` / `LargeAmount4` with their `Usd` and alert twins — large volume levels 3 and 4; `ShowSlTpPnl` — expected PnL under the SL / TP labels; `SignalLevelTriggerSource`: `TradePrice` / `BestBidAsk`) |
+| `GET/PUT` | `/api/appearance`, `/api/appearance/general`, `/api/appearance/active-theme` | Settings → Display: themes and the fifteen display options (`GET .../font-families` lists the fonts) |
 | `POST/PUT/DELETE` | `/api/appearance/themes[/{themeId}]` | Copy, rename, delete a theme (built-in themes are read-only: 409) |
 | `GET/PUT` | `/api/appearance/themes/{themeId}/colors`, `.../text-styles` | Every colour row and every «Шрифты» row of a theme |
+| `GET/PUT` | `/api/chart-settings` | Settings → Chart: read / partially update every row — the open-interest pane (`openInterestDisplayMode`: `None` / `Histogram` / `Chart`), timeframes, volume, levels, trades and orders on charts, magnet, automatic levels |
+| `GET` | `/api/arbitrage-screener/data`, `/api/twap-screener/data`, `.../settings` | `get_arbitrage_screener(**filters)`, `get_twap_screener(**filters)`: the Arbitrage / TWAP screener tables as their windows show them; `get_screener_merged_data(template_ids)`: `/api/screener/data` |
 | `POST` | `/api/notifications` | Inject a custom row into the notification feed |
 | `GET` | `/api/ui/state`, `/api/ui/windows/{windowId}` | Read-only inventory of the open UI (windows, tabs, documents) |
+| `POST` | `/api/ui/windows`, `.../{windowId}/close`, `.../{windowId}/activate` | Open a window at a place/size, close one, bring one to the front (also «Positions», «Orders», «Automated trading», the trade tape, the Analytics windows and the Messenger, own or docked: MC-1127) |
 | `POST` | `/api/ui/tabs/{tabId}/close`, `.../{tabId}/activate` | Close one tab by id (refuses a window's only tab), switch to one tab by id — ids from `GET /api/ui/state` |
 | `PUT` | `/api/ui/documents/{externalId}/link-number`, `.../ticker` | Set a panel's link group / re-point a panel to another market |
+| `POST` | `/api/ui/quick-layouts`, `/api/ui/combo-charts` | Open a quick layout (a tab with a grid of empty order books, rows 1–4 × columns 1–20, optionally a linked chart per book) or a combo chart (one window with 4 charts of one coin), as their buttons do; `GET /api/ui/state` marks a combo chart window `isComboChart: true` |
+| `GET` | `/api/connections/{id}/replay/availability?Ticker=X` | Order book replay: is the market recorded, and which hours / periods (optional `From` / `To`) |
+| `POST/GET` | `/api/ui/documents/{externalId}/replay`, `.../replay/control`, `.../replay/stop` | Order book replay on an open book: start a recorded period, read the player bar's state, play / pause / speed / seek, close it |
 | `POST` | `/api/change-ticker` | Switch ticker in MetaScalp UI |
 | `POST` | `/api/combo` | Open combo layout (`activate: false` opens it in the background; `connections: [ids]` opens exactly these books, in this order; `exchanges: [names]` opens every active connection of those exchanges where the ticker trades, `market` narrows them to one market, an item `{exchange, market}` gives one exchange its own market; `legs: [{exchange, market, ticker}]` opens an arbitrage pair, one book per leg in this order, and a leg that cannot open answers its `reason`) |
 | `POST` | `/api/close-last-tab` | Close the main window's last tab (test surface; refuses to close the only tab) |

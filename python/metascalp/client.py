@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import aiohttp
 from typing import Any, Dict, List, Optional, Union
+from urllib.parse import quote, urlencode
 
 HTTP_PORT_START = 17845
 HTTP_PORT_END = 17855
@@ -120,8 +121,12 @@ class MetaScalpClient:
 
     # ---- Trading Data ----
 
-    async def get_orders(self, connection_id: int, ticker: str) -> dict:
-        """Get open orders for a ticker."""
+    async def get_orders(self, connection_id: int, ticker: str | None = None) -> dict:
+        """Get open orders for a ticker; without a ticker (MC-1131) every open order of the account,
+        read the way the Orders window reads them after a restart ("accountWide" says whether the
+        exchange answered in one account-wide request)."""
+        if not ticker:
+            return await self._get(f"/api/connections/{connection_id}/orders")
         return await self._get(
             f"/api/connections/{connection_id}/orders?Ticker={ticker}"
         )
@@ -261,6 +266,161 @@ class MetaScalpClient:
         """Make ONE tab (by id) the selected tab of its window. Returns {"tabId", "activated", "outcome"}."""
         return await self._post(f"/api/ui/tabs/{tab_id}/activate", {})
 
+    async def open_window(
+        self,
+        window_type: str,
+        top: float | None = None,
+        left: float | None = None,
+        height: float | None = None,
+        width: float | None = None,
+        monitor: int | None = None,
+        template_id: int | None = None,
+        connection_id: int | None = None,
+        ticker: str | None = None,
+        template_ids: list[int] | None = None,
+    ) -> dict:
+        """Open ONE terminal window (POST /api/ui/windows); returns where it landed.
+
+        Geometry omitted: the window lands where it does today. ``template_id`` is screener-only. A ``chart`` or
+        ``tradingViewChart`` given ``connection_id`` + ``ticker`` (together) opens already showing that instrument
+        (the ticker is found by search on the connection, e.g. "ETH" finds ETHUSDT); without them it opens empty.
+        ``template_ids`` (screener only, not with ``template_id``): several templates checked in one window, the first is
+        the main one; the window shows their joined rows with the template-name column.
+        MC-1127: ``window_type`` also takes positions, orders, densityTasks, timeAndSales, densityMap, liquidations,
+        largeTrades, arbitrageScreener, twapScreener and messenger (one window each: a shown one is raised and its id
+        returned); ``timeAndSales`` takes ``connection_id`` + ``ticker`` as a chart does.
+        """
+        body: dict = {"windowType": window_type}
+        optional = {
+            "top": top,
+            "left": left,
+            "height": height,
+            "width": width,
+            "monitor": monitor,
+            "templateId": template_id,
+            "connectionId": connection_id,
+            "ticker": ticker,
+            "templateIds": template_ids,
+        }
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._post("/api/ui/windows", body)
+
+    async def set_document_ticker(self, external_id: str, ticker: str, connection_id: int | None = None) -> dict:
+        """Switch ONE open order book or chart (``externalId`` from GET /api/ui/state) to a ticker.
+
+        Works as the user's own pick in its header: an unlinked or empty document takes it (give ``connection_id``
+        for an empty one), a linked one moves its whole link group. The link number never changes.
+        """
+        body: dict = {"ticker": ticker}
+        if connection_id is not None:
+            body["connectionId"] = connection_id
+        return await self._put(f"/api/ui/documents/{external_id}/ticker", body)
+
+    # ---- Quick layout, combo chart, order book replay ----
+
+    async def open_quick_layout(
+        self,
+        rows: int,
+        columns: int,
+        with_charts: bool | None = None,
+        window_id: int | None = None,
+        tab_name: str | None = None,
+    ) -> dict:
+        """Open a quick layout, as the «+» menu does: a tab with a grid of empty order books (MC-1129).
+
+        rows 1-4, columns 1-20. with_charts: each book with its own linked chart (None = the picker's saved
+        «With charts» choice, never changed here). window_id: an open workspace window (GET /api/ui/state), the grid
+        becomes a new tab there (None = a new window). tab_name: None = the menu's name (Tab N).
+
+        Returns a dict with keys: windowId, tabId, tabName, newWindow, rows, columns, withCharts, cells (each: row,
+        column, orderBook, chart - document externalIds, chart None without charts; grid order, row by row).
+        Fill a book with set_document_ticker; its linked chart follows. 400 on a field out of range, 404 for a
+        window_id that is not open.
+        """
+        body: dict = {"rows": rows, "columns": columns}
+        optional = {"withCharts": with_charts, "windowId": window_id, "tabName": tab_name}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._post("/api/ui/quick-layouts", body)
+
+    async def open_combo_chart(self, connection_id: int, ticker: str) -> dict:
+        """Open a combo chart, as the order book's «Open combo chart» does: one window with 4 charts of one coin.
+
+        Returns a dict with keys: windowId, tabId, connectionId, ticker, charts (the 4 charts' externalIds in slot
+        order). GET /api/ui/state marks the window ``isComboChart: true``.
+        """
+        return await self._post("/api/ui/combo-charts", {"connectionId": connection_id, "ticker": ticker})
+
+    async def get_replay_availability(
+        self,
+        connection_id: int,
+        ticker: str,
+        from_time: int | str | None = None,
+        to_time: int | str | None = None,
+    ) -> dict:
+        """Is the market recorded by the order book replay, and which periods (what the replay picker shows).
+
+        from_time / to_time: Unix milliseconds or ISO 8601; without them the last 31 days up to now, at most 93 days.
+        Returns a dict with keys: connectionId, ticker, supported, and for a recorded market from, to, minLengthMs,
+        maxLengthMs, speeds, hours (starts of the recorded hours), periods (each: from, to); for a market the replay
+        does not record, reason. The replay service unreachable answers 502.
+        """
+        qs = [f"Ticker={quote(ticker, safe='')}"]
+        if from_time is not None:
+            qs.append(f"From={quote(str(from_time), safe='')}")
+        if to_time is not None:
+            qs.append(f"To={quote(str(to_time), safe='')}")
+        return await self._get(f"/api/connections/{connection_id}/replay/availability?{'&'.join(qs)}")
+
+    async def start_replay(
+        self,
+        external_id: str,
+        from_time: int | str,
+        to_time: int | str,
+        speed: float | None = None,
+        auto_play: bool | None = None,
+    ) -> dict:
+        """Play a recorded period over ONE open order book, as the replay picker's Play does.
+
+        from_time / to_time: Unix milliseconds or ISO 8601, 1 minute to 24 hours, not in the future. speed: 0.25,
+        0.5, 1, 2, 4 or 10 (default 1). auto_play: default True; False = paused at the start. A replay already shown
+        there is replaced. Returns the replay state (see get_replay_status).
+        """
+        body: dict = {"from": from_time, "to": to_time}
+        if speed is not None:
+            body["speed"] = speed
+        if auto_play is not None:
+            body["autoPlay"] = auto_play
+        return await self._post(f"/api/ui/documents/{external_id}/replay", body)
+
+    async def get_replay_status(self, external_id: str) -> dict:
+        """The replay of an order book as its player bar shows it.
+
+        Returns a dict with keys: state (loading, playing, paused, ended, failed), reason, time, speed, from, to,
+        progress; times in Unix milliseconds. 409 when no replay is running there.
+        """
+        return await self._get(f"/api/ui/documents/{external_id}/replay")
+
+    async def control_replay(
+        self,
+        external_id: str,
+        playing: bool | None = None,
+        speed: float | None = None,
+        seek: int | str | None = None,
+    ) -> dict:
+        """The player bar's play / pause (playing), speed menu (speed) and strip click (seek); give at least one.
+
+        seek: a moment inside the period, Unix milliseconds or ISO 8601. Returns the replay state after the change;
+        409 while the period still downloads (the error body carries the state in ``replay``) or with no replay.
+        """
+        body: dict = {}
+        optional = {"playing": playing, "speed": speed, "seek": seek}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._post(f"/api/ui/documents/{external_id}/replay/control", body)
+
+    async def stop_replay(self, external_id: str) -> dict:
+        """The player bar's close button: the book is live again. Returns {"stopped": True, "externalId"}."""
+        return await self._post(f"/api/ui/documents/{external_id}/replay/stop", {})
+
     # ---- Signal Levels ----
 
     async def get_signal_levels(self, connection_id: int, ticker: str) -> dict:
@@ -304,7 +464,9 @@ class MetaScalpClient:
         """Update order book settings (partial update). Only provided fields are changed.
 
         Enum-valued fields take their string name, e.g. ShowRuler="Percent",
-        ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd" and
+        ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd",
+        TicksDisplayMode="Standard" | "Smooth" | "Animated" (Animated: the standard tape glides smoothly to its
+        new place on each new trade) and
         ZoomStepMode="Linear" | "Logarithmic" (Linear moves the compression by one unit
         per wheel notch, Logarithmic by one rung of the 1, 2, 5, 10, 20, 50 ... ladder;
         a row saved before the field existed reads back null and behaves as Linear).
@@ -313,6 +475,12 @@ class MetaScalpClient:
         ``ShowExecutedOrders=False`` hides the tape's executed-order overlay (fill chips + position-size chip);
         ``AutoCenterThreshold=5`` sets auto-centering (whole 0..10, 0 = off; outside the range -> HTTP 400).
         The legacy ``Autoscroll`` still works: False sets the threshold to 0, True while it is 0 sets the default.
+        Large volume levels 3 and 4 are ``LargeAmount3`` / ``LargeAmount4`` (coins), ``LargeAmountUsd3`` /
+        ``LargeAmountUsd4`` (USD) and their alerts ``NotificationLargeAmount3Detected`` /
+        ``NotificationLargeAmount4Detected`` - the same rows as ``LargeAmount`` / ``LargeAmount2``.
+        ``ShowSlTpPnl=True`` shows the expected PnL in $ under the stop-loss and take-profit labels.
+        ``SignalLevelTriggerSource="TradePrice" | "BestBidAsk"`` is what triggers this instrument's signal
+        levels (a row never changed reports TradePrice; any other value -> HTTP 400).
         """
         return await self._put(
             f"/api/connections/{connection_id}/orderbook-settings?Ticker={ticker}",
@@ -336,6 +504,7 @@ class MetaScalpClient:
         highlightPricesOnBaseLevelsFactor, actionBarWidth (0-40), clusterColumnWidth (0-200),
         limitOrderButtonPosition (Left / Right), errorDisplayDuration (1-7), designType (Standard / Simplified),
         orderSizeChipPosition, slTpChipPosition, priceMarkerPosition (Left / Right), clusterColorBlendMode (Classic / Soft),
+        hideExchangeIcons (true / false: the exchange icon in the order-book and chart headers),
         newYearMood (true / false: «Новогоднее настроение»).
         A bad value or range -> 400 and nothing is saved.
         """
@@ -386,6 +555,229 @@ class MetaScalpClient:
         The two chip-background rows take color only. 409 for a built-in theme.
         """
         return await self._put(f"/api/appearance/themes/{theme_id}/text-styles", {"textStyles": text_styles})
+
+    # ---- Chart settings (Settings -> Chart) ----
+
+    async def get_chart_settings(self) -> dict:
+        """Every row of Settings -> Chart (terminal-wide: one value for every chart) plus "allowed".
+
+        Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
+        timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
+        showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
+        showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
+        magnetMode (Weak / Medium / Strong),
+        openChartFromOrderBook (SeparateWindow / Docked), chartOrderManagement (Off / On),
+        confirmChartOrderActions, autoLevelFractalWidth (1-10), autoLevelHistoryDepth (100-5000),
+        autoLevelRenderedCap (1-100). "allowed" lists the names and limits each choice row takes.
+        """
+        return await self._get("/api/chart-settings")
+
+    async def update_chart_settings(self, **settings) -> dict:
+        """Change only the given Settings -> Chart rows (omitted = unchanged; a row sent with its current
+        value is not written).
+
+        Keys: the ones get_chart_settings returns (not "allowed"), e.g.
+        ``update_chart_settings(openInterestDisplayMode="Histogram")`` shows the open-interest pane on
+        every open chart of a market with open interest, at once; "None" removes it. Choice rows take a
+        name from "allowed", in any letter case; timeFrames replaces the whole list and needs at least
+        one timeframe. Returns the rows after the change plus "changed" - the fields this request changed.
+        An unknown field, an unknown name or a number out of range -> 400 and nothing is saved.
+        """
+        return await self._put("/api/chart-settings", settings)
+
+    # ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
+
+    async def get_general_settings(self) -> dict:
+        """Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, fill edges, tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only.
+
+        Rows as the page shows them plus "allowed".
+        """
+        return await self._get("/api/settings/general")
+
+    async def update_general_settings(self, **rows) -> dict:
+        """Change only the given rows (all checked first; 400 and nothing saved on a wrong one).
+
+        Returns the rows plus "changed".
+        """
+        return await self._put("/api/settings/general", rows)
+
+    async def get_combo_settings(self) -> dict:
+        """Settings -> General -> Combo: where a combo opens, its chart (defaultChart: TradingView / Regular / Lightweight), sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
+
+        Rows as the page shows them plus "allowed".
+        """
+        return await self._get("/api/settings/combo")
+
+    async def update_combo_settings(self, **rows) -> dict:
+        """Change only the given rows (all checked first; 400 and nothing saved on a wrong one).
+
+        Returns the rows plus "changed".
+        """
+        return await self._put("/api/settings/combo", rows)
+
+    async def get_recording_settings(self) -> dict:
+        """Settings -> General -> Recording: frames per second, quality, the instant-replay buffer; the output folder and the microphone are read only.
+
+        Rows as the page shows them plus "allowed".
+        """
+        return await self._get("/api/settings/recording")
+
+    async def update_recording_settings(self, **rows) -> dict:
+        """Change only the given rows (all checked first; 400 and nothing saved on a wrong one).
+
+        Returns the rows plus "changed".
+        """
+        return await self._put("/api/settings/recording", rows)
+
+    async def get_sound_settings(self) -> dict:
+        """Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name.
+
+        Rows as the page shows them plus "allowed".
+        """
+        return await self._get("/api/settings/sounds")
+
+    async def update_sound_settings(self, **rows) -> dict:
+        """Change only the given rows (all checked first; 400 and nothing saved on a wrong one).
+
+        Returns the rows plus "changed".
+        """
+        return await self._put("/api/settings/sounds", rows)
+
+    async def get_hotkeys(self) -> dict:
+        """Every hotkey action of the common, order book and chart pages with its key, or bound=False. Read only."""
+        return await self._get("/api/settings/hotkeys")
+
+    # ---- Arbitrage / TWAP screener tables, merged screener table (MC-1130, read only) ----
+
+    @staticmethod
+    def _filters_query(filters: dict) -> str:
+        parts = []
+        for name, value in filters.items():
+            if value is None:
+                continue
+            if isinstance(value, bool):
+                value = "true" if value else "false"
+            elif isinstance(value, (list, tuple)):
+                value = ",".join(str(v) for v in value)
+            parts.append(f"{quote(str(name))}={quote(str(value))}")
+        return ("?" + "&".join(parts)) if parts else ""
+
+    async def get_arbitrage_screener(self, **filters) -> dict:
+        """The Arbitrage screener window's pairs, in its order (GET /api/arbitrage-screener/data).
+
+        No filter = the window's saved settings. A filter is a setting of the window by its name and applies to this
+        read only, e.g. ``get_arbitrage_screener(netSpreadMin=1, pairSpotSpot=False, search="ETH")``; lists may be
+        Python lists (``markets=["binance_f", "okx_f"]``). Each row carries both legs in the terminal's names and
+        ``comboLegs`` - a POST /api/combo ``legs`` value as it is. A wrong name or value -> 400 naming it; the feed not
+        reachable -> 503 with the reason.
+        """
+        return await self._get("/api/arbitrage-screener/data" + self._filters_query(filters))
+
+    async def get_arbitrage_screener_settings(self) -> dict:
+        """The Arbitrage screener window's saved settings and every filter name a read takes."""
+        return await self._get("/api/arbitrage-screener/settings")
+
+    async def get_twap_screener(self, **filters) -> dict:
+        """The TWAP screener window's lines (GET /api/twap-screener/data): filtered, grouped by coin, sorted as the
+        window. Filters by the window's setting names, this read only, e.g. ``get_twap_screener(search="ETH",
+        side="buy", sizeMin=100000)``."""
+        return await self._get("/api/twap-screener/data" + self._filters_query(filters))
+
+    async def get_twap_screener_settings(self) -> dict:
+        """The TWAP screener window's saved settings and every filter name a read takes."""
+        return await self._get("/api/twap-screener/settings")
+
+    async def get_screener_merged_data(self, template_ids: list[int]) -> dict:
+        """The joined rows a screener window with these templates checked shows (GET /api/screener/data), each row with
+        ``templateNames``; one row per coin when the first template's ``oneRowPerCoin`` is on."""
+        ids = ",".join(str(i) for i in template_ids)
+        return await self._get(f"/api/screener/data?templateIds={quote(ids)}")
+
+    # ---- Trades history and PnL (MC-1131; reads of what the terminal holds, no exchange request) ----
+
+    async def get_trades(
+        self,
+        connection_ids: list[int] | None = None,
+        ticker: str | None = None,
+        direction: str | None = None,
+        close_date_from: str | int | None = None,
+        close_date_to: str | int | None = None,
+        page: int | None = None,
+        page_size: int | None = None,
+    ) -> dict:
+        """The Trades window's rows with its filters and paging (open trades first, then closed ones
+        newest first) plus totalProfit / totalCommission of the whole filter, not only of the page.
+
+        direction: Long / Short. Dates: Unix milliseconds or ISO 8601 (UTC unless a zone is given).
+        page_size: 1-100, default 15. Connections whose trades the exchange's own ledger keeps are listed
+        in "notIncludedConnections" (named in connection_ids -> 501).
+        """
+        params = {
+            "connectionIds": ",".join(str(x) for x in connection_ids) if connection_ids else None,
+            "ticker": ticker,
+            "direction": direction,
+            "closeDateFrom": close_date_from,
+            "closeDateTo": close_date_to,
+            "page": page,
+            "pageSize": page_size,
+        }
+        qs = urlencode({k: v for k, v in params.items() if v is not None})
+        return await self._get(f"/api/trades?{qs}" if qs else "/api/trades")
+
+    async def get_trade_orders(self, trade_id: int) -> dict:
+        """The orders (fills) the Trades window shows under one trade."""
+        return await self._get(f"/api/trades/{trade_id}/orders")
+
+    async def get_finres(self, connection_id: int | None = None) -> dict:
+        """The Finres (PnL) window's values now: per connection and coin result, fee, funds, available,
+        blocked; every coin, the hidden ones too. A connection with nothing held yet has known=False and a
+        reason (never zeros)."""
+        if connection_id is None:
+            return await self._get("/api/finres")
+        return await self._get(f"/api/finres?connectionId={connection_id}")
+
+    # ---- Aggregated order book ----
+
+    async def open_aggregated_order_book(
+        self,
+        tab_id: int,
+        connection_id: Optional[int] = None,
+        ticker: Optional[str] = None,
+        source_connection_ids: Optional[List[int]] = None,
+    ) -> dict:
+        """Add an aggregated order book (one ladder that merges the books of one coin from several
+        connections) to a workspace tab, as the "+" menu item does.
+
+        With connection_id + ticker it opens on that coin and trades on that connection;
+        source_connection_ids are the merged connections in the order the book shows them (needs the coin).
+        Returns externalId, id, connectionId, ticker, sourceConnectionIds. No order is placed.
+        404 on an unknown tab; 400 (nothing added) on a source the book does not offer for the coin.
+        """
+        body: dict = {"tabId": tab_id}
+        if connection_id is not None:
+            body["connectionId"] = connection_id
+        if ticker is not None:
+            body["ticker"] = ticker
+        if source_connection_ids is not None:
+            body["sourceConnectionIds"] = list(source_connection_ids)
+        return await self._post("/api/ui/aggregated-order-books", body)
+
+    async def set_aggregated_order_book_sources(
+        self,
+        external_id: str,
+        source_connection_ids: Optional[List[int]] = None,
+        main_connection_id: Optional[int] = None,
+    ) -> dict:
+        """Set the merged connections (set and order) and/or the main connection of an open aggregated
+        order book. The book applies it at once and keeps it after a restart. The main connection is always
+        merged. 400 (nothing changed) on a connection the book does not offer for its coin.
+        """
+        body: dict = {}
+        if source_connection_ids is not None:
+            body["sourceConnectionIds"] = list(source_connection_ids)
+        if main_connection_id is not None:
+            body["mainConnectionId"] = main_connection_id
+        return await self._put(f"/api/ui/aggregated-order-books/{external_id}/sources", body)
 
     # ---- Order Book Snapshot (one-shot fresh REST fetch) ----
 
@@ -471,4 +863,34 @@ class MetaScalpClient:
         """
         return await self._get(
             f"/api/connections/{connection_id}/open-interest/history?Ticker={ticker}&TimeFrame={time_frame}"
+        )
+
+    async def get_open_interest_candles(
+        self,
+        connection_id: int,
+        ticker: str,
+        time_frame: str,
+        from_time: int | str | None = None,
+        to_time: int | str | None = None,
+    ) -> dict:
+        """Open interest by the second (MET-2380): open / high / low / close candles from MetaScalp's
+        cluster service, not from the exchange. Base coin, oldest first.
+
+        time_frame is one of S1, S5, S10, S15, S30 (any other answers 400; M5 and longer:
+        get_open_interest_history). from_time / to_time are Unix milliseconds or an ISO 8601 time
+        (UTC when it names no zone). Without them the answer is the newest 1000 candles up to now;
+        from_time alone = from that time up to now. The service keeps one day.
+
+        Returns a dict with keys: connectionId, ticker, timeFrame, unit, candlesAvailable, reason,
+        candles (each: time, open, high, low, close). time is the candle's START (ISO 8601, UTC).
+        When the service has nothing for the request, candlesAvailable is False with a reason and
+        no candles. A service failure answers 502.
+        """
+        qs = [f"Ticker={quote(ticker, safe='')}", f"TimeFrame={time_frame}"]
+        if from_time is not None:
+            qs.append(f"From={quote(str(from_time), safe='')}")
+        if to_time is not None:
+            qs.append(f"To={quote(str(to_time), safe='')}")
+        return await self._get(
+            f"/api/connections/{connection_id}/open-interest/candles?{'&'.join(qs)}"
         )
