@@ -156,7 +156,12 @@ export class MetaScalpClient {
     return this.post('/api/change-ticker', request);
   }
 
-  /** A `legs` request that cannot open throws MetaScalpApiError with the failing legs in `body.legs` (each with its `reason`). */
+  /**
+   * A `ticker` / `tickers` element of a ticker bundle (Settings -> Combo window, MC-1191) opens the books of every
+   * ticker of the bundle plus the bundle instruments, as the UI does; `tickers` validation counts a ticker eligible
+   * when it or its bundle opens a book. `legs` is unchanged.
+   * A `legs` request that cannot open throws MetaScalpApiError with the failing legs in `body.legs` (each with its `reason`).
+   */
   async openCombo(request: ComboRequest): Promise<ComboResponse> {
     return this.post('/api/combo', request);
   }

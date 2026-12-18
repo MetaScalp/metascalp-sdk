@@ -93,7 +93,10 @@ public class MetaScalpClient : IDisposable
 
     /// <summary>
     /// Opens a combo layout: <see cref="ComboRequest.Ticker"/> (one combo) or <see cref="ComboRequest.Tickers"/>
-    /// (one per ticker, in order, validated all-or-nothing). <see cref="ComboRequest.Connections"/> opens exactly
+    /// (one per ticker, in order, validated all-or-nothing). A ticker of a ticker bundle (Settings → Combo window,
+    /// MC-1191) opens the books of every ticker of the bundle plus the bundle instruments, as the UI does; the
+    /// all-or-nothing check counts a ticker eligible when it or its bundle opens a book.
+    /// <see cref="ComboRequest.Connections"/> opens exactly
     /// these books, in this order; <see cref="ComboRequest.Exchanges"/> opens every active connection of those
     /// exchanges where the ticker trades (<see cref="ComboRequest.Market"/> narrows them to one market, a
     /// <see cref="ComboExchange"/> with a market gives one exchange its own). <see cref="ComboRequest.Legs"/> opens an

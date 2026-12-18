@@ -403,6 +403,19 @@ A listed connection is accepted only if it is an active connection and the ticke
 way the combo resolves it (separator-tolerant, KRW pair preferred on Upbit and Bithumb); whatever passes
 the check is exactly what opens.
 
+**Ticker bundles** (Settings → Combo window → «Ticker bundles», MC-1191). When the `Ticker` (or a `Tickers`
+element) belongs to a bundle — it is a bundle instrument's symbol, base asset or base + quote, and all such
+matches lie in one bundle — the combo opens the same set the UI opens from any instrument of that bundle: the
+books above for *every* ticker of the bundle, plus each bundle instrument on every active connection of its
+market (resolved exactly), one book per connection + instrument, each book on its own ticker. The venue
+checkboxes and the TOP mode filter the bundle instruments too, and the book cap splits the merged set.
+`{"Ticker": "LONGXIA"}` with the bundle Aster Futures `龙虾USDT` + Aster Spot `LONGXIAUSDT` opens both Aster
+books and every other book of `龙虾USDT` and `LONGXIAUSDT`. The all-or-nothing check of `Tickers` counts a
+ticker as eligible when it *or* any instrument of its bundle opens a book. With `Connections` / `Exchanges`
+the bundle expands inside the listed connections only (no checkboxes, no TOP). `Legs` is unchanged: every leg
+is an explicit instrument. A bundle instrument that is unavailable (venue not connected, symbol not listed) is
+skipped without an error. No bundles: every form behaves exactly as before.
+
 With `Exchanges` the terminal picks the connections: every active connection of each listed exchange
 (every market of it that is connected: spot, futures, …) on which the ticker resolves the same way. The
 exchanges keep the request order; inside one exchange the connections keep the connection list order, the
@@ -3094,6 +3107,7 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
 | `showUserLevels`, `showSignalLevels` | bool | User levels and signal levels on charts |
 | `showTradesOnAllCharts`, `showOrdersOnAllCharts` | bool | Own trades and own orders on every chart |
 | `showPercentFromCurrentPrice` | bool | Percent from the current price at the crosshair |
+| `clusterChartsEnabled` | bool | «Включить кластерные графики»: zoomed-in candles of the Meta and TradingView charts show the volume per price row inside them, as the order book clusters of the instrument (default `false`) |
 | `magnetEnabled`, `magnetMode` | bool, `Weak` / `Medium` / `Strong` | Drawing magnet |
 | `openChartFromOrderBook` | `SeparateWindow` / `Docked` | Where a chart opened from an order book goes |
 | `chartOrderManagement`, `confirmChartOrderActions` | `Off` / `On`, bool | Moving and cancelling orders and setting SL / TP by dragging on the chart, and whether each action asks first |
@@ -3115,6 +3129,7 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
   "showTradesOnAllCharts": false,
   "showOrdersOnAllCharts": false,
   "showPercentFromCurrentPrice": false,
+  "clusterChartsEnabled": false,
   "magnetEnabled": false,
   "magnetMode": "Weak",
   "openChartFromOrderBook": "SeparateWindow",

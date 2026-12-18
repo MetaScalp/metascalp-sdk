@@ -221,6 +221,9 @@ class MetaScalpClient:
         validated all-or-nothing) -- never both. ``activate=False`` opens the combo(s) in the
         background: the window/tab you are on keeps focus. ``connections`` (ids from
         ``get_connections``) opens exactly these books, in this order, in every combo.
+        A ``ticker`` / ``tickers`` element of a ticker bundle (Settings -> Combo window, MC-1191)
+        opens the books of every ticker of the bundle plus the bundle instruments, as the UI does;
+        ``tickers`` validation counts a ticker eligible when it or its bundle opens a book.
         ``exchanges`` (names as ``get_connections`` returns them in ``exchange``) opens every
         active connection of those exchanges where the ticker trades, exchanges in this order;
         not together with ``connections``. An item may be a dict
@@ -568,7 +571,8 @@ class MetaScalpClient:
         Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
         timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
         showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
-        showPercentFromCurrentPrice, magnetEnabled, magnetMode (Weak / Medium / Strong),
+        showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
+        magnetMode (Weak / Medium / Strong),
         openChartFromOrderBook (SeparateWindow / Docked), chartOrderManagement (Off / On),
         confirmChartOrderActions, autoLevelFractalWidth (1-10), autoLevelHistoryDepth (100-5000),
         autoLevelRenderedCap (1-100). "allowed" lists the names and limits each choice row takes.
