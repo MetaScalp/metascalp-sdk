@@ -3421,7 +3421,7 @@
     <p>Every row of <strong>Settings &rarr; Chart</strong>, the open-interest pane (&laquo;Отображение открытого интереса&raquo;)
     among them. They are terminal-wide: one value for every chart, SciChart and TradingView. A change is saved the way the page
     saves it, row by row, so open charts apply what the page's own change applies live (the open-interest pane, levels,
-    trades and orders on all charts, the percent label, automatic levels, order management); the other rows are read by a
+    trades and orders on all charts, the percent label, cluster charts, automatic levels, order management); the other rows are read by a
     chart when it opens. A Chart page that is already open shows the new values after it is reopened.</p>
   </div>
 
@@ -3447,6 +3447,7 @@
           <tr><td><code>showUserLevels</code>, <code>showSignalLevels</code></td><td>bool</td><td>User levels and signal levels on charts</td></tr>
           <tr><td><code>showTradesOnAllCharts</code>, <code>showOrdersOnAllCharts</code></td><td>bool</td><td>Own trades and own orders on every chart</td></tr>
           <tr><td><code>showPercentFromCurrentPrice</code></td><td>bool</td><td>Percent from the current price at the crosshair</td></tr>
+          <tr><td><code>clusterChartsEnabled</code></td><td>bool</td><td>&laquo;Включить кластерные графики&raquo;: zoomed-in candles of the Meta and TradingView charts show the volume per price row inside them, as the order book clusters of the instrument (default <code>false</code>)</td></tr>
           <tr><td><code>magnetEnabled</code>, <code>magnetMode</code></td><td>bool, <code>Weak</code> / <code>Medium</code> / <code>Strong</code></td><td>Drawing magnet</td></tr>
           <tr><td><code>openChartFromOrderBook</code></td><td><code>SeparateWindow</code> / <code>Docked</code></td><td>Where a chart opened from an order book goes</td></tr>
           <tr><td><code>chartOrderManagement</code>, <code>confirmChartOrderActions</code></td><td><code>Off</code> / <code>On</code>, bool</td><td>Moving and cancelling orders and setting SL / TP by dragging on the chart, and whether each action asks first</td></tr>
