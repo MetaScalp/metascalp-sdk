@@ -840,6 +840,28 @@ public class OrderBookSettingsDto
 
     // General
     public bool? SoundNotification { get; set; }
+
+    // Iceberg orders (MC-1259)
+    public bool? FindIcebergOrders { get; set; }
+    /// <summary>Visible size to watch, base asset, &gt;= 0.</summary>
+    public decimal? IcebergVisibleAmount { get; set; }
+    /// <summary>Visible size to watch, USD, &gt;= 0.</summary>
+    public decimal? IcebergVisibleAmountUsd { get; set; }
+    /// <summary>Amount factor, &gt;= 0.01.</summary>
+    public decimal? IcebergAmountFactor { get; set; }
+    public bool? NotificationIcebergDetected { get; set; }
+
+    // Widths in pixels (MC-1259): 0 = not set (the book's own width); a negative width -> 400
+    public int? LimitOrdersZoneWidth { get; set; }
+    public int? RightMarginWidth { get; set; }
+    public int? TicksPanelWidth { get; set; }
+    public int? ClustersPanelWidth { get; set; }
+    public int? ClusterColumnWidth { get; set; }
+
+    // Digit grouping (MC-1259)
+    public bool? GroupLadderDigits { get; set; }
+    public bool? GroupTicksDigits { get; set; }
+    public bool? GroupClusterDigits { get; set; }
 }
 
 public class OrderBookSettingsResponse
@@ -1103,6 +1125,12 @@ public class ChartSettings
     /// <summary>Automatic levels: levels drawn per side, 1-100.</summary>
     public int AutoLevelRenderedCap { get; set; }
 
+    /// <summary>Hide the price scale on charts narrower than <see cref="NarrowChartPriceScaleMaxWidthPx"/> (MC-1259).</summary>
+    public bool HidePriceScaleOnNarrowCharts { get; set; }
+
+    /// <summary>The width below which the price scale is hidden, 50-2000 px (default 184).</summary>
+    public int NarrowChartPriceScaleMaxWidthPx { get; set; }
+
     /// <summary>UpdateChartSettingsAsync only: the fields this request changed (a field sent with its current value is
     /// not one of them); null on a read.</summary>
     public List<string>? Changed { get; set; }
@@ -1128,6 +1156,7 @@ public class ChartSettingsAllowed
     public ChartSettingsRange AutoLevelFractalWidth { get; set; } = new();
     public ChartSettingsRange AutoLevelHistoryDepth { get; set; } = new();
     public ChartSettingsRange AutoLevelRenderedCap { get; set; } = new();
+    public ChartSettingsRange NarrowChartPriceScaleMaxWidthPx { get; set; } = new();
 }
 
 /// <summary>Every field is optional: null = not sent = unchanged.</summary>
@@ -1202,6 +1231,13 @@ public class ChartSettingsUpdate
     /// <summary>1-100.</summary>
     [JsonProperty("autoLevelRenderedCap", NullValueHandling = NullValueHandling.Ignore)]
     public int? AutoLevelRenderedCap { get; set; }
+
+    [JsonProperty("hidePriceScaleOnNarrowCharts", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? HidePriceScaleOnNarrowCharts { get; set; }
+
+    /// <summary>50-2000.</summary>
+    [JsonProperty("narrowChartPriceScaleMaxWidthPx", NullValueHandling = NullValueHandling.Ignore)]
+    public int? NarrowChartPriceScaleMaxWidthPx { get; set; }
 }
 
 // ============ Signal Level Socket Models ============
