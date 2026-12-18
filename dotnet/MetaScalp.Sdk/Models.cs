@@ -827,10 +827,12 @@ public class OrderBookSettingsDto
     public decimal? TicksLargeAmountUsd { get; set; }
     public string? SizeType { get; set; }
     public bool? NotificationTradeHasBeenMadeTicks { get; set; }
-    /// <summary>Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on.</summary>
+    /// <summary>Legacy bool of ExecutedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades.</summary>
     public bool? ShowExecutedOrders { get; set; }
     /// <summary>Tape mode: "Standard" | "Smooth" | "Animated" (the standard tape that glides smoothly to its new place on each new trade).</summary>
     public string? TicksDisplayMode { get; set; }
+    /// <summary>The tape row «Show executed orders»: "Disabled", "AllTrades" (default) or "RemainingTrades" (only the entries still open; the next to close highlighted). A write also takes "off" / "all" / "remaining". Wins over ShowExecutedOrders when both are sent.</summary>
+    public string? ExecutedOrdersDisplayMode { get; set; }
 
     // Clusters
     public bool? ShowClusters { get; set; }
@@ -874,6 +876,12 @@ public class AppearanceGeneral
     public string SlTpChipPosition { get; set; } = "";
     public string PriceMarkerPosition { get; set; } = "";
     public string ClusterColorBlendMode { get; set; } = "";
+    /// <summary>«Отключить новогоднюю анимацию» (default false): true removes the snow, the snow button, the splash snow and the splash sound.</summary>
+    public bool NewYearAnimationOff { get; set; }
+    /// <summary>«Звук заставки»: "ChristmasWhoosh" (default), "Chimes", "HoHoHo", "SantaClaus", "NewYearSong", "SellingBananas", "HardYear", "KarginShnorhavor", "XoziBud", "BozheMoy", "EsKuzem", "None" or "Custom" (the user's own file, uploaded on the Display page). Heard at the next launch.</summary>
+    public string SplashSound { get; set; } = "";
+    /// <summary>«Скрывать иконки бирж в стаканах и графиках» (default false).</summary>
+    public bool HideExchangeIcons { get; set; }
 }
 
 /// <summary>Every field is optional: null = not sent = unchanged.</summary>
@@ -929,6 +937,18 @@ public class AppearanceGeneralUpdate
     /// <summary>Classic or Soft: cluster colour blending.</summary>
     [JsonProperty("clusterColorBlendMode", NullValueHandling = NullValueHandling.Ignore)]
     public string? ClusterColorBlendMode { get; set; }
+
+    /// <summary>true removes the snow and the snow button at once, and the splash snow and the splash sound from the next launch.</summary>
+    [JsonProperty("newYearAnimationOff", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? NewYearAnimationOff { get; set; }
+
+    /// <summary>The splash sound (the names of AppearanceGeneral.SplashSound); "Custom" without an uploaded file is a 400. Silent while NewYearAnimationOff is true.</summary>
+    [JsonProperty("splashSound", NullValueHandling = NullValueHandling.Ignore)]
+    public string? SplashSound { get; set; }
+
+    /// <summary>true removes the exchange icon from every order-book and chart header at once; false brings it back.</summary>
+    [JsonProperty("hideExchangeIcons", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? HideExchangeIcons { get; set; }
 }
 
 public class AppearanceState

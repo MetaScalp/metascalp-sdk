@@ -654,10 +654,12 @@ export interface OrderBookSettings {
     ticksLargeAmountUsd?: number;
     sizeType?: string;
     notificationTradeHasBeenMadeTicks?: boolean;
-    /** Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default on; absent = on. */
+    /** Legacy bool of executedOrdersDisplayMode: reads true for AllTrades and RemainingTrades; writing false sets Disabled; writing true keeps AllTrades / RemainingTrades and turns only Disabled into AllTrades. */
     showExecutedOrders?: boolean;
     /** Tape mode: "Standard" | "Smooth" | "Animated" (the standard tape that glides smoothly to its new place on each new trade). */
     ticksDisplayMode?: string;
+    /** The tape row «Show executed orders». A write also takes "off" / "all" / "remaining"; wins over showExecutedOrders when both are sent. */
+    executedOrdersDisplayMode?: "Disabled" | "AllTrades" | "RemainingTrades" | "off" | "all" | "remaining";
 
     // Clusters
     showClusters?: boolean;
@@ -709,6 +711,12 @@ export interface AppearanceGeneral {
   priceMarkerPosition: string;
   /** Classic or Soft: cluster colour blending. */
   clusterColorBlendMode: string;
+  /** «Отключить новогоднюю анимацию» (default false): true removes the snow, the snow button, the splash snow and the splash sound. */
+  newYearAnimationOff: boolean;
+  /** «Звук заставки»: ChristmasWhoosh (default), Chimes, HoHoHo, SantaClaus, NewYearSong, SellingBananas, HardYear, KarginShnorhavor, XoziBud, BozheMoy, EsKuzem, None or Custom (the user's own file). Heard at the next launch. */
+  splashSound: string;
+  /** «Скрывать иконки бирж в стаканах и графиках»: true removes the exchange icon from every order-book and chart header (default false). */
+  hideExchangeIcons: boolean;
 }
 
 export interface AppearanceState {

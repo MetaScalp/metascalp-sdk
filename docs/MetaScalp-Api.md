@@ -2493,6 +2493,7 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/orderbook-settings?Ti
     "SizeType": "Coin",
     "NotificationTradeHasBeenMadeTicks": false,
     "ShowExecutedOrders": true,
+    "ExecutedOrdersDisplayMode": "AllTrades",
     "ShowClusters": false,
     "ClusterTimeFrame": "M1",
     "SoundNotification": true
@@ -2564,7 +2565,8 @@ Settings field reference:
 | `TicksLargeAmount` | decimal | Large tick highlight threshold (base asset) |
 | `TicksLargeAmountUsd` | decimal | Large tick highlight threshold (USD) |
 | `NotificationTradeHasBeenMadeTicks` | boolean | Notify on large ticks |
-| `ShowExecutedOrders` | boolean | Paint the terminal's own executed-order overlay (fill chips + position-size chip) on the tape. Default `true`; absent behaves as `true` |
+| `ShowExecutedOrders` | boolean | Legacy view of `ExecutedOrdersDisplayMode` for older clients: reads `true` for `AllTrades` and `RemainingTrades`; writing `false` sets `Disabled`; writing `true` keeps `AllTrades` / `RemainingTrades` and turns only `Disabled` into `AllTrades` (an echoed `true` never changes a showing mode) |
+| `ExecutedOrdersDisplayMode` | string | The tape row «Show executed orders»: `Disabled` (no overlay), `AllTrades` (every own fill as a chip + the position-size chip; default, also when the book was saved before the field existed) or `RemainingTrades` (only the entries still open, the next to close highlighted). A write also takes `off` / `all` / `remaining`; other values are HTTP 400. Wins over `ShowExecutedOrders` when both are sent |
 
 **Clusters**
 
@@ -2824,6 +2826,10 @@ unknown id → 404; no rows within the deadline → 503.
 - `GET /api/ui/state` screener rows carry `checkedTemplateIds` (one template → that one).
 - Template settings (`GET` / `POST` / `PUT /api/screener/templates`) carry `oneRowPerCoin`; a `PUT` without it keeps the
   stored value.
+- MC-1188: template settings carry `quotes` (upper-case list) and `quotesOtherAll` (bool) — the «Котировки» row; both
+  `null` = untouched (no quote filter, the old request). A `PUT` without `quotesOtherAll` keeps the stored selection.
+  `marketFilters[]` items carry the new market states `marginState`, `coinmState`, `optionsState`, `usdcState`,
+  `cryptoState`, `currencyState` (0 none / 1 include / 2 exclude); 29 more venues appear in the screener picker.
 
 #### WebSocket: `arbitrage_screener_subscribe` / `twap_screener_subscribe`
 
@@ -2855,7 +2861,7 @@ GET http://127.0.0.1:{port}/api/appearance
 ```
 
 Returns `{ activeThemeId, themes[], general }`. Each theme is `{ id, name, isBuiltIn, isActive }`.
-`general` carries the thirteen display options («Общие» rows):
+`general` carries the sixteen display options («Общие» rows):
 
 | Field | Type | Values |
 |---|---|---|
@@ -2872,9 +2878,12 @@ Returns `{ activeThemeId, themes[], general }`. Each theme is `{ id, name, isBui
 | `slTpChipPosition` | string | `Left`, `Right` — «Метки SL / TP» |
 | `priceMarkerPosition` | string | `Left`, `Right` — «Маркеры цен MP / IP / LP» |
 | `clusterColorBlendMode` | string | `Classic`, `Soft` — «Смешивание цветов кластеров» |
+| `newYearAnimationOff` | bool | «Отключить новогоднюю анимацию» (default `false`): `true` removes the snow and the snow button at once, and the splash snow and the splash sound from the next launch |
+| `splashSound` | string | «Звук заставки»: `ChristmasWhoosh` (default), `Chimes`, `HoHoHo`, `SantaClaus`, `NewYearSong`, `SellingBananas`, `HardYear`, `KarginShnorhavor`, `XoziBud`, `BozheMoy`, `EsKuzem`, `None`, or `Custom` — the user's own file, uploaded on the Display page only (`Custom` without an uploaded file → `400`). Heard at the next launch; silent while `newYearAnimationOff` is `true` (the value is kept) |
+| `hideExchangeIcons` | bool | «Скрывать иконки бирж в стаканах и графиках»: `true` removes the exchange icon with its market badge from every order-book and chart header at once (default `false`) |
 
-The last four are the values the page shows, also when the row was never changed (a fresh profile: `Right`, the
-cancel button's side, the cancel button's side, `Classic`).
+The four position / blend fields are the values the page shows, also when the row was never changed (a fresh profile: `Right`, the
+cancel button's side, the cancel button's side, `Classic`); `splashSound` likewise (`ChristmasWhoosh`).
 
 #### Get Font Families
 
@@ -2892,11 +2901,11 @@ PUT http://127.0.0.1:{port}/api/appearance/general
 Content-Type: application/json
 ```
 
-Any of the thirteen `general` fields above (enum values are case-insensitive); an omitted field keeps its value and
+Any of the sixteen `general` fields above (enum values are case-insensitive); an omitted field keeps its value and
 is not written. Applied at once (a new `language` switches the menu immediately; the order-size chips, SL / TP
 labels, price markers and cluster colours of every open order book repaint) and saved. Changing
 `limitOrderButtonPosition` moves only the cancel button: the SL / TP labels and price markers keep their side, as on
-the page. Returns the thirteen options after the change.
+the page. Returns the sixteen options after the change.
 
 ```json
 { "orderBookFontSize": 14, "errorDisplayDuration": 3 }
@@ -2980,7 +2989,11 @@ GET http://127.0.0.1:{port}/api/appearance/themes/{themeId}/text-styles
 Returns `{ themeId, textStyles[] }`, one row per «Шрифты» row: `{ element, group, label, size, bold, italic, color,
 hasStyle }`. `group` is `orderBook`, `tapeClusters`, `windows` or `charts`; `size` / `bold` / `italic` are the
 effective values. The info-panel rows' `color` is that metric's colour and large volume level 1 / 2 show the
-level's colour, as on the page. The two chip-background rows have `hasStyle: false` (colour only).
+level's colour, as on the page. The four chip-background rows (`OrderBookLimitOrderChipBackgroundBuy` / `Sell`,
+`OrderBookStopOrderChipBackgroundBuy` / `Sell`) have `hasStyle: false` (colour only); not set, they show the side colour
+(buy = profit, sell = loss). `OrderBookSelectedVolumeBackground` (MC-1184, «Фон выбранного объёма», right under
+`OrderBookVolumeButtons`) is the plaque of the selected working volume: colour only; not set, it shows the theme highlight
+colour the plaque wears today.
 
 #### Update Theme Text Styles
 
@@ -2991,7 +3004,7 @@ Content-Type: application/json
 
 Body `{ "textStyles": { "<element>": { "size": 8-20, "bold": true, "italic": false, "color": "#RRGGBB" }, ... } }`;
 every field is optional, at least one per element. A value equal to the element's default is stored as «not set»,
-as on the page. A chip-background row takes `color` only (`size` / `bold` / `italic` → `400`). Returns the whole
+as on the page. A colour-only row (`hasStyle: false`) takes `color` only (`size` / `bold` / `italic` → `400`). Returns the whole
 `{ themeId, textStyles[] }`.
 
 ```json
