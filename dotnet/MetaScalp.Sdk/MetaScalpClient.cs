@@ -367,7 +367,7 @@ public class MetaScalpClient : IDisposable
 
     // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
-    /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, fill edges, tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetGeneralSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/general", ct);
 
