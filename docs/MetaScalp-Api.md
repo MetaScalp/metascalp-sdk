@@ -2534,12 +2534,15 @@ Settings field reference:
 | `NotificationLargeAmount3Detected`, `NotificationLargeAmount4Detected` | boolean | Notify when a level 3 / level 4 large amount is detected |
 | `ShowSlTpPnl` | boolean | Show the expected PnL in $ under the stop-loss and take-profit labels |
 | `SignalLevelTriggerSource` | string | What triggers this instrument's signal levels: `"TradePrice"` (the default — a row never changed reports it) or `"BestBidAsk"`. Any other value → `400`, nothing written |
-| `InfoPanel` | object | The info panel: `Enabled`, `PanelWidth` (28–220), `RowHighlightEnabled`, `RowHighlightColor`, `Buttons[{Kind, Enabled, Order}]`, `Metrics[{Kind, Enabled, Order, TimeFrame, Threshold, ThresholdColor}]`. GET lists every kind in the panel's order; a PUT changes only the kinds named; the open book shows it at once |
+| `InfoPanel` | object | The info panel: `Enabled`, `PanelWidth` (28–220), `RowHighlightEnabled`, `RowHighlightColor`, `HideIcons` (MC-1259), `Buttons[{Kind, Enabled, Order}]`, `Metrics[{Kind, Enabled, Order, TimeFrame, Threshold, ThresholdColor}]`. GET lists every kind in the panel's order; a PUT changes only the kinds named; the open book shows it at once |
 | `AmountBarFillMode`, `ClusterBarFillMode` | string | `"Manual"` / `"Automatic"`; with `AutomaticFillLargeOrdersCount` (≥ 1), `AutomaticFillMultiplicationFactor`, `ClusterAutomaticFillMultiplicationFactor` (≥ 0) |
 | `TicksDisplayMode`, `SmoothTicksUpdateSpeed` | string, int | `"Standard"` / `"Smooth"` / `"Animated"` (the standard tape that glides smoothly to its new place on each new trade); speed 2–20 |
 | `HighlightTicksLargeAmount`, `ShowLiquidations`, `LiquidationsMinAmount`, `LiquidationsMinAmountUsd` | boolean, decimal | Tape: large-trade highlight, liquidations and their minimum size (≥ 0) |
 | `ClusterDataDisplayMode`, `StretchLevelsAcrossClusters`, `StretchHoverToClusters`, `ClusterVisibleColumns`, `CustomClusterTimeFrames` | string, boolean, int, string[] | `"Sum"` / `"Delta"` / `"BuyXSell"`; columns 1–100; up to 10 own timeframes such as `"15s"`, `"2m"`, `"2h"` |
 | `MaxDigitsInPriceScale`, `ShowIndexPrice`, `ShowLiquidationPrice`, `Show24hPriceChangePercent`, `ShowMarketDataPing`, `ShowMaxPositionSize` | int, boolean | Price digits 1–15 (`0` = nothing cut) and what the book shows |
+| `FindIcebergOrders`, `IcebergVisibleAmount`, `IcebergVisibleAmountUsd`, `IcebergAmountFactor`, `NotificationIcebergDetected` | boolean, decimal | Iceberg orders (MC-1259): search for them, the visible size to watch (base asset / USD, ≥ 0), the amount factor (≥ 0.01) and the sound when one is found |
+| `LimitOrdersZoneWidth`, `RightMarginWidth`, `TicksPanelWidth`, `ClustersPanelWidth`, `ClusterColumnWidth` | int | Widths in pixels (MC-1259): `0` = not set (the book's own width), a negative width → `400`; the open book re-lays out at once |
+| `GroupLadderDigits`, `GroupTicksDigits`, `GroupClusterDigits` | boolean | Digit grouping in the ladder, the tape and the clusters (MC-1259) |
 | `UseLargeAmountDetectionArea` | boolean | Use price range for large amount detection |
 | `LargeAmountDetectionMinValue` | decimal | Minimum price for large amount detection area |
 | `LargeAmountDetectionMaxValue` | decimal | Maximum price for large amount detection area |
@@ -3098,6 +3101,7 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
 | `openChartFromOrderBook` | `SeparateWindow` / `Docked` | Where a chart opened from an order book goes |
 | `chartOrderManagement`, `confirmChartOrderActions` | `Off` / `On`, bool | Moving and cancelling orders and setting SL / TP by dragging on the chart, and whether each action asks first |
 | `autoLevelFractalWidth`, `autoLevelHistoryDepth`, `autoLevelRenderedCap` | integer | Automatic levels: fractal width (1–10), candles scanned (100–5000), levels drawn per side (1–100) |
+| `hidePriceScaleOnNarrowCharts`, `narrowChartPriceScaleMaxWidthPx` | bool, integer | Hide the price scale on charts narrower than the width given (50–2000 px, default 184) — MC-1259 |
 
 **Response `200 OK`:**
 
@@ -3123,6 +3127,8 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
   "autoLevelFractalWidth": 3,
   "autoLevelHistoryDepth": 1500,
   "autoLevelRenderedCap": 25,
+  "hidePriceScaleOnNarrowCharts": false,
+  "narrowChartPriceScaleMaxWidthPx": 184,
   "allowed": {
     "openInterestDisplayMode": ["None", "Histogram", "Chart"],
     "timeFrames": ["S1", "S5", "S10", "S15", "S30", "M1", "M3", "M5", "M15", "M30", "H1", "H4", "D1"],
@@ -3132,7 +3138,8 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
     "chartOrderManagement": ["Off", "On"],
     "autoLevelFractalWidth": { "min": 1, "max": 10 },
     "autoLevelHistoryDepth": { "min": 100, "max": 5000 },
-    "autoLevelRenderedCap": { "min": 1, "max": 100 }
+    "autoLevelRenderedCap": { "min": 1, "max": 100 },
+    "narrowChartPriceScaleMaxWidthPx": { "min": 50, "max": 2000 }
   }
 }
 ```
@@ -3180,11 +3187,11 @@ edges, tab strip …). Answers: the rows + `changed` (PUT) + `allowed` (+ `readO
 
 | Route | Rows | Read only |
 |---|---|---|
-| `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally` | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
+| `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally`, `priceChangePercentDecimals` (`Adaptive` / `0` / `1` / `2`) | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
 | `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
 | `GET/PUT /api/settings/recording` | `framesPerSecond` (10–60), `quality` (`Low` / `Medium` / `High` / `Ultra`), `instantReplayBufferMinutes` (1–20) | `outputFolder`, `recordMicrophone`, `microphone` (a PUT naming one → `400`) |
-| `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`), `allowRepeat`, `duration` (1–60 s), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |
-| `GET /api/settings/hotkeys` | `common`, `orderBook`, `chart`: `[{"action": "cancel_all_orders", "binding": "O", "bound": true}]`, `writable: false` | everything — no write route |
+| `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`, `IcebergDetected` — default `IcebergDetectedSound.wav`, 2 s), `allowRepeat`, `duration` (1–60 s), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |
+| `GET /api/settings/hotkeys` | `common`, `orderBook`, `chart`: `[{"action": "cancel_all_orders", "binding": "O", "bound": true}]`, `settings`: `mouseTradingMode` (one of `settings.allowed.mouseTradingMode`, default `LmbBuyRmbSell`), `bestPriceLimitHotkeysFollowClosingMode` — read only (MC-1259), `writable: false` | everything — no write route |
 
 **Examples:**
 

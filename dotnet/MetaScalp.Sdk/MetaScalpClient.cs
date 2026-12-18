@@ -367,7 +367,7 @@ public class MetaScalpClient : IDisposable
 
     // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
-    /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, fill edges, tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, fill edges, tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetGeneralSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/general", ct);
 
@@ -391,7 +391,7 @@ public class MetaScalpClient : IDisposable
     public Task<JObject> UpdateRecordingSettingsAsync(object update, CancellationToken ct = default)
         => PutAsync<JObject>("/api/settings/recording", update, ct);
 
-    /// <summary>Settings -&gt; Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks, IcebergDetected) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetSoundSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/sounds", ct);
 
@@ -399,7 +399,7 @@ public class MetaScalpClient : IDisposable
     public Task<JObject> UpdateSoundSettingsAsync(object update, CancellationToken ct = default)
         => PutAsync<JObject>("/api/settings/sounds", update, ct);
 
-    /// <summary>Every hotkey action of the common, order book and chart pages with its key, or bound = false. Read only.</summary>
+    /// <summary>Every hotkey action of the common, order book and chart pages with its key, or bound = false, plus "settings" (mouseTradingMode, bestPriceLimitHotkeysFollowClosingMode). Read only.</summary>
     public Task<JObject> GetHotkeysAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/hotkeys", ct);
 
