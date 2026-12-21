@@ -51,6 +51,34 @@ import type {
   ControlReplayRequest,
   ReplayState,
   StopReplayResponse,
+  WorkspaceLayoutsResponse,
+  SaveWorkspaceLayoutRequest,
+  SaveWorkspaceLayoutResponse,
+  ApplyWorkspaceLayoutResponse,
+  DeleteWorkspaceLayoutResponse,
+  TabControlResponse,
+  AddTabContentRequest,
+  UpdateTabRequest,
+  DuplicateTabResponse,
+  UpdateWindowPlacementRequest,
+  WorkspaceWindowResponse,
+  DuplicateWindowResponse,
+  DockDocumentRequest,
+  DockDocumentResponse,
+  SettingsWindowPage,
+  WhatsNewResponse,
+  ConnectAllReadOnlyResponse,
+  ConnectionSettings,
+  UpdateConnectionSettingsRequest,
+  ProxyServer,
+  ProxiesResponse,
+  ProxyRequest,
+  ProxyLatencyResponse,
+  WindowBarSettings,
+  UpdateWindowBarRequest,
+  BackgroundSettings,
+  TitleBarSettings,
+  UpdateStatusResponse,
   TradesQuery,
   TradesResponse,
   TradeOrdersResponse,
@@ -262,6 +290,165 @@ export class MetaScalpClient {
   /** The player bar's close button: the book is live again. 409 when no replay is running there. */
   async stopReplay(externalId: string): Promise<StopReplayResponse> {
     return this.post(`/api/ui/documents/${encodeURIComponent(externalId)}/replay/stop`, {});
+  }
+
+  // ---- Workspace layouts, tabs, windows, docking (MC-1264) ----
+
+  /** The saved workspace layouts of Settings -> General «Layouts». */
+  async getWorkspaceLayouts(): Promise<WorkspaceLayoutsResponse> {
+    return this.get('/api/workspace-layouts');
+  }
+
+  /**
+   * Saves the current workspace (all windows, tabs, books and charts) under a name. A layout of the same name
+   * (case-insensitive) is replaced only with `overwrite: true`; otherwise 409 with `existingId`.
+   */
+  async saveWorkspaceLayout(request: SaveWorkspaceLayoutRequest): Promise<SaveWorkspaceLayoutResponse> {
+    return this.post('/api/workspace-layouts', request);
+  }
+
+  /** The page's «Apply»: the open windows are replaced by the layout's. 404 for an unknown layout. */
+  async applyWorkspaceLayout(layoutId: number): Promise<ApplyWorkspaceLayoutResponse> {
+    return this.post(`/api/workspace-layouts/${layoutId}/apply`, {});
+  }
+
+  async deleteWorkspaceLayout(layoutId: number): Promise<DeleteWorkspaceLayoutResponse> {
+    return this.delete(`/api/workspace-layouts/${layoutId}`);
+  }
+
+  /** The «+» menu's new empty tab in a workspace window; `name` omitted = the menu's name (Tab N). */
+  async addTab(windowId: number, name?: string): Promise<TabControlResponse> {
+    return this.post(`/api/ui/windows/${windowId}/tabs`, name === undefined ? {} : { name });
+  }
+
+  /** The tab's «+» menu: an order book, a chart, a TradingView chart, or an order book with a chart. */
+  async addToTab(tabId: number, request: AddTabContentRequest): Promise<TabControlResponse> {
+    return this.post(`/api/ui/tabs/${tabId}/documents`, request);
+  }
+
+  /** Rename, colour (`""` removes it) or move a tab; give at least one field. */
+  async updateTab(tabId: number, request: UpdateTabRequest): Promise<TabControlResponse> {
+    return this.put(`/api/ui/tabs/${tabId}`, request);
+  }
+
+  async duplicateTab(tabId: number): Promise<DuplicateTabResponse> {
+    return this.post(`/api/ui/tabs/${tabId}/duplicate`, {});
+  }
+
+  /** Move, resize, minimize / maximize / restore or pin a workspace window; give at least one field. */
+  async updateWindowPlacement(windowId: number, request: UpdateWindowPlacementRequest): Promise<WorkspaceWindowResponse> {
+    return this.put(`/api/ui/windows/${windowId}/placement`, request);
+  }
+
+  async duplicateWindow(windowId: number): Promise<DuplicateWindowResponse> {
+    return this.post(`/api/ui/windows/${windowId}/duplicate`, {});
+  }
+
+  /** Float a book or chart out of its tab, dock it back, or move it into another tab (`tabId` with `move` only). */
+  async dockDocument(externalId: string, request: DockDocumentRequest): Promise<DockDocumentResponse> {
+    return this.post(`/api/ui/documents/${encodeURIComponent(externalId)}/dock`, request);
+  }
+
+  /** Opens Settings (not modal) on a page; omitted = connections. */
+  async openSettingsWindow(page?: SettingsWindowPage): Promise<{ opened: true; page: string }> {
+    return this.post('/api/ui/settings-window', page === undefined ? {} : { page });
+  }
+
+  async getWhatsNew(): Promise<WhatsNewResponse> {
+    return this.get('/api/app/whats-new');
+  }
+
+  /** Opens the «What's new» window; 400 when there is nothing to show. */
+  async openWhatsNew(): Promise<{ opened: true }> {
+    return this.post('/api/app/whats-new/open', {});
+  }
+
+  // ---- Connection control and proxies (MC-1264) ----
+
+  /** The card's connect button: waits up to 30 s, then resolves to the connection with its state (1 = still connecting). */
+  async connectConnection(connectionId: number): Promise<Connection> {
+    return this.post(`/api/connections/${connectionId}/connect`, {});
+  }
+
+  async disconnectConnection(connectionId: number): Promise<Connection> {
+    return this.post(`/api/connections/${connectionId}/disconnect`, {});
+  }
+
+  /** Stops a connection that is connecting. */
+  async cancelConnecting(connectionId: number): Promise<Connection> {
+    return this.post(`/api/connections/${connectionId}/cancel`, {});
+  }
+
+  /** Settings -> Connections «Connect all (view only)»; `excludedMarketIds` are the markets left out. */
+  async connectAllReadOnly(excludedMarketIds?: number[]): Promise<ConnectAllReadOnlyResponse> {
+    return this.post('/api/connections/connect-all-read-only', excludedMarketIds === undefined ? {} : { excludedMarketIds });
+  }
+
+  async getConnectionSettings(connectionId: number): Promise<ConnectionSettings> {
+    return this.get(`/api/connections/${connectionId}/settings`);
+  }
+
+  /** Changes only the given card settings (no API keys); give at least one field. */
+  async updateConnectionSettings(connectionId: number, request: UpdateConnectionSettingsRequest): Promise<ConnectionSettings> {
+    return this.put(`/api/connections/${connectionId}/settings`, request);
+  }
+
+  async getProxies(): Promise<ProxiesResponse> {
+    return this.get('/api/proxies');
+  }
+
+  /** Adds a proxy; name, ip and port are required. */
+  async addProxy(request: Required<ProxyRequest>): Promise<ProxyServer> {
+    return this.post('/api/proxies', request);
+  }
+
+  /** Changes a user proxy (its login and password stay); 400 for a built-in proxy. */
+  async updateProxy(proxyId: number, request: ProxyRequest): Promise<ProxyServer> {
+    return this.put(`/api/proxies/${proxyId}`, request);
+  }
+
+  async deleteProxy(proxyId: number): Promise<{ id: number; deleted: true }> {
+    return this.delete(`/api/proxies/${proxyId}`);
+  }
+
+  async getProxyLatency(connectionId: number): Promise<ProxyLatencyResponse> {
+    return this.get(`/api/connections/${connectionId}/proxy-latency`);
+  }
+
+  // ---- Window bar, background, title bar, update (MC-1264) ----
+
+  async getWindowBarSettings(): Promise<WindowBarSettings> {
+    return this.get('/api/settings/window-bar');
+  }
+
+  async updateWindowBarSettings(request: UpdateWindowBarRequest): Promise<WindowBarSettings> {
+    return this.put('/api/settings/window-bar', request);
+  }
+
+  async getBackgroundSettings(): Promise<BackgroundSettings> {
+    return this.get('/api/settings/background');
+  }
+
+  /** The Display page's transparency slider, 0-100. */
+  async updateBackgroundSettings(transparency: number): Promise<BackgroundSettings> {
+    return this.put('/api/settings/background', { transparency });
+  }
+
+  /** The Display page's «Reset» of the background picture. */
+  async removeBackgroundImage(): Promise<BackgroundSettings & { removed: boolean }> {
+    return this.delete('/api/settings/background/image');
+  }
+
+  async getTitleBarSettings(): Promise<TitleBarSettings> {
+    return this.get('/api/settings/title-bar');
+  }
+
+  async updateTitleBarSettings(request: Partial<TitleBarSettings>): Promise<TitleBarSettings> {
+    return this.put('/api/settings/title-bar', request);
+  }
+
+  async getUpdateStatus(): Promise<UpdateStatusResponse> {
+    return this.get('/api/app/update');
   }
 
   // ---- Order Book Settings ----

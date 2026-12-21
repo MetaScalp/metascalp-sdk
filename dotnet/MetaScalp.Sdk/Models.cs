@@ -1510,3 +1510,184 @@ public class AggregatedOrderBookResponse
     /// <summary>Set when the book was added but a later step did not land in time.</summary>
     [JsonProperty("warning")] public string? Warning { get; set; }
 }
+
+// ============ MC-1264: workspace layouts, tabs, windows, docking, connections, proxies, app settings ============
+
+public class WorkspaceLayoutDto
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("name")] public string Name { get; set; } = "";
+    [JsonProperty("savedAt")] public DateTime SavedAt { get; set; }
+}
+
+public class WorkspaceLayoutsResponse
+{
+    [JsonProperty("layouts")] public List<WorkspaceLayoutDto> Layouts { get; set; } = new();
+}
+
+/// <summary>POST /api/workspace-layouts. Unset fields are not sent.</summary>
+public class SaveWorkspaceLayoutRequest
+{
+    /// <summary>1-100 characters.</summary>
+    [JsonProperty("name")] public string Name { get; set; } = "";
+
+    /// <summary>true = replace a layout of the same name (case-insensitive).</summary>
+    [JsonProperty("overwrite", NullValueHandling = NullValueHandling.Ignore)] public bool? Overwrite { get; set; }
+}
+
+/// <summary>POST /api/ui/windows/{windowId}/tabs. Null name: the menu's name (Tab N).</summary>
+public class AddTabRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string? Name { get; set; }
+}
+
+/// <summary>POST /api/ui/tabs/{tabId}/documents, the tab's «+» menu. Unset fields are not sent.</summary>
+public class AddTabContentRequest
+{
+    /// <summary>orderBook, chart, tradingViewChart or orderBookWithChart.</summary>
+    [JsonProperty("kind")] public string Kind { get; set; } = "orderBook";
+
+    /// <summary>orderBookWithChart only: above or below (default below).</summary>
+    [JsonProperty("chartPosition", NullValueHandling = NullValueHandling.Ignore)] public string? ChartPosition { get; set; }
+
+    /// <summary>orderBookWithChart only: chart or tradingViewChart (default chart).</summary>
+    [JsonProperty("chartType", NullValueHandling = NullValueHandling.Ignore)] public string? ChartType { get; set; }
+
+    /// <summary>orderBookWithChart only: 1 or 2 (default 1).</summary>
+    [JsonProperty("orderBooks", NullValueHandling = NullValueHandling.Ignore)] public int? OrderBooks { get; set; }
+}
+
+/// <summary>PUT /api/ui/tabs/{tabId}. Give at least one; unset fields are not sent.</summary>
+public class UpdateTabRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string? Name { get; set; }
+
+    /// <summary>"#RRGGBB", or "" to remove the colour.</summary>
+    [JsonProperty("color", NullValueHandling = NullValueHandling.Ignore)] public string? Color { get; set; }
+
+    /// <summary>The 0-based place among the window's tabs.</summary>
+    [JsonProperty("position", NullValueHandling = NullValueHandling.Ignore)] public int? Position { get; set; }
+}
+
+/// <summary>PUT /api/ui/windows/{windowId}/placement. Give at least one; unset fields are not sent.</summary>
+public class UpdateWindowPlacementRequest
+{
+    /// <summary>Screen pixels within ±20000.</summary>
+    [JsonProperty("top", NullValueHandling = NullValueHandling.Ignore)] public double? Top { get; set; }
+    [JsonProperty("left", NullValueHandling = NullValueHandling.Ignore)] public double? Left { get; set; }
+
+    /// <summary>100-20000 pixels.</summary>
+    [JsonProperty("width", NullValueHandling = NullValueHandling.Ignore)] public double? Width { get; set; }
+    [JsonProperty("height", NullValueHandling = NullValueHandling.Ignore)] public double? Height { get; set; }
+
+    /// <summary>normal, minimized or maximized.</summary>
+    [JsonProperty("state", NullValueHandling = NullValueHandling.Ignore)] public string? State { get; set; }
+    [JsonProperty("pinOnTop", NullValueHandling = NullValueHandling.Ignore)] public bool? PinOnTop { get; set; }
+}
+
+/// <summary>POST /api/ui/documents/{externalId}/dock.</summary>
+public class DockDocumentRequest
+{
+    /// <summary>float, dock or move.</summary>
+    [JsonProperty("action")] public string Action { get; set; } = "float";
+
+    /// <summary>With action move only: the tab the document goes into.</summary>
+    [JsonProperty("tabId", NullValueHandling = NullValueHandling.Ignore)] public long? TabId { get; set; }
+}
+
+/// <summary>POST /api/ui/settings-window. Null page: connections.</summary>
+public class OpenSettingsWindowRequest
+{
+    [JsonProperty("page", NullValueHandling = NullValueHandling.Ignore)] public string? Page { get; set; }
+}
+
+/// <summary>POST /api/connections/connect-all-read-only.</summary>
+public class ConnectAllReadOnlyRequest
+{
+    [JsonProperty("excludedMarketIds", NullValueHandling = NullValueHandling.Ignore)] public List<long>? ExcludedMarketIds { get; set; }
+}
+
+/// <summary>GET /api/connections/{connectionId}/settings: a connection card's non-secret settings.</summary>
+public class ConnectionSettingsDto
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("name")] public string Name { get; set; } = "";
+    [JsonProperty("marketId")] public long MarketId { get; set; }
+    [JsonProperty("color")] public string? Color { get; set; }
+    [JsonProperty("order")] public int Order { get; set; }
+    [JsonProperty("autoConnect")] public bool AutoConnect { get; set; }
+    [JsonProperty("depthType")] public string DepthType { get; set; } = "";
+    [JsonProperty("proxyId")] public long? ProxyId { get; set; }
+    [JsonProperty("proxyName")] public string? ProxyName { get; set; }
+    [JsonProperty("useProxyForMarketData")] public bool UseProxyForMarketData { get; set; }
+    [JsonProperty("syncOrderBookAndTape")] public bool SyncOrderBookAndTape { get; set; }
+
+    /// <summary>The state as a name, e.g. Disconnected.</summary>
+    [JsonProperty("state")] public string State { get; set; } = "";
+}
+
+/// <summary>PUT /api/connections/{connectionId}/settings. Give at least one; unset fields are not sent.</summary>
+public class UpdateConnectionSettingsRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string? Name { get; set; }
+
+    /// <summary>"#RRGGBB", or "" for no colour.</summary>
+    [JsonProperty("color", NullValueHandling = NullValueHandling.Ignore)] public string? Color { get; set; }
+
+    /// <summary>The 1-based place in the connection list.</summary>
+    [JsonProperty("order", NullValueHandling = NullValueHandling.Ignore)] public int? Order { get; set; }
+    [JsonProperty("autoConnect", NullValueHandling = NullValueHandling.Ignore)] public bool? AutoConnect { get; set; }
+
+    /// <summary>A ConnectionDepthType name; Combined is HyperLiquid's only.</summary>
+    [JsonProperty("depthType", NullValueHandling = NullValueHandling.Ignore)] public string? DepthType { get; set; }
+
+    /// <summary>A proxy id from GetProxiesAsync; 0 = no proxy.</summary>
+    [JsonProperty("proxyId", NullValueHandling = NullValueHandling.Ignore)] public long? ProxyId { get; set; }
+    [JsonProperty("useProxyForMarketData", NullValueHandling = NullValueHandling.Ignore)] public bool? UseProxyForMarketData { get; set; }
+
+    /// <summary>Binance USDⓈ-M futures only.</summary>
+    [JsonProperty("syncOrderBookAndTape", NullValueHandling = NullValueHandling.Ignore)] public bool? SyncOrderBookAndTape { get; set; }
+}
+
+public class ProxyDto
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("name")] public string Name { get; set; } = "";
+
+    /// <summary>Null for a built-in proxy.</summary>
+    [JsonProperty("ip")] public string? Ip { get; set; }
+    [JsonProperty("port")] public string? Port { get; set; }
+    [JsonProperty("isDefault")] public bool IsDefault { get; set; }
+}
+
+public class ProxiesResponse
+{
+    [JsonProperty("proxies")] public List<ProxyDto> Proxies { get; set; } = new();
+}
+
+/// <summary>POST /api/proxies, PUT /api/proxies/{proxyId}: never a login or a password. Unset fields are not sent.</summary>
+public class ProxyRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string? Name { get; set; }
+    [JsonProperty("ip", NullValueHandling = NullValueHandling.Ignore)] public string? Ip { get; set; }
+
+    /// <summary>1-65535.</summary>
+    [JsonProperty("port", NullValueHandling = NullValueHandling.Ignore)] public string? Port { get; set; }
+}
+
+/// <summary>PUT /api/settings/background.</summary>
+public class BackgroundSettingsRequest
+{
+    /// <summary>0-100.</summary>
+    [JsonProperty("transparency")] public int Transparency { get; set; }
+}
+
+/// <summary>PUT /api/settings/title-bar. Give at least one; unset fields are not sent.</summary>
+public class TitleBarSettingsRequest
+{
+    [JsonProperty("windowActivationSync", NullValueHandling = NullValueHandling.Ignore)] public bool? WindowActivationSync { get; set; }
+
+    /// <summary>The clock's UTC offset in hours, -12 to 12.</summary>
+    [JsonProperty("displayTimeZone", NullValueHandling = NullValueHandling.Ignore)] public int? DisplayTimeZone { get; set; }
+    [JsonProperty("newYearSnow", NullValueHandling = NullValueHandling.Ignore)] public bool? NewYearSnow { get; set; }
+}

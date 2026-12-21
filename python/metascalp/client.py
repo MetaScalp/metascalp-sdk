@@ -424,6 +424,241 @@ class MetaScalpClient:
         """The player bar's close button: the book is live again. Returns {"stopped": True, "externalId"}."""
         return await self._post(f"/api/ui/documents/{external_id}/replay/stop", {})
 
+    # ---- Workspace layouts, tabs, windows, docking (MC-1264) ----
+
+    async def get_workspace_layouts(self) -> dict:
+        """The saved workspace layouts of Settings -> General «Layouts»: {"layouts": [{id, name, savedAt}]}."""
+        return await self._get("/api/workspace-layouts")
+
+    async def save_workspace_layout(self, name: str, overwrite: bool | None = None) -> dict:
+        """Save the current workspace (all windows, tabs, books and charts) under a name (1-100 characters).
+
+        A layout of the same name (case-insensitive) is replaced only with overwrite=True; otherwise 409 with
+        existingId. Returns a dict with keys: id, name, savedAt, overwritten.
+        """
+        body: dict = {"name": name}
+        if overwrite is not None:
+            body["overwrite"] = overwrite
+        return await self._post("/api/workspace-layouts", body)
+
+    async def apply_workspace_layout(self, layout_id: int) -> dict:
+        """The page's «Apply»: the open windows are replaced by the layout's.
+
+        Returns a dict with keys: id, name, applied, incomplete (None or the reason it opened only in part),
+        unmatched (books whose connection or ticker was not found: exchange, marketType, ticker), unboundLinkGroups.
+        """
+        return await self._post(f"/api/workspace-layouts/{layout_id}/apply", {})
+
+    async def delete_workspace_layout(self, layout_id: int) -> dict:
+        """Delete a saved layout. Returns {"id", "name", "deleted": True}; 404 for an unknown layout."""
+        return await self._delete(f"/api/workspace-layouts/{layout_id}")
+
+    async def add_tab(self, window_id: int, name: str | None = None) -> dict:
+        """The «+» menu's new empty tab in a workspace window (name None = the menu's name, Tab N).
+
+        Returns the tab: windowId, tabId, tabName, color, position, documents.
+        """
+        body: dict = {} if name is None else {"name": name}
+        return await self._post(f"/api/ui/windows/{window_id}/tabs", body)
+
+    async def add_to_tab(
+        self,
+        tab_id: int,
+        kind: str,
+        chart_position: str | None = None,
+        chart_type: str | None = None,
+        order_books: int | None = None,
+    ) -> dict:
+        """The tab's «+» menu. kind: orderBook, chart, tradingViewChart or orderBookWithChart.
+
+        orderBookWithChart only: chart_position above / below (default below), chart_type chart / tradingViewChart
+        (default chart), order_books 1 or 2 (default 1). Returns the tab with its documents' externalIds.
+        """
+        body: dict = {"kind": kind}
+        optional = {"chartPosition": chart_position, "chartType": chart_type, "orderBooks": order_books}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._post(f"/api/ui/tabs/{tab_id}/documents", body)
+
+    async def update_tab(
+        self,
+        tab_id: int,
+        name: str | None = None,
+        color: str | None = None,
+        position: int | None = None,
+    ) -> dict:
+        """Rename, colour ("#RRGGBB", "" removes it) or move (0-based position) a tab; give at least one."""
+        body: dict = {}
+        optional = {"name": name, "color": color, "position": position}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put(f"/api/ui/tabs/{tab_id}", body)
+
+    async def duplicate_tab(self, tab_id: int) -> dict:
+        """The tab's «Duplicate tab». Returns {sourceTabId, windowId, tabId, tabName}."""
+        return await self._post(f"/api/ui/tabs/{tab_id}/duplicate", {})
+
+    async def update_window_placement(
+        self,
+        window_id: int,
+        top: float | None = None,
+        left: float | None = None,
+        width: float | None = None,
+        height: float | None = None,
+        state: str | None = None,
+        pin_on_top: bool | None = None,
+    ) -> dict:
+        """Move, resize, minimize / maximize / restore or pin a workspace window; give at least one.
+
+        top / left: screen pixels within ±20000; width / height: 100-20000; state: normal, minimized, maximized.
+        Returns the window: windowId, windowType, top, left, width, height, state, pinOnTop.
+        """
+        body: dict = {}
+        optional = {"top": top, "left": left, "width": width, "height": height, "state": state, "pinOnTop": pin_on_top}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put(f"/api/ui/windows/{window_id}/placement", body)
+
+    async def duplicate_window(self, window_id: int) -> dict:
+        """«Duplicate window». Returns {sourceWindowId, window}."""
+        return await self._post(f"/api/ui/windows/{window_id}/duplicate", {})
+
+    async def dock_document(self, external_id: str, action: str, tab_id: int | None = None) -> dict:
+        """Float a book or chart out of its tab, dock it back, or move it into another tab.
+
+        action: float, dock or move; tab_id only (and required) with move. Returns {externalId, action, windowId,
+        tabId, floating, changed}.
+        """
+        body: dict = {"action": action}
+        if tab_id is not None:
+            body["tabId"] = tab_id
+        return await self._post(f"/api/ui/documents/{external_id}/dock", body)
+
+    async def open_settings_window(self, page: str | None = None) -> dict:
+        """Open Settings (not modal) on a page: connections (default), hotkeys, proxy, display, displayGeneral,
+        themes, windowBar, general, recording. Returns {"opened": True, "page"}."""
+        body: dict = {} if page is None else {"page": page}
+        return await self._post("/api/ui/settings-window", body)
+
+    async def get_whats_new(self) -> dict:
+        """The «What's new» catalogue: available, installedVersion, offeredVersion, entries."""
+        return await self._get("/api/app/whats-new")
+
+    async def open_whats_new(self) -> dict:
+        """Open the «What's new» window; 400 when there is nothing to show."""
+        return await self._post("/api/app/whats-new/open", {})
+
+    # ---- Connection control and proxies (MC-1264) ----
+
+    async def connect_connection(self, connection_id: int) -> dict:
+        """The card's connect button: waits up to 30 s, then returns the connection with its State (1 = still connecting)."""
+        return await self._post(f"/api/connections/{connection_id}/connect", {})
+
+    async def disconnect_connection(self, connection_id: int) -> dict:
+        """Disconnect a connected connection. Returns the connection with its State."""
+        return await self._post(f"/api/connections/{connection_id}/disconnect", {})
+
+    async def cancel_connecting(self, connection_id: int) -> dict:
+        """Stop a connection that is connecting. Returns the connection with its State."""
+        return await self._post(f"/api/connections/{connection_id}/cancel", {})
+
+    async def connect_all_read_only(self, excluded_market_ids: list[int] | None = None) -> dict:
+        """Settings -> Connections «Connect all (view only)». Returns {created, excludedMarketIds}."""
+        body: dict = {} if excluded_market_ids is None else {"excludedMarketIds": excluded_market_ids}
+        return await self._post("/api/connections/connect-all-read-only", body)
+
+    async def get_connection_settings(self, connection_id: int) -> dict:
+        """A connection card's non-secret settings: id, name, marketId, color, order, autoConnect, depthType,
+        proxyId, proxyName, useProxyForMarketData, syncOrderBookAndTape, state."""
+        return await self._get(f"/api/connections/{connection_id}/settings")
+
+    async def update_connection_settings(self, connection_id: int, **settings) -> dict:
+        """Change only the given card settings (camelCase names as get_connection_settings returns them, e.g.
+        name="Main", color="#FF0000", proxyId=0 for no proxy); no API keys. Returns the settings."""
+        return await self._put(f"/api/connections/{connection_id}/settings", settings)
+
+    async def get_proxies(self) -> dict:
+        """Settings -> Proxy: {"proxies": [{id, name, ip, port, isDefault}]}; never a login or a password."""
+        return await self._get("/api/proxies")
+
+    async def add_proxy(self, name: str, ip: str, port: str) -> dict:
+        """Add a proxy (port 1-65535); a login and a password are entered on the page. Returns the proxy."""
+        return await self._post("/api/proxies", {"name": name, "ip": ip, "port": port})
+
+    async def update_proxy(
+        self,
+        proxy_id: int,
+        name: str | None = None,
+        ip: str | None = None,
+        port: str | None = None,
+    ) -> dict:
+        """Change a user proxy (its login and password stay); give at least one. 400 for a built-in proxy."""
+        body: dict = {}
+        optional = {"name": name, "ip": ip, "port": port}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put(f"/api/proxies/{proxy_id}", body)
+
+    async def delete_proxy(self, proxy_id: int) -> dict:
+        """Delete a user proxy; connections that used it go without one. Returns {"id", "deleted": True}."""
+        return await self._delete(f"/api/proxies/{proxy_id}")
+
+    async def get_proxy_latency(self, connection_id: int) -> dict:
+        """Latency to the connection's venue without a proxy and through each proxy: connectionId, measurable,
+        results (proxyId None = no proxy, name, milliseconds, failure)."""
+        return await self._get(f"/api/connections/{connection_id}/proxy-latency")
+
+    # ---- Window bar, background, title bar, update (MC-1264) ----
+
+    async def get_window_bar_settings(self) -> dict:
+        """Settings -> Display «Window bar»: isDefault, topMenu, plusMenu, titleBarIcons, knownIds."""
+        return await self._get("/api/settings/window-bar")
+
+    async def update_window_bar_settings(
+        self,
+        top_menu: list | None = None,
+        plus_menu: list | None = None,
+        title_bar_icons: list | None = None,
+        reset: bool | None = None,
+    ) -> dict:
+        """Each list given replaces the saved one ({id, visible, name?, display?} items); reset=True alone restores the default bar."""
+        body: dict = {}
+        optional = {"topMenu": top_menu, "plusMenu": plus_menu, "titleBarIcons": title_bar_icons, "reset": reset}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put("/api/settings/window-bar", body)
+
+    async def get_background_settings(self) -> dict:
+        """The workspace background picture: {imageSet, transparency}."""
+        return await self._get("/api/settings/background")
+
+    async def update_background_settings(self, transparency: int) -> dict:
+        """The Display page's transparency slider, 0-100. Returns {imageSet, transparency}."""
+        return await self._put("/api/settings/background", {"transparency": transparency})
+
+    async def remove_background_image(self) -> dict:
+        """The Display page's «Reset» of the background picture. Returns {removed, imageSet, transparency}."""
+        return await self._delete("/api/settings/background/image")
+
+    async def get_title_bar_settings(self) -> dict:
+        """{windowActivationSync, displayTimeZone (UTC offset in hours), newYearSnow}."""
+        return await self._get("/api/settings/title-bar")
+
+    async def update_title_bar_settings(
+        self,
+        window_activation_sync: bool | None = None,
+        display_time_zone: int | None = None,
+        new_year_snow: bool | None = None,
+    ) -> dict:
+        """Change the title-bar toggles (display_time_zone -12 to 12); give at least one."""
+        body: dict = {}
+        optional = {
+            "windowActivationSync": window_activation_sync,
+            "displayTimeZone": display_time_zone,
+            "newYearSnow": new_year_snow,
+        }
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put("/api/settings/title-bar", body)
+
+    async def get_update_status(self) -> dict:
+        """The update status: installedVersion, offeredVersion, status, progress (while Downloading)."""
+        return await self._get("/api/app/update")
+
     # ---- Signal Levels ----
 
     async def get_signal_levels(self, connection_id: int, ticker: str) -> dict:

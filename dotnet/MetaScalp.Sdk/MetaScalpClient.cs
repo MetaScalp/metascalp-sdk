@@ -199,6 +199,168 @@ public class MetaScalpClient : IDisposable
     public Task<StopReplayResponse> StopReplayAsync(string externalId, CancellationToken ct = default)
         => PostAsync<StopReplayResponse>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/replay/stop", new { }, ct);
 
+    // ---- Workspace layouts, tabs, windows, docking (MC-1264) ----
+
+    /// <summary>The saved workspace layouts of Settings → General «Layouts».</summary>
+    public Task<WorkspaceLayoutsResponse> GetWorkspaceLayoutsAsync(CancellationToken ct = default)
+        => GetAsync<WorkspaceLayoutsResponse>("/api/workspace-layouts", ct);
+
+    /// <summary>
+    /// Saves the current workspace (all windows, tabs, books and charts) under a name (1-100 characters). A layout of the
+    /// same name (case-insensitive) is replaced only with <paramref name="overwrite"/> = true; otherwise 409 with «existingId».
+    /// Returns { id, name, savedAt, overwritten }.
+    /// </summary>
+    public Task<JObject> SaveWorkspaceLayoutAsync(string name, bool? overwrite = null, CancellationToken ct = default)
+        => PostAsync<JObject>("/api/workspace-layouts", new SaveWorkspaceLayoutRequest { Name = name, Overwrite = overwrite }, ct);
+
+    /// <summary>
+    /// The page's «Apply»: the open windows are replaced by the layout's. Returns { id, name, applied, incomplete,
+    /// unmatched[], unboundLinkGroups }. 404 for an unknown layout.
+    /// </summary>
+    public Task<JObject> ApplyWorkspaceLayoutAsync(long layoutId, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/workspace-layouts/{layoutId}/apply", new { }, ct);
+
+    /// <summary>Deletes a saved layout: { id, name, deleted }. 404 for an unknown layout.</summary>
+    public Task<JObject> DeleteWorkspaceLayoutAsync(long layoutId, CancellationToken ct = default)
+        => DeleteAsync<JObject>($"/api/workspace-layouts/{layoutId}", ct);
+
+    /// <summary>
+    /// The «+» menu's new empty tab in a workspace window (<paramref name="name"/> null = the menu's name, Tab N).
+    /// Returns the tab: { windowId, tabId, tabName, color, position, documents[] }.
+    /// </summary>
+    public Task<JObject> AddTabAsync(long windowId, string? name = null, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/ui/windows/{windowId}/tabs", new AddTabRequest { Name = name }, ct);
+
+    /// <summary>The tab's «+» menu: an order book, a chart, a TradingView chart, or an order book with a chart. Returns the tab.</summary>
+    public Task<JObject> AddToTabAsync(long tabId, AddTabContentRequest request, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/ui/tabs/{tabId}/documents", request, ct);
+
+    /// <summary>Rename, colour ("" removes it) or move a tab; give at least one field. Returns the tab.</summary>
+    public Task<JObject> UpdateTabAsync(long tabId, UpdateTabRequest request, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/ui/tabs/{tabId}", request, ct);
+
+    /// <summary>The tab's «Duplicate tab»: { sourceTabId, windowId, tabId, tabName }.</summary>
+    public Task<JObject> DuplicateTabAsync(long tabId, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/ui/tabs/{tabId}/duplicate", new { }, ct);
+
+    /// <summary>
+    /// Move, resize, minimize / maximize / restore or pin a workspace window; give at least one field. Returns
+    /// { windowId, windowType, top, left, width, height, state, pinOnTop }.
+    /// </summary>
+    public Task<JObject> UpdateWindowPlacementAsync(long windowId, UpdateWindowPlacementRequest request, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/ui/windows/{windowId}/placement", request, ct);
+
+    /// <summary>«Duplicate window»: { sourceWindowId, window }.</summary>
+    public Task<JObject> DuplicateWindowAsync(long windowId, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/ui/windows/{windowId}/duplicate", new { }, ct);
+
+    /// <summary>
+    /// Float a book or chart out of its tab, dock it back, or move it into another tab (TabId with «move» only). Returns
+    /// { externalId, action, windowId, tabId, floating, changed }.
+    /// </summary>
+    public Task<JObject> DockDocumentAsync(string externalId, DockDocumentRequest request, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/dock", request, ct);
+
+    /// <summary>
+    /// Opens Settings (not modal) on a page: connections (null = default), hotkeys, proxy, display, displayGeneral,
+    /// themes, windowBar, general, recording. Returns { opened, page }.
+    /// </summary>
+    public Task<JObject> OpenSettingsWindowAsync(string? page = null, CancellationToken ct = default)
+        => PostAsync<JObject>("/api/ui/settings-window", new OpenSettingsWindowRequest { Page = page }, ct);
+
+    /// <summary>The «What's new» catalogue: { available, installedVersion, offeredVersion, entries[] }.</summary>
+    public Task<JObject> GetWhatsNewAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/app/whats-new", ct);
+
+    /// <summary>Opens the «What's new» window; 400 when there is nothing to show.</summary>
+    public Task<JObject> OpenWhatsNewAsync(CancellationToken ct = default)
+        => PostAsync<JObject>("/api/app/whats-new/open", new { }, ct);
+
+    // ---- Connection control and proxies (MC-1264) ----
+
+    /// <summary>The card's connect button: waits up to 30 s, then returns the connection with its State (1 = still connecting).</summary>
+    public Task<ConnectionDto> ConnectConnectionAsync(long connectionId, CancellationToken ct = default)
+        => PostAsync<ConnectionDto>($"/api/connections/{connectionId}/connect", new { }, ct);
+
+    /// <summary>Disconnects a connected connection; returns it with its State.</summary>
+    public Task<ConnectionDto> DisconnectConnectionAsync(long connectionId, CancellationToken ct = default)
+        => PostAsync<ConnectionDto>($"/api/connections/{connectionId}/disconnect", new { }, ct);
+
+    /// <summary>Stops a connection that is connecting; returns it with its State.</summary>
+    public Task<ConnectionDto> CancelConnectingAsync(long connectionId, CancellationToken ct = default)
+        => PostAsync<ConnectionDto>($"/api/connections/{connectionId}/cancel", new { }, ct);
+
+    /// <summary>Settings → Connections «Connect all (view only)»: { created[], excludedMarketIds[] }.</summary>
+    public Task<JObject> ConnectAllReadOnlyAsync(IEnumerable<long>? excludedMarketIds = null, CancellationToken ct = default)
+        => PostAsync<JObject>("/api/connections/connect-all-read-only",
+            new ConnectAllReadOnlyRequest { ExcludedMarketIds = excludedMarketIds?.ToList() }, ct);
+
+    /// <summary>A connection card's non-secret settings (no API keys), open or not.</summary>
+    public Task<ConnectionSettingsDto> GetConnectionSettingsAsync(long connectionId, CancellationToken ct = default)
+        => GetAsync<ConnectionSettingsDto>($"/api/connections/{connectionId}/settings", ct);
+
+    /// <summary>Changes only the set card settings; give at least one. Returns the settings.</summary>
+    public Task<ConnectionSettingsDto> UpdateConnectionSettingsAsync(long connectionId, UpdateConnectionSettingsRequest request,
+        CancellationToken ct = default)
+        => PutAsync<ConnectionSettingsDto>($"/api/connections/{connectionId}/settings", request, ct);
+
+    /// <summary>Settings → Proxy; never a login or a password.</summary>
+    public Task<ProxiesResponse> GetProxiesAsync(CancellationToken ct = default)
+        => GetAsync<ProxiesResponse>("/api/proxies", ct);
+
+    /// <summary>Adds a proxy (port 1-65535); a login and a password are entered on the page.</summary>
+    public Task<ProxyDto> AddProxyAsync(string name, string ip, string port, CancellationToken ct = default)
+        => PostAsync<ProxyDto>("/api/proxies", new ProxyRequest { Name = name, Ip = ip, Port = port }, ct);
+
+    /// <summary>Changes a user proxy (its login and password stay); give at least one field. 400 for a built-in proxy.</summary>
+    public Task<ProxyDto> UpdateProxyAsync(long proxyId, ProxyRequest request, CancellationToken ct = default)
+        => PutAsync<ProxyDto>($"/api/proxies/{proxyId}", request, ct);
+
+    /// <summary>Deletes a user proxy; connections that used it go without one. Returns { id, deleted }.</summary>
+    public Task<JObject> DeleteProxyAsync(long proxyId, CancellationToken ct = default)
+        => DeleteAsync<JObject>($"/api/proxies/{proxyId}", ct);
+
+    /// <summary>Latency to the venue without a proxy and through each proxy: { connectionId, measurable, results[] }.</summary>
+    public Task<JObject> GetProxyLatencyAsync(long connectionId, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/connections/{connectionId}/proxy-latency", ct);
+
+    // ---- Window bar, background, title bar, update (MC-1264) ----
+
+    /// <summary>Settings → Display «Window bar»: { isDefault, topMenu, plusMenu, titleBarIcons, knownIds }.</summary>
+    public Task<JObject> GetWindowBarSettingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/settings/window-bar", ct);
+
+    /// <summary>
+    /// Each list given replaces the saved one, in the shape GetWindowBarSettingsAsync returns; { reset: true } alone restores
+    /// the default bar. E.g. new { titleBarIcons = new[] { new { id = "screener", visible = false } } }.
+    /// </summary>
+    public Task<JObject> UpdateWindowBarSettingsAsync(object update, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/settings/window-bar", update, ct);
+
+    /// <summary>The workspace background picture: { imageSet, transparency }.</summary>
+    public Task<JObject> GetBackgroundSettingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/settings/background", ct);
+
+    /// <summary>The Display page's transparency slider, 0-100.</summary>
+    public Task<JObject> UpdateBackgroundSettingsAsync(int transparency, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/settings/background", new BackgroundSettingsRequest { Transparency = transparency }, ct);
+
+    /// <summary>The Display page's «Reset» of the background picture: { removed, imageSet, transparency }.</summary>
+    public Task<JObject> RemoveBackgroundImageAsync(CancellationToken ct = default)
+        => DeleteAsync<JObject>("/api/settings/background/image", ct);
+
+    /// <summary>{ windowActivationSync, displayTimeZone (UTC offset in hours), newYearSnow }.</summary>
+    public Task<JObject> GetTitleBarSettingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/settings/title-bar", ct);
+
+    /// <summary>Changes the set title-bar toggles; give at least one.</summary>
+    public Task<JObject> UpdateTitleBarSettingsAsync(TitleBarSettingsRequest request, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/settings/title-bar", request, ct);
+
+    /// <summary>The update status: { installedVersion, offeredVersion, status, progress }.</summary>
+    public Task<JObject> GetUpdateStatusAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/app/update", ct);
+
     // ---- Order Book Settings ----
 
     public Task<OrderBookSettingsResponse> GetOrderBookSettingsAsync(long connectionId, string ticker, CancellationToken ct = default)

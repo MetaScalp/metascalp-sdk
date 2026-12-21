@@ -146,7 +146,7 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/ping` | Discover running MetaScalp instance |
-| `GET` | `/api/connections` | List active exchange connections |
+| `GET` | `/api/connections` | List active exchange connections, then the configured ones that are not connected (`State: 0`) |
 | `GET` | `/api/connections/{id}` | Get single connection details |
 | `GET` | `/api/connections/{id}/tickers` | List available tickers (`?Refresh=true` re-fetches from the exchange) |
 | `GET` | `/api/connections/{id}/orders?Ticker=X` | Get open orders (without `Ticker`: every open order of the account, as the Orders window reads them) |
@@ -180,6 +180,14 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `POST` | `/api/ui/quick-layouts`, `/api/ui/combo-charts` | Open a quick layout (a tab with a grid of empty order books, rows 1–4 × columns 1–20, optionally a linked chart per book) or a combo chart (one window with 4 charts of one coin), as their buttons do; `GET /api/ui/state` marks a combo chart window `isComboChart: true` |
 | `GET` | `/api/connections/{id}/replay/availability?Ticker=X` | Order book replay: is the market recorded, and which hours / periods (optional `From` / `To`) |
 | `POST/GET` | `/api/ui/documents/{externalId}/replay`, `.../replay/control`, `.../replay/stop` | Order book replay on an open book: start a recorded period, read the player bar's state, play / pause / speed / seek, close it |
+| `GET/POST` | `/api/workspace-layouts`, `POST .../{layoutId}/apply`, `DELETE .../{layoutId}` | Settings → General «Layouts»: list, save the current workspace by name (`409` on an existing name without `overwrite: true`), apply (replaces the open windows), delete |
+| `POST/PUT` | `/api/ui/windows/{windowId}/tabs`, `/api/ui/tabs/{tabId}/documents`, `PUT /api/ui/tabs/{tabId}`, `/api/ui/tabs/{tabId}/duplicate` | Add an empty tab, add an order book / chart / book with chart to a tab, rename / colour / move a tab, duplicate a tab |
+| `PUT/POST` | `/api/ui/windows/{windowId}/placement`, `/api/ui/windows/{windowId}/duplicate`, `/api/ui/documents/{externalId}/dock` | Move / resize / minimize / maximize / pin a workspace window, duplicate it; float, dock or move a book or chart |
+| `POST/GET` | `/api/ui/settings-window`, `/api/app/whats-new`, `/api/app/whats-new/open`, `GET /api/app/update` | Open Settings on a page; the «What's new» catalogue and its window; the update status |
+| `POST` | `/api/connections/{id}/connect`, `.../disconnect`, `.../cancel`, `/api/connections/connect-all-read-only` | Connect, disconnect, stop connecting a connection; a view-only connection to every exchange market |
+| `GET/PUT` | `/api/connections/{id}/settings`, `GET /api/connections/{id}/proxy-latency` | A connection card's non-secret settings (name, colour, order, auto-connect, depth type, proxy); the latency through each proxy |
+| `GET/POST/PUT/DELETE` | `/api/proxies`, `/api/proxies/{proxyId}` | Settings → Proxy: list, add, change, delete user proxies (never a login or a password) |
+| `GET/PUT/DELETE` | `/api/settings/window-bar`, `/api/settings/background`, `/api/settings/background/image`, `/api/settings/title-bar` | The window bar, the background picture's transparency / removal, the title-bar toggles |
 | `POST` | `/api/change-ticker` | Switch ticker in MetaScalp UI |
 | `POST` | `/api/combo` | Open combo layout (`activate: false` opens it in the background; `connections: [ids]` opens exactly these books, in this order; `exchanges: [names]` opens every active connection of those exchanges where the ticker trades, `market` narrows them to one market, an item `{exchange, market}` gives one exchange its own market; `legs: [{exchange, market, ticker}]` opens an arbitrage pair, one book per leg in this order, and a leg that cannot open answers its `reason`) |
 | `POST` | `/api/close-last-tab` | Close the main window's last tab (test surface; refuses to close the only tab) |
