@@ -575,7 +575,8 @@ class MetaScalpClient:
         magnetMode (Weak / Medium / Strong),
         openChartFromOrderBook (SeparateWindow / Docked), chartOrderManagement (Off / On),
         confirmChartOrderActions, autoLevelFractalWidth (1-10), autoLevelHistoryDepth (100-5000),
-        autoLevelRenderedCap (1-100). "allowed" lists the names and limits each choice row takes.
+        autoLevelRenderedCap (1-100), hidePriceScaleOnNarrowCharts, narrowChartPriceScaleMaxWidthPx (50-2000,
+        default 184). "allowed" lists the names and limits each choice row takes.
         """
         return await self._get("/api/chart-settings")
 
@@ -595,7 +596,7 @@ class MetaScalpClient:
     # ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
     async def get_general_settings(self) -> dict:
-        """Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only.
+        """Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only.
 
         Rows as the page shows them plus "allowed".
         """
@@ -637,7 +638,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/recording", rows)
 
     async def get_sound_settings(self) -> dict:
-        """Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name.
+        """Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks, IcebergDetected) allowRepeat, duration (1-60 s) and a built-in sound name.
 
         Rows as the page shows them plus "allowed".
         """
@@ -651,7 +652,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/sounds", rows)
 
     async def get_hotkeys(self) -> dict:
-        """Every hotkey action of the common, order book and chart pages with its key, or bound=False. Read only."""
+        """Every hotkey action of the common, order book and chart pages with its key, or bound=False, plus "settings" (mouseTradingMode, bestPriceLimitHotkeysFollowClosingMode). Read only."""
         return await self._get("/api/settings/hotkeys")
 
     # ---- Arbitrage / TWAP screener tables, merged screener table (MC-1130, read only) ----

@@ -667,6 +667,28 @@ export interface OrderBookSettings {
 
     // General
     soundNotification?: boolean;
+
+    // Iceberg orders (MC-1259)
+    findIcebergOrders?: boolean;
+    /** Visible size to watch, base asset, >= 0. */
+    icebergVisibleAmount?: number;
+    /** Visible size to watch, USD, >= 0. */
+    icebergVisibleAmountUsd?: number;
+    /** Amount factor, >= 0.01. */
+    icebergAmountFactor?: number;
+    notificationIcebergDetected?: boolean;
+
+    // Widths in pixels (MC-1259): 0 = not set (the book's own width); a negative width -> 400
+    limitOrdersZoneWidth?: number;
+    rightMarginWidth?: number;
+    ticksPanelWidth?: number;
+    clustersPanelWidth?: number;
+    clusterColumnWidth?: number;
+
+    // Digit grouping (MC-1259)
+    groupLadderDigits?: boolean;
+    groupTicksDigits?: boolean;
+    groupClusterDigits?: boolean;
 }
 
 export interface OrderBookSettingsResponse {
@@ -816,6 +838,10 @@ export interface ChartSettings {
   autoLevelHistoryDepth: number;
   /** Automatic levels: levels drawn per side, 1-100. */
   autoLevelRenderedCap: number;
+  /** Hide the price scale on charts narrower than `narrowChartPriceScaleMaxWidthPx` (MC-1259). */
+  hidePriceScaleOnNarrowCharts: boolean;
+  /** The width below which the price scale is hidden, 50-2000 px (default 184). */
+  narrowChartPriceScaleMaxWidthPx: number;
 }
 
 export interface ChartSettingsRange {
@@ -834,6 +860,7 @@ export interface ChartSettingsAllowed {
   autoLevelFractalWidth: ChartSettingsRange;
   autoLevelHistoryDepth: ChartSettingsRange;
   autoLevelRenderedCap: ChartSettingsRange;
+  narrowChartPriceScaleMaxWidthPx: ChartSettingsRange;
 }
 
 /** Response from `MetaScalpClient.getChartSettings` / `updateChartSettings`. */
@@ -1243,7 +1270,16 @@ export interface HotkeysResponse {
   common: HotkeyBinding[];
   orderBook: HotkeyBinding[];
   chart: HotkeyBinding[];
+  /** The Hotkeys page's own rows, read only (MC-1259). */
+  settings: HotkeysPageSettings;
   writable: false;
+}
+
+export interface HotkeysPageSettings {
+  /** One of `allowed.mouseTradingMode` (default `LmbBuyRmbSell`). */
+  mouseTradingMode: string;
+  bestPriceLimitHotkeysFollowClosingMode: boolean;
+  allowed: { mouseTradingMode: string[] };
 }
 
 // ---- Aggregated order book (MC-1128) ----
