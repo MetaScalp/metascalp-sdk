@@ -93,7 +93,10 @@ public class MetaScalpClient : IDisposable
 
     /// <summary>
     /// Opens a combo layout: <see cref="ComboRequest.Ticker"/> (one combo) or <see cref="ComboRequest.Tickers"/>
-    /// (one per ticker, in order, validated all-or-nothing). <see cref="ComboRequest.Connections"/> opens exactly
+    /// (one per ticker, in order, validated all-or-nothing). A ticker of a ticker bundle (Settings → Combo window,
+    /// MC-1191) opens the books of every ticker of the bundle plus the bundle instruments, as the UI does; the
+    /// all-or-nothing check counts a ticker eligible when it or its bundle opens a book.
+    /// <see cref="ComboRequest.Connections"/> opens exactly
     /// these books, in this order; <see cref="ComboRequest.Exchanges"/> opens every active connection of those
     /// exchanges where the ticker trades (<see cref="ComboRequest.Market"/> narrows them to one market, a
     /// <see cref="ComboExchange"/> with a market gives one exchange its own). <see cref="ComboRequest.Legs"/> opens an
@@ -367,7 +370,7 @@ public class MetaScalpClient : IDisposable
 
     // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
-    /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, fill edges, tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetGeneralSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/general", ct);
 

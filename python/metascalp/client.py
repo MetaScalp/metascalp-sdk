@@ -221,6 +221,9 @@ class MetaScalpClient:
         validated all-or-nothing) -- never both. ``activate=False`` opens the combo(s) in the
         background: the window/tab you are on keeps focus. ``connections`` (ids from
         ``get_connections``) opens exactly these books, in this order, in every combo.
+        A ``ticker`` / ``tickers`` element of a ticker bundle (Settings -> Combo window, MC-1191)
+        opens the books of every ticker of the bundle plus the bundle instruments, as the UI does;
+        ``tickers`` validation counts a ticker eligible when it or its bundle opens a book.
         ``exchanges`` (names as ``get_connections`` returns them in ``exchange``) opens every
         active connection of those exchanges where the ticker trades, exchanges in this order;
         not together with ``connections``. An item may be a dict
@@ -568,7 +571,8 @@ class MetaScalpClient:
         Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
         timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
         showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
-        showPercentFromCurrentPrice, magnetEnabled, magnetMode (Weak / Medium / Strong),
+        showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
+        magnetMode (Weak / Medium / Strong),
         openChartFromOrderBook (SeparateWindow / Docked), chartOrderManagement (Off / On),
         confirmChartOrderActions, autoLevelFractalWidth (1-10), autoLevelHistoryDepth (100-5000),
         autoLevelRenderedCap (1-100), hidePriceScaleOnNarrowCharts, narrowChartPriceScaleMaxWidthPx (50-2000,
@@ -592,7 +596,7 @@ class MetaScalpClient:
     # ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
     async def get_general_settings(self) -> dict:
-        """Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, fill edges, tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only.
+        """Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only.
 
         Rows as the page shows them plus "allowed".
         """

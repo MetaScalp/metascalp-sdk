@@ -156,7 +156,12 @@ export class MetaScalpClient {
     return this.post('/api/change-ticker', request);
   }
 
-  /** A `legs` request that cannot open throws MetaScalpApiError with the failing legs in `body.legs` (each with its `reason`). */
+  /**
+   * A `ticker` / `tickers` element of a ticker bundle (Settings -> Combo window, MC-1191) opens the books of every
+   * ticker of the bundle plus the bundle instruments, as the UI does; `tickers` validation counts a ticker eligible
+   * when it or its bundle opens a book. `legs` is unchanged.
+   * A `legs` request that cannot open throws MetaScalpApiError with the failing legs in `body.legs` (each with its `reason`).
+   */
   async openCombo(request: ComboRequest): Promise<ComboResponse> {
     return this.post('/api/combo', request);
   }
@@ -457,7 +462,7 @@ export class MetaScalpClient {
 
   // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
-  /** Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, fill edges, tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only. Rows as the page shows them plus `allowed`. */
+  /** Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only. Rows as the page shows them plus `allowed`. */
   async getGeneralSettings(): Promise<SettingsPageResponse> {
     return this.get('/api/settings/general');
   }

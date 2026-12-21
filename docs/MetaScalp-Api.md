@@ -403,6 +403,19 @@ A listed connection is accepted only if it is an active connection and the ticke
 way the combo resolves it (separator-tolerant, KRW pair preferred on Upbit and Bithumb); whatever passes
 the check is exactly what opens.
 
+**Ticker bundles** (Settings → Combo window → «Ticker bundles», MC-1191). When the `Ticker` (or a `Tickers`
+element) belongs to a bundle — it is a bundle instrument's symbol, base asset or base + quote, and all such
+matches lie in one bundle — the combo opens the same set the UI opens from any instrument of that bundle: the
+books above for *every* ticker of the bundle, plus each bundle instrument on every active connection of its
+market (resolved exactly), one book per connection + instrument, each book on its own ticker. The venue
+checkboxes and the TOP mode filter the bundle instruments too, and the book cap splits the merged set.
+`{"Ticker": "LONGXIA"}` with the bundle Aster Futures `龙虾USDT` + Aster Spot `LONGXIAUSDT` opens both Aster
+books and every other book of `龙虾USDT` and `LONGXIAUSDT`. The all-or-nothing check of `Tickers` counts a
+ticker as eligible when it *or* any instrument of its bundle opens a book. With `Connections` / `Exchanges`
+the bundle expands inside the listed connections only (no checkboxes, no TOP). `Legs` is unchanged: every leg
+is an explicit instrument. A bundle instrument that is unavailable (venue not connected, symbol not listed) is
+skipped without an error. No bundles: every form behaves exactly as before.
+
 With `Exchanges` the terminal picks the connections: every active connection of each listed exchange
 (every market of it that is connected: spot, futures, …) on which the ticker resolves the same way. The
 exchanges keep the request order; inside one exchange the connections keep the connection list order, the
@@ -3097,6 +3110,7 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
 | `showUserLevels`, `showSignalLevels` | bool | User levels and signal levels on charts |
 | `showTradesOnAllCharts`, `showOrdersOnAllCharts` | bool | Own trades and own orders on every chart |
 | `showPercentFromCurrentPrice` | bool | Percent from the current price at the crosshair |
+| `clusterChartsEnabled` | bool | «Включить кластерные графики»: zoomed-in candles of the Meta and TradingView charts show the volume per price row inside them, as the order book clusters of the instrument (default `false`) |
 | `magnetEnabled`, `magnetMode` | bool, `Weak` / `Medium` / `Strong` | Drawing magnet |
 | `openChartFromOrderBook` | `SeparateWindow` / `Docked` | Where a chart opened from an order book goes |
 | `chartOrderManagement`, `confirmChartOrderActions` | `Off` / `On`, bool | Moving and cancelling orders and setting SL / TP by dragging on the chart, and whether each action asks first |
@@ -3119,6 +3133,7 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
   "showTradesOnAllCharts": false,
   "showOrdersOnAllCharts": false,
   "showPercentFromCurrentPrice": false,
+  "clusterChartsEnabled": false,
   "magnetEnabled": false,
   "magnetMode": "Weak",
   "openChartFromOrderBook": "SeparateWindow",
@@ -3187,7 +3202,7 @@ edges, tab strip …). Answers: the rows + `changed` (PUT) + `allowed` (+ `readO
 
 | Route | Rows | Read only |
 |---|---|---|
-| `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally`, `priceChangePercentDecimals` (`Adaptive` / `0` / `1` / `2`) | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
+| `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`, the volume bar), `amountTextEdge` / `clusterTextEdge` (`Left` / `Right`, the volume numbers; MC-1172, absent reads `Left`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally`, `priceChangePercentDecimals` (`Adaptive` / `0` / `1` / `2`) | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
 | `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
 | `GET/PUT /api/settings/recording` | `framesPerSecond` (10–60), `quality` (`Low` / `Medium` / `High` / `Ultra`), `instantReplayBufferMinutes` (1–20) | `outputFolder`, `recordMicrophone`, `microphone` (a PUT naming one → `400`) |
 | `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`, `IcebergDetected` — default `IcebergDetectedSound.wav`, 2 s), `allowRepeat`, `duration` (1–60 s), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |

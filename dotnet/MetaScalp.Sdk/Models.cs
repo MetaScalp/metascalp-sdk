@@ -1101,6 +1101,9 @@ public class ChartSettings
     /// <summary>Percent from the current price at the crosshair.</summary>
     public bool ShowPercentFromCurrentPrice { get; set; }
 
+    /// <summary>«Включить кластерные графики»: zoomed-in candles show the volume per price row (default false).</summary>
+    public bool ClusterChartsEnabled { get; set; }
+
     /// <summary>Drawing magnet.</summary>
     public bool MagnetEnabled { get; set; }
 
@@ -1201,6 +1204,9 @@ public class ChartSettingsUpdate
 
     [JsonProperty("showPercentFromCurrentPrice", NullValueHandling = NullValueHandling.Ignore)]
     public bool? ShowPercentFromCurrentPrice { get; set; }
+
+    [JsonProperty("clusterChartsEnabled", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ClusterChartsEnabled { get; set; }
 
     [JsonProperty("magnetEnabled", NullValueHandling = NullValueHandling.Ignore)]
     public bool? MagnetEnabled { get; set; }
