@@ -102,6 +102,11 @@ Use HTTP to discover connections, query data, and execute trades:
 | `GET /api/trades` | Trades history of the Trades window with its filters, paging and the totals of the whole filter (no exchange request) |
 | `GET /api/trades/{tradeId}/orders` | The orders (fills) of one trade, as the Trades window shows them |
 | `GET /api/finres` | PnL snapshot of the Finres window per connection and coin (no exchange request) |
+| `GET /api/density-tasks` | Density eat tasks of the «Density tasks» window (optional `connectionId` / `ticker`) |
+| `POST /api/connections/{id}/density-tasks` | Create a density eat task as the order-book dialog does (**real money**: it places an order by itself) |
+| `POST /api/density-tasks/{taskId}/pause`, `.../resume` | Pause a Waiting task / resume a Paused one (re-armed with a fresh baseline) |
+| `DELETE /api/density-tasks/{taskId}`, `DELETE /api/density-tasks[?inactiveOnly=true]` | Delete one task / all tasks (or only the Fired, Cancelled and Failed ones) |
+| `GET/POST /api/density-task-templates`, `PUT/DELETE .../{templateId}` | Density task templates («Default», id `-1`, read only; the hotkey is read only) |
 
 ### WebSocket streaming
 
@@ -113,6 +118,7 @@ Connect via WebSocket to receive **real-time updates** for your exchange connect
 - **Notification subscriptions:** Send `notification_subscribe` to receive app-wide notification events (no connection ID required)
 - **Signal level subscriptions:** Send `signal_level_subscribe` to receive signal level events (no connection ID required; optional `connectionId` / `ticker` narrow the initial snapshot)
 - **User level subscriptions:** Send `user_level_subscribe` to receive user (plain) level lifecycle events (no connection ID required; optional `connectionId` / `ticker` narrow the initial snapshot)
+- **Density task subscriptions:** Send `density_tasks_subscribe` to receive the whole density eat task list on subscribe and after each change (no connection ID required)
 - **Chart annotation subscriptions:** Send `annotation_subscribe` with a connection ID + ticker to receive a one-shot `annotations_snapshot` of the current shapes
 - **UI change subscriptions:** Send `ui_subscribe` to receive a `ui_snapshot` of the open UI followed by `ui_update` events (no connection ID required)
 - **MetaBroker analytics subscriptions:** Send `density_map_subscribe`, `large_trades_subscribe`, or `liquidations_subscribe` to stream the MetaBroker density map / large trades / liquidations feeds — the same data the terminal's analytics windows show (no connection ID required; no MetaBroker login needed)
@@ -1447,6 +1453,221 @@ DELETE http://127.0.0.1:{port}/api/signal-levels/triggered
 **Response `200 OK`:**
 ```json
 { "status": "ok" }
+```
+
+---
+
+### Density Tasks
+
+A **density eat task** (MC-1261; the «Density tasks» window, MET-2311) watches one order-book density — the volume
+resting at `densityPrice` (or a row `priceFrom`..`priceTo`) on one side — and **places an order by itself** when that
+volume is eaten by `thresholdPercent` (or, with `fireWhenPulled`, when it is pulled). ⚠️ **Real money:** creating or
+resuming a task arms a live order on the connection. A task created over the API is the same task the order-book
+dialog creates: it appears in the «Density tasks» window and is pushed to `density_tasks_subscribe` subscribers.
+
+Responses are camelCase; enum values travel as names (strings). Errors: `400 { "error": "...", "reason"?: "..." }`,
+`404 { "error": "..." }`.
+
+<a name="density-task-info"></a>
+##### Density task fields (`DensityTaskInfo`)
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Task ID |
+| `connectionId` | integer | Connection the task trades on |
+| `ticker` | string | Trading pair symbol |
+| `densitySide` | string | `"Buy"` (a bid density) or `"Sell"` (an ask density) |
+| `priceFrom`, `priceTo` | decimal | The watched row (both equal `densityPrice` when the task watches one price) |
+| `densityPrice` | decimal | The density's price level |
+| `thresholdPercent` | integer | 1–100: the share of the baseline volume that must be eaten |
+| `fireWhenPulled` | boolean | Fire when the density is pulled instead of eaten |
+| `action` | string | `"Enter"`, `"Close"` or `"Reverse"` |
+| `direction` | string | `"None"`, `"Buy"` or `"Sell"` (Enter only) |
+| `sizeUsdt` | decimal | Entry size in USDT (Enter) |
+| `maxSlippagePercent` | decimal? | Max slippage, `null` = no limit |
+| `baselineUsd` | decimal | The density's volume (USD) when the task was armed |
+| `eatenPercent` | integer | How much of the baseline is eaten now |
+| `status` | string | `"Waiting"`, `"Paused"`, `"Fired"`, `"Cancelled"` or `"Failed"` |
+| `reason` | string | `"None"`, `"Manual"`, `"Restart"`, `"FeedInterrupted"`, `"Pulled"`, `"LevelGone"`, `"OrderRejected"` or `"NoPosition"` |
+| `failureText` | string? | The failure text (`null` unless failed) |
+| `createDate` | string (ISO-8601) | When the task was created |
+
+#### Get Density Tasks
+
+```
+GET http://127.0.0.1:{port}/api/density-tasks[?connectionId=1&ticker=BTCUSDT]
+```
+
+| Query Parameter | Type | Required | Description |
+|---|---|---|---|
+| `connectionId` | integer | no | Only this connection's tasks (non-numeric → `400 Invalid connection ID`) |
+| `ticker` | string | no | Only this ticker's tasks (case-insensitive) |
+
+**Response `200 OK`:**
+```json
+{
+  "count": 1,
+  "tasks": [
+    {
+      "id": 12,
+      "connectionId": 1,
+      "ticker": "BTCUSDT",
+      "densitySide": "Buy",
+      "priceFrom": 95000.0,
+      "priceTo": 95000.0,
+      "densityPrice": 95000.0,
+      "thresholdPercent": 70,
+      "fireWhenPulled": false,
+      "action": "Enter",
+      "direction": "Sell",
+      "sizeUsdt": 100.0,
+      "maxSlippagePercent": null,
+      "baselineUsd": 1250000.0,
+      "eatenPercent": 18,
+      "status": "Waiting",
+      "reason": "None",
+      "failureText": null,
+      "createDate": "2026-12-21T10:30:00+00:00"
+    }
+  ]
+}
+```
+
+#### Create Density Task
+
+⚠️ **Real money.** Creates a task as the order-book dialog does; once `Waiting` it places an order by itself.
+
+```
+POST http://127.0.0.1:{port}/api/connections/{ConnectionId}/density-tasks
+Content-Type: application/json
+```
+
+**Request body (`CreateDensityTaskRequest`):**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `ticker` | string | yes | Trading pair symbol |
+| `densityPrice` | decimal | yes | The density's price (> 0); it must have live volume on its side now |
+| `densitySide` | string | no | `"Buy"` (bid density) or `"Sell"` (ask density). Omitted → from the best prices |
+| `priceFrom`, `priceTo` | decimal | no | The row (> 0). Omitted → the density price only |
+| `thresholdPercent` | integer | no | 1–100, default `70` |
+| `action` | string | no | `"Enter"` (default), `"Close"` or `"Reverse"` |
+| `direction` | string | Enter | `"Buy"` or `"Sell"`; Enter only |
+| `sizeUsdt` | decimal | Enter | Entry size in USDT (> 0); Enter only |
+| `maxSlippagePercent` | decimal | no | 0–100; omitted = no limit; not for Close |
+| `fireWhenPulled` | boolean | no | Default `false` |
+
+Enum names are case-insensitive. Unknown body fields → `400`.
+
+**Response `200 OK`:**
+```json
+{ "status": "ok", "task": { "id": 12, "connectionId": 1, "ticker": "BTCUSDT", "status": "Waiting", "...": "..." } }
+```
+
+**Errors:**
+
+| Condition | HTTP Status | Error message |
+|---|---|---|
+| Missing `ticker` / `densityPrice` ≤ 0 | `400` | `Invalid request body. 'ticker' and 'densityPrice' (greater than zero) are required.` |
+| `priceFrom` / `priceTo` ≤ 0 | `400` | `'priceFrom' and 'priceTo' must be greater than zero` |
+| Unknown `densitySide` / `action` / `direction` | `400` | `Invalid '{field}'. Allowed values: ...` |
+| View-only or not connected connection; no direction / size for Enter; slippage outside 0..100; threshold outside 1..100; unknown ticker; no market data (book not open); `densityPrice` outside `priceFrom..priceTo` or no volume at `densityPrice` (the density is gone); size below the instrument minimum | `400` | The dialog's own text in `error` (UI language) and an English `reason` |
+| Unknown connection | `404` | `Connection {id} not found` |
+
+**Example:**
+```bash
+curl -X POST http://127.0.0.1:17845/api/connections/1/density-tasks \
+  -H "Content-Type: application/json" \
+  -d '{"ticker": "BTCUSDT", "densityPrice": 95000, "densitySide": "Buy", "action": "Enter", "direction": "Sell", "sizeUsdt": 100, "thresholdPercent": 70}'
+```
+
+#### Pause Density Task
+
+```
+POST http://127.0.0.1:{port}/api/density-tasks/{taskId}/pause
+```
+
+Only a `Waiting` task can be paused. **Response `200 OK`:** `{ "status": "ok", "task": { ... } }`.
+Another status → `400 Density task {id} is {status}: only a Waiting task can pause`; unknown id → `404 Density task {id} not found`.
+
+#### Resume Density Task
+
+⚠️ **Real money:** the task is armed again.
+
+```
+POST http://127.0.0.1:{port}/api/density-tasks/{taskId}/resume
+```
+
+Only a `Paused` task can be resumed; it re-arms with a fresh baseline. **Response `200 OK`:** `{ "status": "ok", "task": { ... } }`.
+Another status → `400 Density task {id} is {status}: only a Paused task can resume`; unknown id → `404`.
+
+#### Delete Density Task
+
+```
+DELETE http://127.0.0.1:{port}/api/density-tasks/{taskId}
+```
+
+**Response `200 OK`:** `{ "status": "ok", "task": null }`. Unknown id → `404 Density task {id} not found`.
+
+#### Delete Density Tasks (all / inactive)
+
+```
+DELETE http://127.0.0.1:{port}/api/density-tasks[?inactiveOnly=true]
+```
+
+The window's «Delete all» / «Delete inactive». `inactiveOnly=true` deletes only the `Fired`, `Cancelled` (pulled) and
+`Failed` tasks; without it every task is deleted. A value other than `true` / `false` → `400`.
+
+**Response `200 OK`:**
+```json
+{ "status": "ok", "deleted": 3 }
+```
+
+#### Density Task Templates
+
+The templates of the «Density task settings» window. The **«Default»** template (`id` `-1`, `isDefault: true`) is
+virtual and **read only** (PUT / DELETE → `400 The Default template is read only`).
+
+<a name="density-task-template-info"></a>
+Template fields (`DensityTaskTemplateInfo`):
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Template ID (`-1` = Default) |
+| `name` | string | Template name |
+| `isDefault` | boolean | `true` for the virtual Default |
+| `wholeRow` | boolean | Watch the whole row, not only the density price |
+| `thresholdPercent` | integer | 1–100 |
+| `action` | string | `"Enter"`, `"Close"` or `"Reverse"` |
+| `direction` | string | `"None"`, `"Buy"` or `"Sell"` |
+| `sizeMode` | string | `"WorkingVolume"` (the book's selected working volume) or `"Fixed"` (`sizeUsdt`) |
+| `sizeUsdt` | decimal | Fixed size in USDT |
+| `maxSlippagePercent` | decimal? | `null` = no limit |
+| `fireWhenPulled` | boolean | Fire when pulled instead of eaten |
+| `hotkey` | string? | **Read only** — the template's hotkey (`null` = unassigned) |
+| `hotkeyEnabled` | boolean | **Read only** |
+
+Request body (`DensityTaskTemplateRequest`, POST and PUT): `name` (required on POST), `wholeRow`, `thresholdPercent`,
+`action`, `direction`, `sizeMode`, `sizeUsdt`, `maxSlippagePercent`, `clearMaxSlippage` (`true` = remove the limit; not
+together with `maxSlippagePercent`), `fireWhenPulled` — all optional otherwise. **The hotkey is read only:** a body with
+`hotkey` or `hotkeyEnabled` is refused with `400` (hotkeys ship unassigned; a remote binding would arm a live-trading key).
+
+| Method | Path | Response | Errors |
+|---|---|---|---|
+| `GET` | `/api/density-task-templates` | `{ "count": 2, "templates": [ ... ] }` | — |
+| `POST` | `/api/density-task-templates` | `{ "status": "ok", "template": { ... } }` | missing name → `400 Invalid request body. 'name' is required.` |
+| `PUT` | `/api/density-task-templates/{templateId}` | `{ "status": "ok", "template": { ... } }` (only the given fields change) | `-1` → `400`; unknown → `404 Density task template {id} not found` |
+| `DELETE` | `/api/density-task-templates/{templateId}` | `{ "status": "ok" }` | `-1` → `400`; unknown → `404` |
+
+The template editor's checks answer `400` with the window's text: empty name, duplicate name, `Fixed` size mode with
+`sizeUsdt` ≤ 0, slippage outside 0..100, threshold outside 1..100. An unknown `action` / `direction` / `sizeMode` →
+`400 Invalid '{field}'. Allowed values: ...`.
+
+**Example:**
+```bash
+curl -X POST http://127.0.0.1:17845/api/density-task-templates \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Scalp 50%", "thresholdPercent": 50, "action": "Enter", "direction": "Sell", "sizeMode": "Fixed", "sizeUsdt": 100}'
 ```
 
 ---
@@ -3306,6 +3527,13 @@ All messages (inbound and outbound) are JSON with this envelope:
 | `user_level_subscribe` | `{}` or `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Subscribe to user level events. Every subscribe receives the ack, then an initial `user_levels_snapshot` of all user levels, then live events. Optional `connectionId` / `ticker` narrow the initial snapshot only (live events stay global); with no matching levels the snapshot is an empty list. Idempotent. |
 | `user_level_unsubscribe` | `{}` | Stop receiving user level events. Idempotent. |
 
+**Density task subscriptions (MC-1261)** — subscribe globally to the density eat tasks:
+
+| Type | Data | Description |
+|---|---|---|
+| `density_tasks_subscribe` | `{}` | Subscribe to the density eat tasks. Receives the ack, then a `density_tasks_snapshot`, then a `density_tasks_update` with the whole list after each change. `data` must be present (may be empty). |
+| `density_tasks_unsubscribe` | `{}` | Stop receiving density task updates. |
+
 **Chart annotation subscriptions** — subscribe per `(connectionId, ticker)` to receive the current shapes. This family delivers a subscribe/unsubscribe ack and a **one-shot snapshot only** — there is no `annotations_updated` push (the annotation service exposes no change-notification mechanism). A client that needs fresh state after an edit re-subscribes or re-issues `GET .../annotations`:
 
 | Type | Data | Description |
@@ -3355,6 +3583,8 @@ All messages (inbound and outbound) are JSON with this envelope:
 | `signal_level_unsubscribed` | `{}` | After successful signal level unsubscribe |
 | `user_level_subscribed` | `{}` | After successful user level subscribe (a `user_levels_snapshot` follows immediately) |
 | `user_level_unsubscribed` | `{}` | After successful user level unsubscribe |
+| `density_tasks_subscribed` | `{}` | After successful density task subscribe (a `density_tasks_snapshot` follows immediately) |
+| `density_tasks_unsubscribed` | `{}` | After successful density task unsubscribe |
 | `annotation_subscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful annotation subscribe (an `annotations_snapshot` follows immediately) |
 | `annotation_unsubscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful annotation unsubscribe |
 | `ui_subscribed` | `{}` | After successful UI subscribe (a `ui_snapshot` follows immediately) |
@@ -3922,6 +4152,20 @@ These are pushed automatically after subscribing. You only receive updates for c
 | `name` | string | Label text |
 | `date` | string (ISO)? | Optional timestamp (null for a plain level) |
 
+**Density tasks snapshot / update (MC-1261)** — `density_tasks_snapshot` is sent once after `density_tasks_subscribe`; `density_tasks_update` carries the **whole** list after each change (created, paused, resumed, progress of the eaten %, fired, pulled, failed, deleted — from the API, the window or the task itself). Changes within ~250 ms are coalesced into one update. Each task has the [density task fields](#density-task-info):
+
+```json
+{
+  "Type": "density_tasks_update",
+  "Data": {
+    "count": 1,
+    "tasks": [
+      { "id": 12, "connectionId": 1, "ticker": "BTCUSDT", "densitySide": "Buy", "densityPrice": 95000.0, "thresholdPercent": 70, "action": "Enter", "direction": "Sell", "sizeUsdt": 100.0, "eatenPercent": 42, "status": "Waiting", "reason": "None", "...": "..." }
+    ]
+  }
+}
+```
+
 **Annotations snapshot** — sent once after `annotation_subscribe` for that `(connectionId, ticker)`. One-shot: it is **not** re-pushed on change (there is no `annotations_updated` event — re-subscribe or re-issue `GET .../annotations` for fresh state). Same shape and the same **venue prices** as `GET .../annotations`:
 
 ```json
@@ -4084,6 +4328,8 @@ These are pushed automatically after subscribing. You only receive updates for c
 | Signal level unsubscribe | Server responds `signal_level_unsubscribed`. Signal level updates stop. |
 | User level subscribe | Server responds `user_level_subscribed`. Sends snapshot of all user levels, then live events (placed, updated, removed). |
 | User level unsubscribe | Server responds `user_level_unsubscribed`. User level updates stop. |
+| Density task subscribe | Server responds `density_tasks_subscribed`. Sends a `density_tasks_snapshot` of every task, then a `density_tasks_update` (the whole list) after each change, coalesced ~250 ms. |
+| Density task unsubscribe | Server responds `density_tasks_unsubscribed`. Density task updates stop. |
 | Annotation subscribe (valid) | Server responds `annotation_subscribed`, immediately followed by a one-shot `annotations_snapshot`. No further pushes — re-subscribe for fresh state. |
 | Annotation subscribe (unknown ticker / bad increment) | Server responds `annotation_subscribed`, then emits an `error` frame instead of the snapshot. |
 | UI subscribe | Server responds `ui_subscribed`. Sends a `ui_snapshot`, then `ui_update` events per observed change. |
@@ -4105,6 +4351,7 @@ These are pushed automatically after subscribing. You only receive updates for c
 | Annotation subscribe with missing ticker | `Ticker is required for annotation subscription` |
 | Annotation subscribe with invalid connection | `Connection {id} not found or not active` |
 | Annotation subscribe with unknown ticker or price increment ≤ 0 | `Ticker '{ticker}' not found on connection {connectionId}` (emitted instead of the snapshot) |
+| Density task subscribe failed | `Failed to subscribe to density tasks` |
 | Unknown message type | `Unknown message type: {type}` |
 | Invalid JSON | `Invalid message format` |
 
