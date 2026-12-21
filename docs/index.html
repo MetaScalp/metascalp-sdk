@@ -3685,7 +3685,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Returns <code>events</code>: one entry per event of the page (<code>Trade</code>, <code>SignalLevel</code>, <code>LargeAmount1</code>, <code>LargeAmount2</code>, <code>LargeAmountTicks</code>) with <code>allowRepeat</code>, <code>duration</code> (seconds, 1&ndash;60), <code>sound</code> (file name) and <code>custom</code> (a file the user picked on the page); <code>allowed.sound</code> lists the built-in sounds.</p>
+        <p>Returns <code>events</code>: one entry per event of the page (<code>Trade</code>, <code>SignalLevel</code>, <code>LargeAmount1</code>, <code>LargeAmount2</code>, <code>LargeAmountTicks</code>) with <code>allowRepeat</code>, <code>duration</code> (seconds, 1&ndash;60), <code>volume</code> (percent, 0&ndash;100; 100 = the file&#39;s own level, also when never set), <code>sound</code> (file name) and <code>custom</code> (a file the user picked on the page); <code>allowed.sound</code> lists the built-in sounds, <code>allowed.volume</code> the volume range.</p>
       </div>
       <div class="actions-row">
         <button class="btn btn-primary" onclick="sendSettingsSoundsGet()">Send Request</button>
@@ -3710,12 +3710,12 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Body: <code>{ "events": [ { "event": "Trade", "allowRepeat": false }, { "event": "SignalLevel", "duration": 5, "sound": "ding.wav" } ] }</code>. Only the events and fields named change; the event&#39;s sound is replaced at once. Returns the events plus <code>changed</code> (the event names).</p><p><strong>Errors:</strong> unknown event, a duration out of range, or a sound that is not built in (a custom file is chosen on the page only) &rarr; <code>400</code>, nothing written.</p>
+        <p>Body: <code>{ "events": [ { "event": "Trade", "allowRepeat": false }, { "event": "SignalLevel", "duration": 5, "volume": 30, "sound": "ding.wav" } ] }</code>. Only the events and fields named change (an event sent without <code>volume</code> keeps its volume); the event&#39;s sound is replaced at once. Returns the events plus <code>changed</code> (the event names).</p><p><strong>Errors:</strong> unknown event, a duration out of range, a volume outside 0&ndash;100, or a sound that is not built in (a custom file is chosen on the page only) &rarr; <code>400</code>, nothing written.</p>
       </div>
       <div class="form-grid single">
         <div class="form-group">
           <label>Request body (JSON)</label>
-          <textarea id="f-settings-sounds-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"events": [{"event": "Trade", "allowRepeat": false}, {"event": "SignalLevel", "duration": 5}]}</textarea>
+          <textarea id="f-settings-sounds-put-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"events": [{"event": "Trade", "allowRepeat": false}, {"event": "SignalLevel", "duration": 5, "volume": 30}]}</textarea>
         </div>
       </div>
       <div class="actions-row">

@@ -394,7 +394,7 @@ public class MetaScalpClient : IDisposable
     public Task<JObject> UpdateRecordingSettingsAsync(object update, CancellationToken ct = default)
         => PutAsync<JObject>("/api/settings/recording", update, ct);
 
-    /// <summary>Settings -&gt; Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s), volume (0-100 %) and a built-in sound name. Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetSoundSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/sounds", ct);
 
