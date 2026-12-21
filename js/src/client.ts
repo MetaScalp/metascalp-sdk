@@ -492,7 +492,7 @@ export class MetaScalpClient {
     return this.put('/api/settings/recording', update);
   }
 
-  /** Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus `allowed`. */
+  /** Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s), volume (0-100 %) and a built-in sound name. Rows as the page shows them plus `allowed`. */
   async getSoundSettings(): Promise<SettingsPageResponse> {
     return this.get('/api/settings/sounds');
   }

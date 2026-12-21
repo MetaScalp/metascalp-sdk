@@ -637,7 +637,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/recording", rows)
 
     async def get_sound_settings(self) -> dict:
-        """Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name.
+        """Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s), volume (0-100 %) and a built-in sound name.
 
         Rows as the page shows them plus "allowed".
         """

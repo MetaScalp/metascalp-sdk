@@ -96,7 +96,7 @@ Use HTTP to discover connections, query data, and execute trades:
 | `PUT /api/settings/combo` | Change Combo rows (partial; the next combo window uses them) |
 | `GET /api/settings/recording` | Settings → General → Recording: every row (folder and microphone read only) |
 | `PUT /api/settings/recording` | Change frames per second, quality, the instant-replay buffer |
-| `GET /api/settings/sounds` | Settings → Sound notifications: per event repeat, duration, sound; the built-in sounds |
+| `GET /api/settings/sounds` | Settings → Sound notifications: per event repeat, duration, volume, sound; the built-in sounds |
 | `PUT /api/settings/sounds` | Change sound notifications per event (built-in sounds only) |
 | `GET /api/settings/hotkeys` | Every hotkey action of the three hotkey pages with its key or unbound (read only) |
 | `GET /api/trades` | Trades history of the Trades window with its filters, paging and the totals of the whole filter (no exchange request) |
@@ -3198,7 +3198,7 @@ edges, tab strip …). Answers: the rows + `changed` (PUT) + `allowed` (+ `readO
 | `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally` | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
 | `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
 | `GET/PUT /api/settings/recording` | `framesPerSecond` (10–60), `quality` (`Low` / `Medium` / `High` / `Ultra`), `instantReplayBufferMinutes` (1–20) | `outputFolder`, `recordMicrophone`, `microphone` (a PUT naming one → `400`) |
-| `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`), `allowRepeat`, `duration` (1–60 s), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |
+| `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`), `allowRepeat`, `duration` (1–60 s), `volume` (0–100 %, 100 = the file's own level, also when never set; an event sent without it keeps its volume; outside 0–100 → 400), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |
 | `GET /api/settings/hotkeys` | `common`, `orderBook`, `chart`: `[{"action": "cancel_all_orders", "binding": "O", "bound": true}]`, `writable: false` | everything — no write route |
 
 **Examples:**
@@ -3209,10 +3209,10 @@ curl -X PUT http://127.0.0.1:17845/api/settings/general \
   -H "Content-Type: application/json" \
   -d '{"showWarningWhenClosingWithActiveOrders": true}'
 
-# Repeat off for the trade sound, 5 s for the signal-level sound
+# Repeat off for the trade sound, 5 s and 30 % volume for the signal-level sound
 curl -X PUT http://127.0.0.1:17845/api/settings/sounds \
   -H "Content-Type: application/json" \
-  -d '{"events": [{"event": "Trade", "allowRepeat": false}, {"event": "SignalLevel", "duration": 5}]}'
+  -d '{"events": [{"event": "Trade", "allowRepeat": false}, {"event": "SignalLevel", "duration": 5, "volume": 30}]}'
 
 # Which key cancels all orders
 curl "http://127.0.0.1:17845/api/settings/hotkeys"
