@@ -3789,7 +3789,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides (manual base size in USD per coin key "BTCUSDT_BINANCE_F") and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market.</p>
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides (manual base size in USD per coin key "BTCUSDT_BINANCE_F") and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market. A density exchangeMarkets entry takes exchange, market and isEnabled only: the base size is automatic, so bdsMode / bdsValue are refused and not answered (set a coin's manual base in coinOverrides).</p>
       </div>
     </div>
   </div>
