@@ -28,6 +28,14 @@ import type {
   OpenInterestHistoryResponse,
   OpenInterestCandlesResponse,
   GetOpenInterestCandlesOptions,
+  CandlesResponse,
+  GetCandlesOptions,
+  TickerStatsResponse,
+  MarkPriceResponse,
+  DocumentChart,
+  DocumentChartResponse,
+  UpdateDocumentChartRequest,
+  TradingViewObjectsResponse,
   ClusterTimeFrame,
   GetClusterSnapshotOptions,
   AppearanceState,
@@ -203,6 +211,32 @@ export class MetaScalpClient {
     return this.put(`/api/ui/documents/${encodeURIComponent(externalId)}/ticker`, request);
   }
 
+  // ---- One open chart (MC-1262) ----
+
+  /** Switches ONE open chart (its `externalId` from GET /api/ui/state) to a timeframe (`S1` ... `D1`). 409 when the chart is not open. */
+  async setDocumentTimeFrame(externalId: string, timeFrame: string): Promise<DocumentChartResponse> {
+    return this.put(`/api/ui/documents/${encodeURIComponent(externalId)}/timeframe`, { timeFrame });
+  }
+
+  /** One open chart: engine, timeframe, auto levels (and the levels drawn) and switches. 409 when the chart is not open. */
+  async getDocumentChart(externalId: string): Promise<DocumentChart> {
+    return this.get(`/api/ui/documents/${encodeURIComponent(externalId)}/chart`);
+  }
+
+  /**
+   * Turns switches of one open chart on or off (only the fields given). `autoLevels` and `showOpenInterest` belong to
+   * this chart; the others to its instrument, so other charts of it follow. 400 (nothing changed) for a switch the
+   * chart does not have; 409 when the chart is not open.
+   */
+  async updateDocumentChart(externalId: string, update: UpdateDocumentChartRequest): Promise<DocumentChartResponse> {
+    return this.put(`/api/ui/documents/${encodeURIComponent(externalId)}/chart`, update);
+  }
+
+  /** The drawings and indicators of TradingView's own tools on one TradingView chart (read only). 400 for a SciChart chart. */
+  async getTradingViewObjects(externalId: string): Promise<TradingViewObjectsResponse> {
+    return this.get(`/api/ui/documents/${encodeURIComponent(externalId)}/chart/tradingview-objects`);
+  }
+
   // ---- Quick layout, combo chart, order book replay ----
 
   /**
@@ -356,6 +390,35 @@ export class MetaScalpClient {
     return this.get(`/api/connections/${connectionId}/open-interest/candles?${qs.join('&')}`);
   }
 
+  // ---- Candles, 24h values, mark price (MC-1262) ----
+
+  /**
+   * Price candles (OHLCV) of any ticker and timeframe (`S1` ... `D1`), the history the chart loads, oldest first. Without
+   * options the newest 100; with `from` up to 1000 by default (`limit` 1-5000).
+   */
+  async getCandles(
+    connectionId: number,
+    ticker: string,
+    timeFrame: string,
+    options: GetCandlesOptions = {},
+  ): Promise<CandlesResponse> {
+    const qs: string[] = [`Ticker=${encodeURIComponent(ticker)}`, `TimeFrame=${encodeURIComponent(timeFrame)}`];
+    if (options.from !== undefined) qs.push(`From=${encodeURIComponent(String(options.from))}`);
+    if (options.to !== undefined) qs.push(`To=${encodeURIComponent(String(options.to))}`);
+    if (options.limit !== undefined) qs.push(`Limit=${options.limit}`);
+    return this.get(`/api/connections/${connectionId}/candles?${qs.join('&')}`);
+  }
+
+  /** The 24h price change in percent and the 24h volume in USDT, the values the watchlist shows. */
+  async getTickerStats(connectionId: number, ticker: string): Promise<TickerStatsResponse> {
+    return this.get(`/api/connections/${connectionId}/ticker-stats?Ticker=${encodeURIComponent(ticker)}`);
+  }
+
+  /** Mark price, index price, funding rate and funding time now (may take about 10 s when the venue sends none). */
+  async getMarkPrice(connectionId: number, ticker: string): Promise<MarkPriceResponse> {
+    return this.get(`/api/connections/${connectionId}/mark-price?Ticker=${encodeURIComponent(ticker)}`);
+  }
+
   // ---- Signal Levels ----
 
   async getSignalLevels(connectionId: number, ticker: string): Promise<SignalLevelsResponse> {
@@ -472,7 +535,7 @@ export class MetaScalpClient {
     return this.put('/api/settings/general', update);
   }
 
-  /** Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus `allowed`. */
+  /** Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection, the combo chart's four slot timeframes (chartTimeFrames, MC-1262) and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus `allowed`. */
   async getComboSettings(): Promise<SettingsPageResponse> {
     return this.get('/api/settings/combo');
   }

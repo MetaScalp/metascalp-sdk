@@ -126,6 +126,28 @@ public class MetaScalpClient : IDisposable
         => await PutAsync<object>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/ticker",
             new SetDocumentTickerRequest { Ticker = ticker, ConnectionId = connectionId }, ct);
 
+    // ---- One open chart (MC-1262) ----
+
+    /// <summary>Switches ONE open chart (its externalId from GET /api/ui/state) to a timeframe (S1 ... D1). 409 when the chart is not open.</summary>
+    public Task<DocumentChartResponse> SetDocumentTimeFrameAsync(string externalId, string timeFrame, CancellationToken ct = default)
+        => PutAsync<DocumentChartResponse>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/timeframe", new { timeFrame }, ct);
+
+    /// <summary>One open chart: engine, timeframe, auto levels (and the levels drawn) and switches. 409 when the chart is not open.</summary>
+    public Task<DocumentChart> GetDocumentChartAsync(string externalId, CancellationToken ct = default)
+        => GetAsync<DocumentChart>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/chart", ct);
+
+    /// <summary>
+    /// Turns switches of one open chart on or off (only the fields set). AutoLevels and ShowOpenInterest belong to this
+    /// chart; the others to its instrument, so other charts of it follow. 400 (nothing changed) for a switch the chart
+    /// does not have; 409 when the chart is not open.
+    /// </summary>
+    public Task<DocumentChartResponse> UpdateDocumentChartAsync(string externalId, UpdateDocumentChartRequest request, CancellationToken ct = default)
+        => PutAsync<DocumentChartResponse>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/chart", request, ct);
+
+    /// <summary>The drawings and indicators of TradingView's own tools on one TradingView chart (read only). 400 for a SciChart chart.</summary>
+    public Task<TradingViewObjectsResponse> GetTradingViewObjectsAsync(string externalId, CancellationToken ct = default)
+        => GetAsync<TradingViewObjectsResponse>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/chart/tradingview-objects", ct);
+
     // ---- Quick layout, combo chart, order book replay ----
 
     /// <summary>
@@ -279,6 +301,33 @@ public class MetaScalpClient : IDisposable
         return GetAsync<OpenInterestCandlesResponse>($"/api/connections/{connectionId}/open-interest/candles?{string.Join("&", qs)}", ct);
     }
 
+    // ---- Candles, 24h values, mark price (MC-1262) ----
+
+    /// <summary>
+    /// Price candles (OHLCV) of any ticker and timeframe, the history the chart loads, oldest first. Without
+    /// <paramref name="from"/> the newest 100; with it up to 1000 by default (<paramref name="limit"/> 1-5000).
+    /// </summary>
+    /// <param name="timeFrame">One of <c>S1</c>, <c>S5</c>, <c>S10</c>, <c>S15</c>, <c>S30</c>, <c>M1</c>, <c>M3</c>, <c>M5</c>, <c>M15</c>, <c>M30</c>, <c>H1</c>, <c>H4</c>, <c>D1</c>.</param>
+    /// <param name="from">Start of the range (sent as Unix milliseconds). <c>null</c> = not sent.</param>
+    /// <param name="to">End of the range, not earlier than <paramref name="from"/>. <c>null</c> = now.</param>
+    public Task<CandlesResponse> GetCandlesAsync(long connectionId, string ticker, string timeFrame,
+        DateTimeOffset? from = null, DateTimeOffset? to = null, int? limit = null, CancellationToken ct = default)
+    {
+        var qs = new List<string> { $"Ticker={Uri.EscapeDataString(ticker)}", $"TimeFrame={Uri.EscapeDataString(timeFrame)}" };
+        if (from is not null) qs.Add($"From={from.Value.ToUnixTimeMilliseconds()}");
+        if (to is not null) qs.Add($"To={to.Value.ToUnixTimeMilliseconds()}");
+        if (limit is not null) qs.Add($"Limit={limit}");
+        return GetAsync<CandlesResponse>($"/api/connections/{connectionId}/candles?{string.Join("&", qs)}", ct);
+    }
+
+    /// <summary>The 24h price change in percent and the 24h volume in USDT, the values the watchlist shows.</summary>
+    public Task<TickerStatsResponse> GetTickerStatsAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => GetAsync<TickerStatsResponse>($"/api/connections/{connectionId}/ticker-stats?Ticker={Uri.EscapeDataString(ticker)}", ct);
+
+    /// <summary>Mark price, index price, funding rate and funding time now (may take about 10 s when the venue sends none).</summary>
+    public Task<MarkPriceResponse> GetMarkPriceAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => GetAsync<MarkPriceResponse>($"/api/connections/{connectionId}/mark-price?Ticker={Uri.EscapeDataString(ticker)}", ct);
+
     // ---- Signal Levels ----
 
     public Task<SignalLevelsResponse> GetSignalLevelsAsync(long connectionId, string ticker, CancellationToken ct = default)
@@ -378,7 +427,7 @@ public class MetaScalpClient : IDisposable
     public Task<JObject> UpdateGeneralSettingsAsync(object update, CancellationToken ct = default)
         => PutAsync<JObject>("/api/settings/general", update, ct);
 
-    /// <summary>Settings -&gt; General -&gt; Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; General -&gt; Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection, the combo chart's four slot timeframes (chartTimeFrames, MC-1262) and the exchange list (exchanges: [{ marketId, included }]). Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetComboSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/combo", ct);
 

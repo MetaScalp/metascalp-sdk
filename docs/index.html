@@ -1011,6 +1011,23 @@
       <div class="docs">
         <p>Returns all available trading pairs on a connection with price/size precision, trading status, and constraints.</p>
         <p>Optional query parameter <code>Refresh=true</code> forces a fresh fetch of the ticker list from the exchange instead of returning the cached set.</p>
+        <p>Answer: <code>{ connectionId, count, tickers[] }</code>. The fields of a ticker row are PascalCase:</p>
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>Name</code></td><td>string</td><td>Trading pair symbol</td></tr>
+          <tr><td><code>BaseAsset</code>, <code>QuoteAsset</code></td><td>string</td><td>Base and quote asset</td></tr>
+          <tr><td><code>IsTradingAllowed</code></td><td>boolean</td><td>Whether trading is enabled for this instrument</td></tr>
+          <tr><td><code>PriceIncrement</code>, <code>SizeIncrement</code></td><td>decimal</td><td>Minimum price step and size step</td></tr>
+          <tr><td><code>MinSize</code>, <code>MaxSize</code></td><td>decimal (<code>MaxSize</code> nullable)</td><td>Order size limits (<code>MaxSize</code> <code>null</code> if unlimited)</td></tr>
+          <tr><td><code>Description</code></td><td>string?</td><td>The venue's description of the instrument; <code>null</code> where it gives none (MC-1262)</td></tr>
+          <tr><td><code>MarketType</code></td><td>string</td><td>Market type name, e.g. <code>Spot</code>, <code>UsdtPerpetual</code>, <code>Bond</code>; the connection's market where the venue does not set the instrument's own</td></tr>
+          <tr><td><code>StepPrice</code></td><td>decimal?</td><td>Value of one price step; <code>null</code> where the venue gives none</td></tr>
+          <tr><td><code>LotVolume</code></td><td>decimal?</td><td>Lot volume; <code>null</code> where the venue gives none</td></tr>
+          <tr><td><code>IsShortAllowed</code></td><td>boolean</td><td>Whether the instrument can be sold short</td></tr>
+          <tr><td><code>UpperPriceLimit</code>, <code>LowerPriceLimit</code></td><td>decimal?</td><td>The venue's daily price band; <code>null</code> where it publishes none</td></tr>
+          <tr><td><code>ExpiryDate</code></td><td>date?</td><td>Expiry / maturity date (<code>yyyy-MM-dd</code>), the &laquo;Date&raquo; column of the instrument picker; <code>null</code> where the venue gives none</td></tr>
+          <tr><td><code>ListingDate</code></td><td>datetime?</td><td>When the instrument was listed (ISO 8601); known for instruments listed within the last 30 days, <code>null</code> otherwise</td></tr>
+        </table>
       </div>
       <div class="form-grid single">
         <div class="form-group">
@@ -1611,6 +1628,120 @@
           <span class="response-time" id="resp-open-interest-time"></span>
         </div>
         <div class="response-body" id="resp-open-interest-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{id}/candles (MC-1262) -->
+  <div class="endpoint" id="ep-candles">
+    <div class="endpoint-header" onclick="toggle('ep-candles')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/candles</span>
+      <span class="endpoint-desc">Price candles (OHLCV) of any ticker and timeframe</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Price candles from the same history the terminal's chart loads; a timeframe the venue does not serve follows the chart's own rule (the cluster service). No chart window is needed. For the forming candle as it changes, use <code>candle_subscribe</code> on the WebSocket.</p>
+        <p>Answer: <code>{ connectionId, ticker, timeFrame, count, truncated, reason, candles[] }</code>, each candle <code>{ time, open, high, low, close, volume }</code>, oldest first. <code>time</code> is the candle's <strong>start</strong> (ISO 8601, UTC); <code>volume</code> is in the quote currency. <code>truncated: true</code> = the range from <code>From</code> holds more candles than the limit and the newest ones are returned. With no candles, <code>count</code> is 0 and <code>reason</code> says so.</p>
+        <table>
+          <tr><th>Parameter</th><th>Type</th><th>Required</th><th>Default</th><th>Description</th></tr>
+          <tr><td><code>Ticker</code></td><td>string</td><td>yes</td><td></td><td>Instrument symbol, e.g. BTCUSDT</td></tr>
+          <tr><td><code>TimeFrame</code></td><td>string</td><td>yes</td><td></td><td><code>S1</code>, <code>S5</code>, <code>S10</code>, <code>S15</code>, <code>S30</code>, <code>M1</code>, <code>M3</code>, <code>M5</code>, <code>M15</code>, <code>M30</code>, <code>H1</code>, <code>H4</code>, <code>D1</code> (or <code>1s</code> &hellip; <code>1d</code>, or the length in seconds, e.g. <code>900</code>)</td></tr>
+          <tr><td><code>From</code></td><td>string</td><td>no</td><td></td><td>Start of the range &mdash; Unix milliseconds, or an ISO 8601 time (UTC when it names no zone)</td></tr>
+          <tr><td><code>To</code></td><td>string</td><td>no</td><td>now</td><td>End of the range, same format; not earlier than <code>From</code></td></tr>
+          <tr><td><code>Limit</code></td><td>integer</td><td>no</td><td>100 (1000 with <code>From</code>)</td><td>1&ndash;5000, the newest candles of the request</td></tr>
+        </table>
+        <p>How far back the answer reaches depends on the source: some serve only their newest page.</p>
+        <p><strong>Errors:</strong> invalid connection id, missing <code>Ticker</code>, missing or unknown <code>TimeFrame</code>, a bad <code>From</code> / <code>To</code>, <code>From</code> later than <code>To</code>, <code>Limit</code> out of range or a ticker not on the connection &rarr; <code>400</code>; unknown connection &rarr; <code>404</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Connection ID</label>
+          <input type="number" id="f-candles-conn" value="1" min="1">
+        </div>
+        <div class="form-group">
+          <label>Ticker</label>
+          <input type="text" id="f-candles-ticker" value="BTCUSDT">
+        </div>
+        <div class="form-group">
+          <label>TimeFrame</label>
+          <select id="f-candles-timeframe">
+            <option value="S1">1 second</option>
+            <option value="S5">5 seconds</option>
+            <option value="S10">10 seconds</option>
+            <option value="S15">15 seconds</option>
+            <option value="S30">30 seconds</option>
+            <option value="M1">1 minute</option>
+            <option value="M3">3 minutes</option>
+            <option value="M5">5 minutes</option>
+            <option value="M15" selected>15 minutes</option>
+            <option value="M30">30 minutes</option>
+            <option value="H1">1 hour</option>
+            <option value="H4">4 hours</option>
+            <option value="D1">1 day</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>From <span class="optional">(optional)</span></label>
+          <input type="text" id="f-candles-from" placeholder="2026-12-22T10:00:00Z or Unix ms">
+        </div>
+        <div class="form-group">
+          <label>To <span class="optional">(optional)</span></label>
+          <input type="text" id="f-candles-to" placeholder="2026-12-22T12:00:00Z or Unix ms">
+        </div>
+        <div class="form-group">
+          <label>Limit <span class="optional">(optional)</span></label>
+          <input type="number" id="f-candles-limit" value="" min="1" max="5000">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendCandles()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-candles">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-candles-status"></span>
+          <span class="response-time" id="resp-candles-time"></span>
+        </div>
+        <div class="response-body" id="resp-candles-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{id}/ticker-stats and /mark-price (MC-1262) -->
+  <div class="endpoint" id="ep-ticker-values">
+    <div class="endpoint-header" onclick="toggle('ep-ticker-values')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/ticker-stats</span>
+      <span class="endpoint-desc">24h change and volume; mark price, index price and funding</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p><code>GET /api/connections/{connectionId}/ticker-stats?Ticker=BTCUSDT</code> &rarr; <code>{ connectionId, ticker, priceChangePercent24h, volumeUsdt24h, reason }</code> &mdash; the 24h price change in percent and the 24h volume in USDT, the values the watchlist shows. Both are <code>null</code>, with a <code>reason</code>, when the exchange sent none within 10 s. Stream: <code>ticker_stats_subscribe</code>.</p>
+        <p><code>GET /api/connections/{connectionId}/mark-price?Ticker=BTCUSDT</code> &rarr; <code>{ connectionId, ticker, markPrice, indexPrice, fundingRate, fundingTime, reason }</code> &mdash; the mark price, index price, funding rate and funding time now. The request waits up to 10 s for the first value and about 3 s more for the others; a value the venue did not send is <code>null</code> (a spot market has none: all <code>null</code>, with a <code>reason</code>). Streams: <code>mark_price_subscribe</code>, <code>index_price_subscribe</code>, <code>funding_subscribe</code>.</p>
+        <p><strong>Errors:</strong> invalid connection id, missing <code>Ticker</code> or a ticker not on the connection &rarr; <code>400</code>; unknown connection &rarr; <code>404</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Connection ID</label>
+          <input type="number" id="f-tv-conn" value="1" min="1">
+        </div>
+        <div class="form-group">
+          <label>Ticker</label>
+          <input type="text" id="f-tv-ticker" value="BTCUSDT">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendTickerValues('ticker-stats')">24h values</button>
+        <button class="btn btn-primary" onclick="sendTickerValues('mark-price')">Mark price</button>
+      </div>
+      <div class="response-panel" id="resp-ticker-values">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-ticker-values-status"></span>
+          <span class="response-time" id="resp-ticker-values-time"></span>
+        </div>
+        <div class="response-body" id="resp-ticker-values-body"></div>
       </div>
     </div>
   </div>
@@ -2360,8 +2491,9 @@
 
   <div class="docs" style="margin:8px 0 16px;">
     <p>Chart annotations are the free-form shapes a trader draws on the chart, attached to a
-    <code>(connectionId, ticker)</code>. There are <strong>three separate lists</strong> &mdash; trend
-    <code>lines</code>, <code>horizontal-lines</code> and <code>horizontal-rays</code>. An object created
+    <code>(connectionId, ticker)</code>. There are <strong>four separate lists</strong> &mdash; trend
+    <code>lines</code>, <code>horizontal-lines</code>, <code>horizontal-rays</code> and <code>rays</code>
+    (MC-1262: the two-point ray). An object created
     via the API is <strong>indistinguishable from a hand-drawn one by construction</strong>: every write
     (API and sidebar alike) goes through the same annotation service, so an API-created shape appears
     identically in every chart environment showing that instrument (both the SciChart and TradingView
@@ -2374,10 +2506,11 @@
     by index and every edit replaces the list, concurrent editors are <strong>last-writer-wins</strong>
     (inherent to the id-less model, not a defect).</p>
     <p><strong><code>{type}</code></strong> is one of <code>lines</code> / <code>horizontal-lines</code> /
-    <code>horizontal-rays</code>. Geometry by type: a <code>line</code> is
+    <code>horizontal-rays</code> / <code>rays</code>. Geometry by type: a <code>line</code> is
     <code>{ x1, x2 (ISO-8601 datetime), y1, y2 (number) }</code>; a <code>horizontal-line</code> is
-    <code>{ y }</code>; a <code>horizontal-ray</code> is <code>{ y, x1 (ISO-8601 datetime) }</code>. The
-    <code>?Ticker=</code> query is required on every route; an unknown connection &rarr;
+    <code>{ y }</code>; a <code>horizontal-ray</code> is <code>{ y, x1 (ISO-8601 datetime) }</code>; a
+    <code>ray</code> has the fields of a <code>line</code>: it starts at point 1 and goes on through
+    point 2. The <code>?Ticker=</code> query is required on every route; an unknown connection &rarr;
     <code>404 Connection {id} not found</code>.</p>
     <p><strong>Prices are venue prices &mdash; in both directions.</strong> The <code>y</code> /
     <code>y1</code> / <code>y2</code> fields are the instrument's <strong>real market price</strong>
@@ -2410,14 +2543,14 @@
     <div class="endpoint-header" onclick="toggle('ep-annot-get')">
       <span class="method method-get">GET</span>
       <span class="endpoint-path">/api/connections/{connectionId}/annotations?Ticker=...</span>
-      <span class="endpoint-desc">Read all three annotation lists for a ticker</span>
+      <span class="endpoint-desc">Read all four annotation lists for a ticker</span>
       <span class="chevron">&#9656;</span>
     </div>
     <div class="endpoint-body">
       <div class="docs">
         <p>Returns the whole set as
         <code>{ connectionId, ticker, lineAnnotations[], horizontalLineAnnotations[],
-        horizontalRayAnnotations[] }</code>. Each item carries its geometry <strong>plus its zero-based
+        horizontalRayAnnotations[], rayAnnotations[] }</code>. Each item carries its geometry <strong>plus its zero-based
         <code>index</code></strong> in its own list &mdash; the only handle usable for
         <code>DELETE .../{type}/{index}</code>.</p>
         <table>
@@ -2425,6 +2558,7 @@
           <tr><td><code>lineAnnotations</code></td><td><code>index</code>, <code>x1</code>, <code>x2</code> (ISO-8601 datetime), <code>y1</code>, <code>y2</code> (venue price)</td></tr>
           <tr><td><code>horizontalLineAnnotations</code></td><td><code>index</code>, <code>y</code> (venue price)</td></tr>
           <tr><td><code>horizontalRayAnnotations</code></td><td><code>index</code>, <code>y</code> (venue price), <code>x1</code> (ISO-8601 datetime)</td></tr>
+          <tr><td><code>rayAnnotations</code></td><td><code>index</code>, <code>x1</code>, <code>x2</code> (ISO-8601 datetime), <code>y1</code>, <code>y2</code> (venue price)</td></tr>
         </table>
         <p>The <code>y</code> / <code>y1</code> / <code>y2</code> values are <strong>venue prices</strong>,
         converted out of the chart's internal axis units per <code>(connectionId, ticker)</code>. A
@@ -2432,7 +2566,7 @@
         <code>&asymp;1999.79</code>).</p>
         <p><strong>Since MC-400 Step 15c:</strong> this GET also returns shapes a trader draws
         <em>by hand</em> on the TradingView chart &mdash; <code>horizontal_line</code>,
-        <code>horizontal_ray</code> and <code>trend_line</code> tools are written back into the same
+        <code>horizontal_ray</code>, <code>trend_line</code> and <code>ray</code> tools are written back into the same
         shared store as they are created / moved / removed, and appear here in venue prices exactly like
         API-created shapes (the TradingView bundle <code>dist/bundle.js</code> was rebuilt for this).</p>
         <p><strong>Errors:</strong> invalid connection id &rarr; <code>400 Invalid connection ID</code>;
@@ -2488,12 +2622,13 @@
           <tr><td><code>lines</code></td><td><code>{ x1, x2 (ISO-8601 datetime), y1, y2 (venue price) }</code></td></tr>
           <tr><td><code>horizontal-lines</code></td><td><code>{ y (venue price) }</code></td></tr>
           <tr><td><code>horizontal-rays</code></td><td><code>{ y (venue price), x1 (ISO-8601 datetime) }</code></td></tr>
+          <tr><td><code>rays</code></td><td><code>{ x1, x2 (ISO-8601 datetime), y1, y2 (venue price) }</code></td></tr>
         </table>
         <p>Send <code>y</code> / <code>y1</code> / <code>y2</code> as <strong>venue prices</strong>; they
         are converted to the chart's axis units per <code>(connectionId, ticker)</code> before storage, so
         the shape lands at the price you sent.</p>
         <p><strong>Errors:</strong> unknown <code>{type}</code> &rarr; <code>400 Unknown annotation type
-        '{type}'. Allowed values: lines, horizontal-lines, horizontal-rays.</code>; invalid connection id
+        '{type}'. Allowed values: lines, horizontal-lines, horizontal-rays, rays.</code>; invalid connection id
         &rarr; <code>400</code>; unknown connection &rarr; <code>404</code>; missing <code>Ticker</code>
         &rarr; <code>400</code>; unknown ticker or <code>PriceIncrement &le; 0</code> &rarr;
         <code>400 Ticker '{ticker}' not found on connection {connectionId}</code>.</p>
@@ -2513,6 +2648,7 @@
             <option value="lines" selected>lines</option>
             <option value="horizontal-lines">horizontal-lines</option>
             <option value="horizontal-rays">horizontal-rays</option>
+            <option value="rays">rays</option>
           </select>
         </div>
       </div>
@@ -2572,6 +2708,7 @@
             <option value="lines" selected>lines</option>
             <option value="horizontal-lines">horizontal-lines</option>
             <option value="horizontal-rays">horizontal-rays</option>
+            <option value="rays">rays</option>
           </select>
         </div>
       </div>
@@ -2628,6 +2765,7 @@
             <option value="lines" selected>lines</option>
             <option value="horizontal-lines">horizontal-lines</option>
             <option value="horizontal-rays">horizontal-rays</option>
+            <option value="rays">rays</option>
           </select>
         </div>
         <div class="form-group">
@@ -2653,12 +2791,12 @@
     <div class="endpoint-header" onclick="toggle('ep-annot-delete-all')">
       <span class="method method-delete">DELETE</span>
       <span class="endpoint-path">/api/connections/{connectionId}/annotations?Ticker=...</span>
-      <span class="endpoint-desc">Clear all three lists for a ticker</span>
+      <span class="endpoint-desc">Clear all four lists for a ticker</span>
       <span class="chevron">&#9656;</span>
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Clears <strong>all three</strong> annotation lists (lines, horizontal-lines, horizontal-rays)
+        <p>Clears <strong>all four</strong> annotation lists (lines, horizontal-lines, horizontal-rays, rays)
         for the <code>(connectionId, ticker)</code> in one call &mdash; the same action the &laquo;clear
         all shapes&raquo; sidebar command performs.</p>
         <p><strong>Errors:</strong> invalid connection id &rarr; <code>400</code>; unknown connection
@@ -3574,7 +3712,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Returns <code>openIn</code> (<code>Window</code> / <code>WindowWithoutDock</code> / <code>Tab</code>), <code>defaultChart</code> (<code>TradingView</code> / <code>Regular</code>), <code>chartPosition</code> (<code>Bottom</code> / <code>Top</code> / <code>None</code>), <code>chartHeightPercent</code> (10&ndash;80), <code>windowHeight</code>, <code>orderBookWidth</code> (&ge; 0), <code>maxOrderBooksPerComboWindow</code> (3&ndash;100), <code>showComboChartHeader</code>, <code>showComboOrderBookHeader</code>, <code>linking</code> (<code>Separately</code> / <code>AllTogether</code>), <code>venueSelection</code> (<code>AllChecked</code> / <code>TopByTradesCount</code> / <code>TopByTurnover</code>), <code>venueMetricTimeFrame</code>, <code>topVenuesCount</code> (1&ndash;100) and <code>exchanges</code> &mdash; the page&#39;s exchange list in its order: <code>marketId</code>, <code>exchange</code>, <code>marketType</code>, <code>included</code>.</p>
+        <p>Returns <code>openIn</code> (<code>Window</code> / <code>WindowWithoutDock</code> / <code>Tab</code>), <code>defaultChart</code> (<code>TradingView</code> / <code>Regular</code>), <code>chartPosition</code> (<code>Bottom</code> / <code>Top</code> / <code>None</code>), <code>chartHeightPercent</code> (10&ndash;80), <code>windowHeight</code>, <code>orderBookWidth</code> (&ge; 0), <code>maxOrderBooksPerComboWindow</code> (3&ndash;100), <code>showComboChartHeader</code>, <code>showComboOrderBookHeader</code>, <code>linking</code> (<code>Separately</code> / <code>AllTogether</code>), <code>venueSelection</code> (<code>AllChecked</code> / <code>TopByTradesCount</code> / <code>TopByTurnover</code>), <code>venueMetricTimeFrame</code>, <code>topVenuesCount</code> (1&ndash;100), <code>chartTimeFrames</code> (MC-1262: the timeframes of the combo chart&#39;s four slots &mdash; large, small 1&ndash;3 &mdash; e.g. <code>["M1","M5","H1","D1"]</code>, the default) and <code>exchanges</code> &mdash; the page&#39;s exchange list in its order: <code>marketId</code>, <code>exchange</code>, <code>marketType</code>, <code>included</code>.</p>
       </div>
       <div class="actions-row">
         <button class="btn btn-primary" onclick="sendSettingsComboGet()">Send Request</button>
@@ -3599,7 +3737,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Body: any field of the GET above. <code>exchanges</code> is a list of <code>{ "marketId": 3, "included": false }</code>; only the exchanges named change. The next combo window uses the new values. Returns the rows plus <code>changed</code>.</p><p><strong>Errors:</strong> unknown field, name, marketId or a number out of range &rarr; <code>400</code>, nothing written.</p>
+        <p>Body: any field of the GET above. <code>exchanges</code> is a list of <code>{ "marketId": 3, "included": false }</code>; only the exchanges named change. <code>chartTimeFrames</code> takes all four slot timeframes (large, small 1&ndash;3), each <code>S1</code> &hellip; <code>D1</code> (or <code>1s</code> &hellip; <code>1d</code>, or seconds); another count or an unknown timeframe &rarr; <code>400</code>. The next combo window uses the new values. Returns the rows plus <code>changed</code>.</p><p><strong>Errors:</strong> unknown field, name, marketId or a number out of range &rarr; <code>400</code>, nothing written.</p>
       </div>
       <div class="form-grid single">
         <div class="form-group">
@@ -4696,6 +4834,154 @@
     </div>
   </div>
 
+  <!-- /api/ui/documents/{externalId}/timeframe (PUT, MC-1262) -->
+  <div class="endpoint" id="ep-ui-doc-timeframe">
+    <div class="endpoint-header" onclick="toggle('ep-ui-doc-timeframe')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/timeframe</span>
+      <span class="endpoint-desc">Change one open chart's timeframe</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Switches <strong>one open chart</strong> (SciChart or TradingView, a combo chart's slot too) to another timeframe, as the user does on the chart. <code>{externalId}</code> is the chart document's GUID from <code>GET /api/ui/state</code>.</p>
+        <p>Body: <code>{ "timeFrame": "M15" }</code> &mdash; <code>S1</code>, <code>S5</code>, <code>S10</code>, <code>S15</code>, <code>S30</code>, <code>M1</code>, <code>M3</code>, <code>M5</code>, <code>M15</code>, <code>M30</code>, <code>H1</code>, <code>H4</code>, <code>D1</code> (or <code>1s</code> &hellip; <code>1d</code>, or seconds). Answer: <code>{ status: "ok", chart }</code>, <code>chart</code> as <code>GET /api/ui/documents/{externalId}/chart</code> gives it.</p>
+        <p><strong>Errors:</strong> a non-GUID id, a document that is not a chart, a missing / unknown <code>timeFrame</code>, a chart with no instrument yet &rarr; <code>400</code>; an unknown document &rarr; <code>404</code>; a chart that is not open on screen (its tab was not shown since the start) &rarr; <code>409</code> &mdash; show it with <code>POST /api/ui/tabs/{tabId}/activate</code> and retry.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>External ID <span class="optional">(chart document GUID)</span></label>
+          <input type="text" id="f-doc-tf-extid" value="" placeholder="e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6">
+        </div>
+        <div class="form-group">
+          <label>TimeFrame</label>
+          <input type="text" id="f-doc-tf-timeframe" value="M15">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendDocumentTimeFrame()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-ui-doc-timeframe">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-ui-doc-timeframe-status"></span>
+          <span class="response-time" id="resp-ui-doc-timeframe-time"></span>
+        </div>
+        <div class="response-body" id="resp-ui-doc-timeframe-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/chart (GET, MC-1262) -->
+  <div class="endpoint" id="ep-ui-doc-chart-get">
+    <div class="endpoint-header" onclick="toggle('ep-ui-doc-chart-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/chart</span>
+      <span class="endpoint-desc">One open chart: timeframe, auto levels, switches</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ engine, connectionId, ticker, timeFrame, autoLevels, showTrades, showOrders, showSignalUserLevels, showSideToolbar, showOpenInterest, levels }</code>.</p>
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Description</th></tr>
+          <tr><td><code>engine</code></td><td>string</td><td><code>Regular</code> (SciChart) or <code>TradingView</code></td></tr>
+          <tr><td><code>timeFrame</code></td><td>string</td><td><code>S1</code> &hellip; <code>D1</code></td></tr>
+          <tr><td><code>autoLevels</code></td><td>boolean</td><td>The automatic levels (swing levels, day high / low) are drawn</td></tr>
+          <tr><td><code>showTrades</code>, <code>showOrders</code></td><td>boolean</td><td>The user's trades; the user's orders and position</td></tr>
+          <tr><td><code>showSignalUserLevels</code>, <code>showSideToolbar</code></td><td>boolean?</td><td>Signal and user levels; TradingView's side toolbar. <code>null</code> on a SciChart chart</td></tr>
+          <tr><td><code>showOpenInterest</code></td><td>boolean?</td><td>The open-interest series is shown (its &laquo;eye&raquo;); <code>null</code> when the chart has no open-interest pane, or a TradingView page did not answer</td></tr>
+          <tr><td><code>levels</code></td><td>object?</td><td><code>{ swingHighs[], swingLows[], dayHigh, dayLow }</code>, the levels auto levels draws now, in venue prices; a swing level is <code>{ price, time }</code> (the candle it starts at, UTC). <code>null</code> when auto levels are off or a TradingView page did not answer</td></tr>
+        </table>
+        <p><strong>Errors:</strong> a non-GUID id, a document that is not a chart, a chart with no instrument yet &rarr; <code>400</code>; an unknown document &rarr; <code>404</code>; a chart that is not open on screen &rarr; <code>409</code>.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>External ID <span class="optional">(chart document GUID)</span></label>
+          <input type="text" id="f-doc-chart-get-extid" value="">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendDocumentChartGet('chart', 'ui-doc-chart-get')">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-ui-doc-chart-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-ui-doc-chart-get-status"></span>
+          <span class="response-time" id="resp-ui-doc-chart-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-ui-doc-chart-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/chart (PUT, MC-1262) -->
+  <div class="endpoint" id="ep-ui-doc-chart-put">
+    <div class="endpoint-header" onclick="toggle('ep-ui-doc-chart-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/chart</span>
+      <span class="endpoint-desc">Switch one open chart's options on or off (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: at least one of <code>autoLevels</code>, <code>showTrades</code>, <code>showOrders</code>, <code>showSignalUserLevels</code>, <code>showSideToolbar</code>, <code>showOpenInterest</code> (booleans); only the fields given are applied, each as its hotkey does. <code>autoLevels</code> and <code>showOpenInterest</code> belong to this chart; <code>showTrades</code>, <code>showOrders</code>, <code>showSignalUserLevels</code> and <code>showSideToolbar</code> belong to its instrument, so other charts of it follow. <code>showSignalUserLevels</code> and <code>showSideToolbar</code> exist on TradingView charts only. Answer: <code>{ status: "ok", chart }</code>.</p>
+        <p><strong>Errors:</strong> an empty body or an unknown field, a switch this chart does not have (the two TradingView ones on a SciChart chart, <code>showOpenInterest</code> without an open-interest pane) &rarr; <code>400</code>, nothing changed; a non-GUID id, a non-chart document, no instrument &rarr; <code>400</code>; unknown document &rarr; <code>404</code>; chart not open on screen &rarr; <code>409</code>.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>External ID <span class="optional">(chart document GUID)</span></label>
+          <input type="text" id="f-doc-chart-put-extid" value="">
+        </div>
+        <div class="form-group">
+          <label>Request body (JSON)</label>
+          <textarea id="f-doc-chart-put-body" rows="3" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"autoLevels": true}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendDocumentChartPut()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-ui-doc-chart-put">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-ui-doc-chart-put-status"></span>
+          <span class="response-time" id="resp-ui-doc-chart-put-time"></span>
+        </div>
+        <div class="response-body" id="resp-ui-doc-chart-put-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/chart/tradingview-objects (GET, MC-1262) -->
+  <div class="endpoint" id="ep-ui-doc-tv-objects">
+    <div class="endpoint-header" onclick="toggle('ep-ui-doc-tv-objects')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/chart/tradingview-objects</span>
+      <span class="endpoint-desc">TradingView drawings and indicators of one chart (read only)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The drawings the user made with TradingView's own tools and the indicators of one TradingView chart. Read only; the terminal's stored drawings are the <code>/api/connections/{connectionId}/annotations</code> routes.</p>
+        <p>Answer: <code>{ externalId, drawings[], indicators[] }</code>. A drawing is <code>{ id, type, points[] { price, time }, text }</code>, <code>type</code> being TradingView's tool name (<code>trend_line</code>, <code>fib_retracement</code>, <code>rectangle</code>, <code>text</code> &hellip;). An indicator is <code>{ id, name, visible, inputs }</code>, <code>inputs</code> keyed by the study's own input ids.</p>
+        <p><strong>Errors:</strong> a SciChart chart, a non-GUID id, a non-chart document, no instrument &rarr; <code>400</code>; unknown document &rarr; <code>404</code>; a chart that is not open on screen, or whose page did not answer &rarr; <code>409</code>.</p>
+      </div>
+      <div class="form-grid single">
+        <div class="form-group">
+          <label>External ID <span class="optional">(chart document GUID)</span></label>
+          <input type="text" id="f-doc-tvo-extid" value="">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendDocumentChartGet('chart/tradingview-objects', 'ui-doc-tv-objects', 'f-doc-tvo-extid')">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-ui-doc-tv-objects">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-ui-doc-tv-objects-status"></span>
+          <span class="response-time" id="resp-ui-doc-tv-objects-time"></span>
+        </div>
+        <div class="response-body" id="resp-ui-doc-tv-objects-body"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- UI control: deferred / gated routes -->
   <div class="endpoint" id="ep-ui-control-deferred">
     <div class="endpoint-header" onclick="toggle('ep-ui-control-deferred')">
@@ -4928,6 +5214,10 @@
           <tr><td><code>funding_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving funding updates for that ticker. Idempotent.</td></tr>
           <tr><td><code>open_interest_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Subscribe to open interest (base coin) &mdash; derivative venues with open interest; any other market gets <code>error</code> with the reason. The terminal polls the exchange every 5 s (4 s on Binance and MEXC) while at least one subscriber (chart or API) exists. Idempotent.</td></tr>
           <tr><td><code>open_interest_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving open interest for that ticker; the poll stops with its last subscriber. Idempotent.</td></tr>
+          <tr><td><code>candle_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }</code></td><td>Subscribe to the forming price candle of one ticker and timeframe (<code>S1</code> &hellip; <code>D1</code>, <code>1s</code> &hellip; <code>1d</code> or seconds). The current candle is sent once the history is read, then the candle on every change. Idempotent. (MC-1262)</td></tr>
+          <tr><td><code>candle_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }</code></td><td>Stop receiving that candle. <code>ticker</code> and <code>timeFrame</code> are required.</td></tr>
+          <tr><td><code>ticker_stats_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Subscribe to the 24h change % and 24h volume (the watchlist's values), sent when the venue sends a change; a later subscriber gets the known values at once. Give the ticker name as the tickers route gives it. Idempotent. (MC-1262)</td></tr>
+          <tr><td><code>ticker_stats_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving them. Idempotent.</td></tr>
         </table>
 
         <h3>Outbound messages (server &rarr; client)</h3>
@@ -4948,6 +5238,10 @@
           <tr><td><code>funding_unsubscribed</code></td><td>After successful funding unsubscribe</td><td><code>connectionId</code>, <code>ticker</code></td></tr>
           <tr><td><code>open_interest_subscribed</code></td><td>After successful open interest subscribe</td><td><code>connectionId</code>, <code>ticker</code></td></tr>
           <tr><td><code>open_interest_unsubscribed</code></td><td>After successful open interest unsubscribe</td><td><code>connectionId</code>, <code>ticker</code></td></tr>
+          <tr><td><code>candle_subscribed</code></td><td>After successful candle subscribe</td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code></td></tr>
+          <tr><td><code>candle_unsubscribed</code></td><td>After successful candle unsubscribe</td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code></td></tr>
+          <tr><td><code>ticker_stats_subscribed</code></td><td>After successful 24h values subscribe</td><td><code>connectionId</code>, <code>ticker</code></td></tr>
+          <tr><td><code>ticker_stats_unsubscribed</code></td><td>After successful 24h values unsubscribe</td><td><code>connectionId</code>, <code>ticker</code></td></tr>
           <tr><td><code>error</code></td><td>Invalid message, bad connection ID, or missing ticker</td><td><code>error</code> (string)</td></tr>
         </table>
         <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Connection-level updates:</strong></p>
@@ -4968,6 +5262,8 @@
           <tr><td><code>index_price_update</code></td><td>Index price changed (futures only)</td><td><code>connectionId</code>, <code>ticker</code>, <code>indexPrice</code></td></tr>
           <tr><td><code>funding_update</code></td><td>Funding rate / time changed (perpetual futures only)</td><td><code>connectionId</code>, <code>ticker</code>, <code>fundingRate</code>, <code>fundingTime</code> (ISO 8601)</td></tr>
           <tr><td><code>open_interest_update</code></td><td>Every open-interest poll value (about every 5 s, 4 s on Binance and MEXC; derivative venues with open interest)</td><td><code>connectionId</code>, <code>ticker</code>, <code>openInterest</code> (base coin), <code>time</code> (exchange timestamp, ISO 8601), <code>unit</code> (<code>"base"</code>)</td></tr>
+          <tr><td><code>candle_update</code></td><td>The subscribed candle changed (a trade); a closed candle is sent once more when the next one starts, and again if the venue corrects it</td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code>, <code>time</code> (candle start, ISO 8601), <code>open</code>, <code>high</code>, <code>low</code>, <code>close</code>, <code>volume</code> (quote currency), <code>closed</code></td></tr>
+          <tr><td><code>ticker_stats_update</code></td><td>24h values changed</td><td><code>connectionId</code>, <code>ticker</code>, <code>priceChangePercent24h</code>, <code>volumeUsdt24h</code></td></tr>
         </table>
         <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Trade aggregation:</strong> <code>trade_update</code> entries are aggregated server-side using the order book's <code>AddingTicksForAPeriod</code> setting (same value that drives the UI ticks section, default <code>200</code> ms; per-(connection, ticker)). Consecutive same-side trades within the window are merged into one entry &mdash; <code>size</code> is summed, <code>price</code> and <code>time</code> track the latest merged trade. A new entry is emitted when the side changes or the window expires. Each entry also carries <code>highPrice</code> and <code>lowPrice</code> &mdash; the highest and lowest price among the trades merged into that entry (the range the price travelled inside the tick), while <code>price</code> stays the latest merged trade. With <code>AddingTicksForAPeriod = 0</code> aggregation is disabled and every entry has <code>highPrice == lowPrice == price</code>. Changes are picked up live by active subscriptions.</p>
 
@@ -5020,7 +5316,7 @@
           <tr><td><code>annotation_unsubscribe</code></td><td>client &rarr; server</td><td>Stop receiving them for that <code>(connectionId, ticker)</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
           <tr><td><code>annotation_subscribed</code></td><td>server &rarr; client</td><td>Subscribe acknowledged (an <code>annotations_snapshot</code> follows immediately)</td><td><code>connectionId</code>, <code>ticker</code></td></tr>
           <tr><td><code>annotation_unsubscribed</code></td><td>server &rarr; client</td><td>Unsubscribe acknowledged</td><td><code>connectionId</code>, <code>ticker</code></td></tr>
-          <tr><td><code>annotations_snapshot</code></td><td>server &rarr; client</td><td>The current shapes on subscribe (one-shot; not re-pushed on change)</td><td><code>connectionId</code>, <code>ticker</code>, <code>lineAnnotations[]</code> (<code>index</code>, <code>x1</code>, <code>x2</code>, <code>y1</code> (venue price), <code>y2</code> (venue price)), <code>horizontalLineAnnotations[]</code> (<code>index</code>, <code>y</code> (venue price)), <code>horizontalRayAnnotations[]</code> (<code>index</code>, <code>y</code> (venue price), <code>x1</code>)</td></tr>
+          <tr><td><code>annotations_snapshot</code></td><td>server &rarr; client</td><td>The current shapes on subscribe (one-shot; not re-pushed on change)</td><td><code>connectionId</code>, <code>ticker</code>, <code>lineAnnotations[]</code> (<code>index</code>, <code>x1</code>, <code>x2</code>, <code>y1</code> (venue price), <code>y2</code> (venue price)), <code>horizontalLineAnnotations[]</code> (<code>index</code>, <code>y</code> (venue price)), <code>horizontalRayAnnotations[]</code> (<code>index</code>, <code>y</code> (venue price), <code>x1</code>), <code>rayAnnotations[]</code> (<code>index</code>, <code>x1</code>, <code>x2</code>, <code>y1</code> (venue price), <code>y2</code> (venue price))</td></tr>
         </table>
 
         <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Screener stream</strong> (MC-436) &mdash; subscribe by saved screener <strong>template id</strong> (the same identity the headless <code>GET /api/screener/templates/{templateId}/data</code> uses; the synthetic Default template <code>-1</code> is listable) to stream that screener live &mdash; no screener window required. On subscribe the server acknowledges with <code>screener_subscribed</code>, then delivers a <code>screener_frame</code> carrying the current full row set, and after that a <code>screener_frame</code> per backend update &mdash; full frames, no diffing, in the SAME row shape the data GET returns (<code>ticker</code>, <code>wireTicker</code>, <code>isNewCoin</code>, <code>exchange</code>, <code>listedExchanges</code>, <code>columns[]</code>). Each frame names its <code>templateId</code> so a client can demux multiple template subscriptions on one socket. Unsubscribe (or an abrupt disconnect) tears the backend screener session down &mdash; no leaked backend socket. Subscribe payload is <code>{ "templateId": &lt;long&gt; }</code>. A duplicate <code>screener_subscribe</code> for the same template on the same socket is <strong>idempotent</strong> &mdash; it opens no additional backend session and answers one <code>screener_subscribed</code> ack. Two different clients subscribing to the same template each get their <em>own</em> backend session (no sharing, no pooling); tearing one down leaves the other streaming. An unknown template id yields the standard <code>error</code> frame (naming <code>screener_subscribe</code> and the offending id) and opens no stream:</p>
@@ -5264,6 +5560,16 @@
 <span style="color:var(--text-muted);">// Open interest value pushed by server (about every 5 s; 4 s on Binance and MEXC)</span>
 { "Type": "open_interest_update", "Data": { "connectionId": 1, "ticker": "BTCUSDT", "openInterest": 94237.032, "time": "2026-10-17T10:44:34.927+00:00", "unit": "base" } }
 
+<span style="color:var(--text-muted);">// Subscribe to the forming 5-minute candle</span>
+{ "Type": "candle_subscribe", "Data": { "connectionId": 1, "ticker": "BTCUSDT", "timeFrame": "M5" } }
+
+<span style="color:var(--text-muted);">// Candle pushed by server on every change</span>
+{ "Type": "candle_update", "Data": { "connectionId": 1, "ticker": "BTCUSDT", "timeFrame": "M5", "time": "2026-12-22T10:00:00+00:00", "open": 65000.0, "high": 65120.5, "low": 64990.0, "close": 65100.0, "volume": 1250340.5, "closed": false } }
+
+<span style="color:var(--text-muted);">// 24h change % and volume</span>
+{ "Type": "ticker_stats_subscribe", "Data": { "connectionId": 1, "ticker": "BTCUSDT" } }
+{ "Type": "ticker_stats_update", "Data": { "connectionId": 1, "ticker": "BTCUSDT", "priceChangePercent24h": 1.25, "volumeUsdt24h": 1250000000.0 } }
+
 <span style="color:var(--text-muted);">// Unsubscribe from market data</span>
 { "Type": "trade_unsubscribe", "Data": { "connectionId": 1, "ticker": "BTCUSDT" } }
 { "Type": "orderbook_unsubscribe", "Data": { "connectionId": 1, "ticker": "BTCUSDT" } }
@@ -5350,7 +5656,7 @@
     <code>GET</code> emits are <em>accepted and ignored</em> on the matching <code>PUT</code>/<code>POST</code>,
     so a client can send back the object it just read: <code>id</code>, <code>connectionId</code>,
     <code>ticker</code> on user levels; those plus <code>isTriggered</code> and <code>triggerTime</code> on
-    signal levels; <code>id</code> on screener templates; <code>index</code> on all three annotation types.
+    signal levels; <code>id</code> on screener templates; <code>index</code> on all four annotation types.
     A value supplied in one of these fields never re-keys, moves or re-triggers anything &mdash; the route
     parameters remain authoritative. Two known exceptions that are <em>not</em> round-trippable: a user
     level whose <code>date</code> is non-null (<code>GET</code> emits ISO-8601, <code>PUT</code> takes raw
@@ -5425,6 +5731,12 @@
       <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>Ticker not on the connection</td><td>400</td><td><code>Ticker '{ticker}' not found on connection {connectionId}</code></td></tr>
       <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>The open panel did not take the ticker</td><td>400</td><td><code>Document {externalId} did not take ticker '{ticker}' on connection {connectionId}</code></td></tr>
       <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>Unknown document</td><td>404</td><td><code>Document {externalId} not found</code></td></tr>
+      <tr><td><code>GET /api/connections/{connectionId}/candles</code></td><td>Missing / unknown <code>TimeFrame</code></td><td>400</td><td><code>Query parameter 'TimeFrame' is required: S1, S5, S10, S15, S30, M1, M3, M5, M15, M30, H1, H4, D1 (or 1s … 1d, or the length in seconds)</code></td></tr>
+      <tr><td><code>GET /api/connections/{connectionId}/candles</code></td><td><code>Limit</code> out of range</td><td>400</td><td><code>Query parameter 'Limit' takes 1 to 5000</code></td></tr>
+      <tr><td><code>.../candles</code>, <code>.../ticker-stats</code>, <code>.../mark-price</code></td><td>Ticker not on the connection</td><td>400</td><td><code>Ticker '{ticker}' not found on connection {connectionId}</code></td></tr>
+      <tr><td><code>/api/ui/documents/{externalId}/chart*</code>, <code>.../timeframe</code></td><td>Document is not a chart</td><td>400</td><td><code>Document {externalId} is not a chart (kind {kind})</code></td></tr>
+      <tr><td><code>/api/ui/documents/{externalId}/chart*</code>, <code>.../timeframe</code></td><td>Unknown document</td><td>404</td><td><code>Document {externalId} not found</code></td></tr>
+      <tr><td><code>/api/ui/documents/{externalId}/chart*</code>, <code>.../timeframe</code></td><td>Chart not open on screen</td><td>409</td><td><code>This chart is not open on screen (its tab was not shown since the start). Show it (POST /api/ui/tabs/{tabId}/activate) and retry.</code></td></tr>
       <tr><td>any</td><td>Unknown path</td><td>400</td><td><code>Not found</code></td></tr>
       <tr><td>any</td><td>Wrong HTTP method</td><td>400</td><td><code>Method not allowed</code></td></tr>
     </table>
@@ -5438,6 +5750,10 @@
       <tr><td>Trade/orderbook subscribe with invalid connection</td><td><code>Connection {id} not found or not active</code></td></tr>
       <tr><td>Mark price / funding subscribe with missing ticker</td><td><code>Ticker is required for mark price subscription</code> / <code>Ticker is required for funding subscription</code></td></tr>
       <tr><td>Mark price / funding subscribe with invalid connection</td><td><code>Connection {id} not found or not active</code></td></tr>
+      <tr><td>Candle subscribe with missing ticker / bad <code>timeFrame</code></td><td><code>Ticker is required for a candle subscription</code> / <code>'timeFrame' is required: …</code></td></tr>
+      <tr><td>Candle unsubscribe without <code>ticker</code> or <code>timeFrame</code></td><td><code>'ticker' and 'timeFrame' are required to unsubscribe from candles</code></td></tr>
+      <tr><td>24h values subscribe with missing ticker</td><td><code>Ticker is required for a 24h ticker values subscription</code></td></tr>
+      <tr><td>Candle / 24h values subscribe with invalid connection</td><td><code>Connection {id} not found or not active</code></td></tr>
       <tr><td>Unknown message type</td><td><code>Unknown message type: {type}</code></td></tr>
       <tr><td>Invalid JSON</td><td><code>Invalid message format</code></td></tr>
     </table>
@@ -5479,10 +5795,12 @@
         <tr><td><code>GET /api/connections/{connectionId}/open-interest</code>, <code>GET /api/connections/{connectionId}/open-interest/history</code></td><td>Open interest in base coin, current and per timeframe (derivative venues with open interest; <code>501</code> with a reason on any other market)</td></tr>
         <tr><td><code>GET /api/connections/{connectionId}/open-interest/candles</code></td><td>Open interest by the second: open / high / low / close candles of 1&ndash;30 s for the last day, from MetaScalp's cluster service (<code>candlesAvailable: false</code> with a reason when the service has none)</td></tr>
         <tr><td><code>GET /api/connections/{connectionId}/cluster-snapshot</code></td><td>Remote cluster (footprint) snapshot for a ticker at a timeframe (optional <code>ZoomIndex</code>, <code>Columns</code> = history depth up to 100)</td></tr>
+        <tr><td><code>GET /api/connections/{connectionId}/candles</code></td><td>Price candles (OHLCV) of any ticker and timeframe, the history the chart loads (<code>TimeFrame</code>, optional <code>From</code> / <code>To</code> / <code>Limit</code> up to 5000)</td></tr>
+        <tr><td><code>GET /api/connections/{connectionId}/ticker-stats</code>, <code>GET /api/connections/{connectionId}/mark-price</code></td><td>24h change % and volume; mark price, index price and funding rate now</td></tr>
         <tr><td><code>GET/POST/PUT/DELETE /api/connections/{id}/signal-levels</code></td><td>Read, create, modify (in place) and delete signal levels for a ticker</td></tr>
         <tr><td><code>DELETE /api/signal-levels/triggered</code></td><td>Remove all <em>triggered</em> signal levels (across every connection)</td></tr>
         <tr><td><code>GET/POST/PUT/DELETE /api/connections/{id}/user-levels</code></td><td>Read, create, modify (in place) and delete user (plain) levels for a ticker</td></tr>
-        <tr><td><code>GET/PUT/POST/DELETE /api/connections/{id}/annotations</code></td><td>Read all three chart-annotation lists, replace a list (PUT), append one (POST) or delete by index / clear all &mdash; addressed by zero-based list index</td></tr>
+        <tr><td><code>GET/PUT/POST/DELETE /api/connections/{id}/annotations</code></td><td>Read all four chart-annotation lists, replace a list (PUT), append one (POST) or delete by index / clear all &mdash; addressed by zero-based list index</td></tr>
         <tr><td><code>GET/PUT /api/chart-settings</code></td><td>Read, and partially update, the rows of Settings &rarr; Chart &mdash; the open-interest pane (<code>openInterestDisplayMode</code>), timeframes, volume, levels, trades and orders on charts, magnet, automatic levels</td></tr>
         <tr><td><code>GET/PUT /api/settings/general</code>, <code>GET/PUT /api/settings/combo</code>, <code>GET/PUT /api/settings/recording</code>, <code>GET/PUT /api/settings/sounds</code></td><td>Read, and partially update, the Settings pages General (&laquo;Общие&raquo;, the close warning with active orders among them), Combo, Recording and Sound notifications &mdash; saved and applied as on the page; <code>allowShortOnSpotMarket</code>, the recording folder and the microphone are read only</td></tr>
         <tr><td><code>GET /api/settings/hotkeys</code></td><td>Every hotkey action of the common, order book and chart pages with its key or <code>bound: false</code> (read only: no route writes a hotkey)</td></tr>
@@ -5494,6 +5812,9 @@
         <tr><td><code>POST /api/ui/windows</code></td><td>Open a terminal window at a requested place/size (and monitor); omitted geometry &rarr; today's default placement</td></tr>
         <tr><td><code>PUT /api/ui/documents/{externalId}/link-number</code></td><td>Set one panel's link (binding-group) number; unknown document &rarr; 404</td></tr>
         <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>Re-point one addressed panel (any book or chart: linked, unlinked or empty) to a different market, as a manual pick does</td></tr>
+        <tr><td><code>PUT /api/ui/documents/{externalId}/timeframe</code></td><td>Change one open chart's timeframe</td></tr>
+        <tr><td><code>GET/PUT /api/ui/documents/{externalId}/chart</code></td><td>One open chart's timeframe, auto levels (and the levels drawn) and switches; turn switches on or off</td></tr>
+        <tr><td><code>GET /api/ui/documents/{externalId}/chart/tradingview-objects</code></td><td>The drawings and indicators of TradingView's own tools on one chart (read only)</td></tr>
         <tr><td><code>POST /api/ui/quick-layouts</code>, <code>POST /api/ui/combo-charts</code></td><td>Open a quick layout (a grid of empty order books, optionally with linked charts) or a combo chart (4 charts of one coin), as their buttons do</td></tr>
         <tr><td><code>GET /api/connections/{connectionId}/replay/availability</code>, <code>POST/GET /api/ui/documents/{externalId}/replay</code>, <code>POST &hellip;/replay/control</code>, <code>POST &hellip;/replay/stop</code></td><td>Order book replay: the recorded periods, then start, read, play / pause / speed / seek and close a replay on an open book</td></tr>
       </table>
@@ -5503,7 +5824,7 @@
       <ul>
         <li>Connect to <code>ws://127.0.0.1:{port}/</code> (same port as HTTP &mdash; scan <code>17845</code>&ndash;<code>17855</code>)</li>
         <li><strong>Connection-level:</strong> Send <code>subscribe</code> with a connection ID to receive order, position, balance, and finres updates</li>
-        <li><strong>Market data:</strong> Send <code>trade_subscribe</code>, <code>orderbook_subscribe</code>, <code>mark_price_subscribe</code>, or <code>funding_subscribe</code> with connection ID + ticker to receive trade, order book, mark price, or funding updates</li>
+        <li><strong>Market data:</strong> Send <code>trade_subscribe</code>, <code>orderbook_subscribe</code>, <code>mark_price_subscribe</code>, <code>funding_subscribe</code>, <code>ticker_stats_subscribe</code> or <code>candle_subscribe</code> (plus a <code>timeFrame</code>) with connection ID + ticker to receive candle, 24h value, trade, order book, mark price, or funding updates</li>
         <li>You can subscribe to multiple connections and tickers simultaneously</li>
         <li>All subscriptions are automatically cleaned up when you disconnect</li>
       </ul>
@@ -5569,6 +5890,10 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
         <tr><td><code>funding_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving funding updates for that ticker.</td></tr>
         <tr><td><code>open_interest_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Start receiving open interest (base coin) on a derivative venue with open interest; other markets get <code>error</code> with the reason.</td></tr>
         <tr><td><code>open_interest_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving open interest for that ticker.</td></tr>
+        <tr><td><code>candle_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }</code></td><td>Start receiving the forming price candle of a ticker and timeframe.</td></tr>
+        <tr><td><code>candle_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }</code></td><td>Stop receiving that candle.</td></tr>
+        <tr><td><code>ticker_stats_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Start receiving the 24h change % and volume of a ticker.</td></tr>
+        <tr><td><code>ticker_stats_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving them.</td></tr>
         <tr><td><code>density_map_subscribe</code></td><td><code>{ "exchangeMarkets": [{ "exchange": "binance", "market": "futures" }], "includedQuoteAssets": ["USDT"] }</code></td><td>Start the MetaBroker density-wall notifications stream. <code>exchangeMarkets</code> is required; optional coefficients (3/2/1), lifetimes (5&nbsp;min), quote assets and <code>assetClasses</code> (crypto, stablecoins, commodities, stocks, indices; default all). Re-subscribing replaces the config.</td></tr>
         <tr><td><code>density_map_unsubscribe</code></td><td><code>{}</code></td><td>Stop the density map stream.</td></tr>
         <tr><td><code>arbitrage_screener_subscribe</code></td><td><code>{ "netSpreadMin": 1 }</code></td><td>Start (or replace) the Arbitrage screener table stream (MC-1130); the filters of <code>GET /api/arbitrage-screener/data</code>, <code>{}</code> = the window's settings.</td></tr>
@@ -5603,6 +5928,10 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
         <tr><td><code>funding_subscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
         <tr><td><code>funding_unsubscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
         <tr><td><code>funding_update</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>fundingRate</code>, <code>fundingTime</code> (ISO 8601)</td></tr>
+        <tr><td><code>candle_subscribed</code> / <code>candle_unsubscribed</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code></td></tr>
+        <tr><td><code>candle_update</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code>, <code>time</code>, <code>open</code>, <code>high</code>, <code>low</code>, <code>close</code>, <code>volume</code>, <code>closed</code></td></tr>
+        <tr><td><code>ticker_stats_subscribed</code> / <code>ticker_stats_unsubscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
+        <tr><td><code>ticker_stats_update</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>priceChangePercent24h</code>, <code>volumeUsdt24h</code></td></tr>
         <tr><td><code>signal_levels_snapshot</code></td><td><code>signalLevels[]</code>: <code>id</code>, <code>connectionId</code>, <code>ticker</code>, <code>price</code>, <code>isTriggered</code>, <code>triggerTime</code>, <code>triggerRule</code></td></tr>
         <tr><td><code>signal_level_placed</code></td><td><code>id</code>, <code>connectionId</code>, <code>ticker</code>, <code>price</code>, <code>isTriggered</code>, <code>triggerTime</code>, <code>triggerRule</code></td></tr>
         <tr><td><code>signal_level_updated</code></td><td>Same shape as <code>signal_level_placed</code> (level modified in place)</td></tr>
@@ -5615,7 +5944,7 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
         <tr><td><code>user_levels_removed_all</code></td><td>&mdash;</td></tr>
         <tr><td><code>annotation_subscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
         <tr><td><code>annotation_unsubscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
-        <tr><td><code>annotations_snapshot</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>lineAnnotations[]</code>: <code>index</code>, <code>x1</code>, <code>x2</code>, <code>y1</code>, <code>y2</code>; <code>horizontalLineAnnotations[]</code>: <code>index</code>, <code>y</code>; <code>horizontalRayAnnotations[]</code>: <code>index</code>, <code>y</code>, <code>x1</code> &mdash; <code>y</code>/<code>y1</code>/<code>y2</code> are <strong>venue prices</strong> (same as GET; unresolvable ticker &rarr; <code>error</code> frame) (no <code>annotations_updated</code> &mdash; snapshot is one-shot)</td></tr>
+        <tr><td><code>annotations_snapshot</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>lineAnnotations[]</code>: <code>index</code>, <code>x1</code>, <code>x2</code>, <code>y1</code>, <code>y2</code>; <code>horizontalLineAnnotations[]</code>: <code>index</code>, <code>y</code>; <code>horizontalRayAnnotations[]</code>: <code>index</code>, <code>y</code>, <code>x1</code>; <code>rayAnnotations[]</code>: <code>index</code>, <code>x1</code>, <code>x2</code>, <code>y1</code>, <code>y2</code> &mdash; <code>y</code>/<code>y1</code>/<code>y2</code> are <strong>venue prices</strong> (same as GET; unresolvable ticker &rarr; <code>error</code> frame) (no <code>annotations_updated</code> &mdash; snapshot is one-shot)</td></tr>
         <tr><td><code>density_map_subscribed</code></td><td>&mdash; (a <code>density_map_snapshot</code> follows immediately)</td></tr>
         <tr><td><code>density_map_unsubscribed</code></td><td>&mdash;</td></tr>
         <tr><td><code>arbitrage_screener_subscribed</code> / <code>arbitrage_screener_unsubscribed</code></td><td>&mdash;</td></tr>
@@ -5959,6 +6288,71 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
     }
   }
 
+  // --- Candles, 24h values, mark price (MC-1262) ---
+  async function sendCandles() {
+    const id = document.getElementById('f-candles-conn').value;
+    const params = new URLSearchParams({
+      Ticker: document.getElementById('f-candles-ticker').value.trim(),
+      TimeFrame: document.getElementById('f-candles-timeframe').value
+    });
+    const from = document.getElementById('f-candles-from').value.trim();
+    const to = document.getElementById('f-candles-to').value.trim();
+    const limit = document.getElementById('f-candles-limit').value.trim();
+    if (from) params.set('From', from);
+    if (to) params.set('To', to);
+    if (limit) params.set('Limit', limit);
+    try {
+      const { status, data, ms } = await apiCall('GET', `/api/connections/${id}/candles?${params}`);
+      showResponse('candles', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('candles', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendTickerValues(route) {
+    const id = document.getElementById('f-tv-conn').value;
+    const params = new URLSearchParams({ Ticker: document.getElementById('f-tv-ticker').value.trim() });
+    try {
+      const { status, data, ms } = await apiCall('GET', `/api/connections/${id}/${route}?${params}`);
+      showResponse('ticker-values', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('ticker-values', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  // --- One open chart (MC-1262) ---
+  async function sendDocumentTimeFrame() {
+    const extId = document.getElementById('f-doc-tf-extid').value.trim();
+    const timeFrame = document.getElementById('f-doc-tf-timeframe').value.trim();
+    try {
+      const { status, data, ms } = await apiCall('PUT', `/api/ui/documents/${encodeURIComponent(extId)}/timeframe`, { timeFrame });
+      showResponse('ui-doc-timeframe', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('ui-doc-timeframe', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendDocumentChartGet(route, prefix, inputId = 'f-doc-chart-get-extid') {
+    const extId = document.getElementById(inputId).value.trim();
+    try {
+      const { status, data, ms } = await apiCall('GET', `/api/ui/documents/${encodeURIComponent(extId)}/${route}`);
+      showResponse(prefix, status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse(prefix, 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendDocumentChartPut() {
+    const extId = document.getElementById('f-doc-chart-put-extid').value.trim();
+    try {
+      const body = JSON.parse(document.getElementById('f-doc-chart-put-body').value.trim());
+      const { status, data, ms } = await apiCall('PUT', `/api/ui/documents/${encodeURIComponent(extId)}/chart`, body);
+      showResponse('ui-doc-chart-put', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('ui-doc-chart-put', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
   // --- Signal Levels ---
   async function sendGetSignalLevels() {
     const id = document.getElementById('f-sl-get-conn').value;
@@ -6154,12 +6548,14 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
     put: {
       'lines': '[{"x1": "2026-08-11T10:00:00Z", "x2": "2026-08-11T12:00:00Z", "y1": 65000, "y2": 66000}]',
       'horizontal-lines': '[{"y": 65000}]',
-      'horizontal-rays': '[{"y": 65000, "x1": "2026-08-11T10:00:00Z"}]'
+      'horizontal-rays': '[{"y": 65000, "x1": "2026-08-11T10:00:00Z"}]',
+      'rays': '[{"x1": "2026-08-11T10:00:00Z", "x2": "2026-08-11T12:00:00Z", "y1": 65000, "y2": 66000}]'
     },
     post: {
       'lines': '{"x1": "2026-08-11T10:00:00Z", "x2": "2026-08-11T12:00:00Z", "y1": 65000, "y2": 66000}',
       'horizontal-lines': '{"y": 65000}',
-      'horizontal-rays': '{"y": 65000, "x1": "2026-08-11T10:00:00Z"}'
+      'horizontal-rays': '{"y": 65000, "x1": "2026-08-11T10:00:00Z"}',
+      'rays': '{"x1": "2026-08-11T10:00:00Z", "x2": "2026-08-11T12:00:00Z", "y1": 65000, "y2": 66000}'
     }
   };
 

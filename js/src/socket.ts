@@ -259,6 +259,40 @@ export class MetaScalpSocket {
     this.send('open_interest_unsubscribe', { connectionId, ticker });
   }
 
+  /**
+   * Subscribe to the forming price candle of one ticker and timeframe (`S1` ... `D1`). The current candle arrives once
+   * the history is read, then the candle on every change.
+   *
+   * Event: `candle_update`
+   */
+  subscribeCandles(connectionId: number, ticker: string, timeFrame: string): void {
+    this.send('candle_subscribe', { connectionId, ticker, timeFrame });
+  }
+
+  /**
+   * Unsubscribe from the candle of a ticker and timeframe.
+   */
+  unsubscribeCandles(connectionId: number, ticker: string, timeFrame: string): void {
+    this.send('candle_unsubscribe', { connectionId, ticker, timeFrame });
+  }
+
+  /**
+   * Subscribe to the 24h price change % and volume of a ticker (its name as `getTickers` gives it), sent when the venue
+   * sends a change.
+   *
+   * Event: `ticker_stats_update`
+   */
+  subscribeTickerStats(connectionId: number, ticker: string): void {
+    this.send('ticker_stats_subscribe', { connectionId, ticker });
+  }
+
+  /**
+   * Unsubscribe from the 24h values of a ticker.
+   */
+  unsubscribeTickerStats(connectionId: number, ticker: string): void {
+    this.send('ticker_stats_unsubscribe', { connectionId, ticker });
+  }
+
   // ---- Notification subscriptions ----
   // App-wide notifications (trades, signal levels, large amounts, screener).
   // Independent from subscribe() — no connectionId required.

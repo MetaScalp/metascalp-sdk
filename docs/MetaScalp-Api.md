@@ -32,6 +32,9 @@ Use HTTP to discover connections, query data, and execute trades:
 | `GET /api/connections/{id}/open-interest/history` | Open-interest history per timeframe (base coin; `historyAvailable=false` on seconds/M1/M3) |
 | `GET /api/connections/{id}/open-interest/candles` | Open interest by the second: open / high / low / close candles of 1–30 s for the last day, from MetaScalp's cluster service (`candlesAvailable=false` with a reason when the service has none) |
 | `GET /api/connections/{id}/cluster-snapshot` | Get cluster (volume profile) snapshot data |
+| `GET /api/connections/{id}/candles?Ticker=&TimeFrame=` | Price candles (OHLCV) of any ticker and timeframe, the history the chart loads (`From` / `To` / `Limit` optional) |
+| `GET /api/connections/{id}/ticker-stats?Ticker=` | 24h price change % and volume in USDT, as the watchlist shows them |
+| `GET /api/connections/{id}/mark-price?Ticker=` | Mark price, index price, funding rate and funding time now |
 | `GET /api/connections/{id}/leverage-limits?Ticker=` | Max leverage and max position size, live from the venue's own risk-limit tiers |
 | `GET /api/connections/{id}/signal-levels?Ticker=` | List signal levels for a ticker |
 | `POST /api/connections/{id}/signal-levels` | Place a signal level |
@@ -44,11 +47,11 @@ Use HTTP to discover connections, query data, and execute trades:
 | `PUT /api/connections/{id}/user-levels/{ulId}` | Modify an existing user level in place (partial) |
 | `DELETE /api/connections/{id}/user-levels/{ulId}` | Remove a single user level |
 | `DELETE /api/connections/{id}/user-levels?Ticker=` | Remove all user levels for a ticker |
-| `GET /api/connections/{id}/annotations?Ticker=` | Read all three chart-annotation lists for a ticker |
+| `GET /api/connections/{id}/annotations?Ticker=` | Read all four chart-annotation lists for a ticker |
 | `PUT /api/connections/{id}/annotations/{type}?Ticker=` | Replace the whole annotation list for one type |
 | `POST /api/connections/{id}/annotations/{type}?Ticker=` | Append one annotation of a type |
 | `DELETE /api/connections/{id}/annotations/{type}/{index}?Ticker=` | Remove one annotation by zero-based index |
-| `DELETE /api/connections/{id}/annotations?Ticker=` | Clear all three annotation lists for a ticker |
+| `DELETE /api/connections/{id}/annotations?Ticker=` | Clear all four annotation lists for a ticker |
 | `POST /api/notifications` | Inject a custom row into the notification feed |
 | `GET /api/ui/state` | Full read-only inventory of the open UI (windows, tabs, documents) |
 | `GET /api/ui/windows/{windowId}` | The same inventory object for one window |
@@ -57,6 +60,10 @@ Use HTTP to discover connections, query data, and execute trades:
 | `POST /api/ui/windows/{windowId}/activate` | Bring one terminal window to the front |
 | `PUT /api/ui/documents/{externalId}/link-number` | Set one panel's link (binding-group) number |
 | `PUT /api/ui/documents/{externalId}/ticker` | Re-point one addressed panel (any book or chart, linked, unlinked or empty) to a different market, as a manual pick does |
+| `PUT /api/ui/documents/{externalId}/timeframe` | Change one open chart's timeframe |
+| `GET /api/ui/documents/{externalId}/chart` | One open chart: engine, timeframe, auto levels (and the levels drawn), switches |
+| `PUT /api/ui/documents/{externalId}/chart` | Switch one open chart's auto levels, trades, orders, levels, side toolbar, open interest on or off (partial) |
+| `GET /api/ui/documents/{externalId}/chart/tradingview-objects` | The drawings and indicators of TradingView's own tools on one chart (read only) |
 | `POST /api/ui/quick-layouts` | Open a quick layout: a tab with a grid of empty order books (rows 1–4, columns 1–20), optionally a linked chart per book, as the «+» menu does |
 | `POST /api/ui/combo-charts` | Open a combo chart: one window with 4 charts of one coin, as the order book's «Open combo chart» does |
 | `GET /api/connections/{id}/replay/availability?Ticker=` | Is the market recorded by the order book replay, and which hours / periods |
@@ -109,7 +116,7 @@ Connect via WebSocket to receive **real-time updates** for your exchange connect
 
 - Connect to `ws://127.0.0.1:{port}/` (same port as HTTP — scan ports `17845`–`17855`)
 - **Connection-level subscriptions:** Send a `subscribe` message with a connection ID to receive order, position, balance, and finres updates
-- **Market data subscriptions:** Send `trade_subscribe`, `orderbook_subscribe`, `mark_price_subscribe`, `index_price_subscribe`, or `funding_subscribe` with a connection ID + ticker to receive trade, order book, mark price, index price, or funding updates for a specific symbol
+- **Market data subscriptions:** Send `trade_subscribe`, `orderbook_subscribe`, `mark_price_subscribe`, `index_price_subscribe`, `funding_subscribe`, `ticker_stats_subscribe`, or `candle_subscribe` (plus a `timeFrame`) with a connection ID + ticker to receive trade, order book, mark price, index price, funding, 24h value, or candle updates for a specific symbol
 - **Notification subscriptions:** Send `notification_subscribe` to receive app-wide notification events (no connection ID required)
 - **Signal level subscriptions:** Send `signal_level_subscribe` to receive signal level events (no connection ID required; optional `connectionId` / `ticker` narrow the initial snapshot)
 - **User level subscriptions:** Send `user_level_subscribe` to receive user (plain) level lifecycle events (no connection ID required; optional `connectionId` / `ticker` narrow the initial snapshot)
@@ -704,7 +711,16 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/tickers?Refresh=true
       "PriceIncrement": 0.01,
       "SizeIncrement": 0.001,
       "MinSize": 0.001,
-      "MaxSize": 1000.0
+      "MaxSize": 1000.0,
+      "Description": null,
+      "MarketType": "UsdtPerpetual",
+      "StepPrice": null,
+      "LotVolume": null,
+      "IsShortAllowed": true,
+      "UpperPriceLimit": null,
+      "LowerPriceLimit": null,
+      "ExpiryDate": null,
+      "ListingDate": null
     }
   ]
 }
@@ -722,6 +738,15 @@ Ticker fields:
 | `SizeIncrement`    | decimal | Minimum size step |
 | `MinSize`          | decimal | Minimum order size |
 | `MaxSize`          | decimal? | Maximum order size (null if unlimited) |
+| `Description`      | string? | The venue's description of the instrument; null where it gives none (MC-1262) |
+| `MarketType`       | string  | Market type name (`Spot`, `UsdtPerpetual`, `Bond` …); the connection's market where the venue does not set the instrument's own |
+| `StepPrice`        | decimal? | Value of one price step; null where the venue gives none |
+| `LotVolume`        | decimal? | Lot volume; null where the venue gives none |
+| `IsShortAllowed`   | boolean | Whether the instrument can be sold short |
+| `UpperPriceLimit`  | decimal? | Upper bound of the venue's daily price band; null where it publishes none |
+| `LowerPriceLimit`  | decimal? | Lower bound of the venue's daily price band; null where it publishes none |
+| `ExpiryDate`       | date? | Expiry / maturity date (`yyyy-MM-dd`), the «Date» column of the instrument picker; null where the venue gives none |
+| `ListingDate`      | datetime? | When the instrument was listed (ISO 8601); known for instruments listed within the last 30 days, null otherwise |
 
 #### Get Open Orders
 
@@ -1191,6 +1216,66 @@ curl "http://127.0.0.1:17845/api/connections/1/open-interest/candles?Ticker=BTCU
 curl "http://127.0.0.1:17845/api/connections/1/open-interest/candles?Ticker=BTCUSDT&TimeFrame=S1&From=2026-11-25T10:00:00Z&To=2026-11-25T10:05:00Z"
 ```
 
+#### Candles
+
+Price candles (OHLCV) of any ticker and timeframe, from the same history the terminal's chart loads; a timeframe the venue does not serve follows the chart's own rule (the cluster service). No chart window is needed. For the forming candle as it changes, subscribe with [`candle_subscribe`](#real-time-websocket).
+
+```
+GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/candles?Ticker=BTCUSDT&TimeFrame=M15
+```
+
+| Query Parameter | Type | Required | Default | Description |
+|-----------------|------|----------|---------|-------------|
+| `Ticker` | string | yes | | Instrument symbol |
+| `TimeFrame` | string | yes | | `S1`, `S5`, `S10`, `S15`, `S30`, `M1`, `M3`, `M5`, `M15`, `M30`, `H1`, `H4`, `D1` (or `1s` … `1d`, or the length in seconds, e.g. `900`) |
+| `From` | string | no | | Start of the range: Unix milliseconds, or an ISO 8601 time (UTC when it names no zone) |
+| `To` | string | no | now | End of the range, same format; not earlier than `From` |
+| `Limit` | integer | no | 100 (1000 with `From`) | 1–5000, the newest candles of the request |
+
+**Response `200 OK`:**
+```json
+{
+  "connectionId": 1,
+  "ticker": "BTCUSDT",
+  "timeFrame": "M15",
+  "count": 1,
+  "truncated": false,
+  "reason": null,
+  "candles": [
+    { "time": "2026-12-22T10:00:00+00:00", "open": 65000.0, "high": 65120.5, "low": 64990.0, "close": 65100.0, "volume": 1250340.5 }
+  ]
+}
+```
+
+Candles are oldest first; `time` is the candle's **start** (UTC) and `volume` is in the quote currency. `truncated: true` means the range from `From` holds more candles than the limit and the newest ones are returned. With no candles, `count` is 0 and `reason` says so. How far back the answer reaches depends on the source: some serve only their newest page.
+
+**Errors:** invalid connection ID, missing `Ticker`, missing or unknown `TimeFrame`, a bad `From` / `To`, `From` later than `To`, `Limit` out of range or a ticker not on the connection → `400`; unknown connection → `404`.
+
+#### 24h Values and Mark Price
+
+```
+GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/ticker-stats?Ticker=BTCUSDT
+GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/mark-price?Ticker=BTCUSDT
+```
+
+`ticker-stats` answers the 24h price change in percent and the 24h volume in USDT, the values the watchlist shows:
+
+```json
+{ "connectionId": 1, "ticker": "BTCUSDT", "priceChangePercent24h": 1.25, "volumeUsdt24h": 1250000000.0, "reason": null }
+```
+
+Both values are `null`, with a `reason`, when the exchange sent none within 10 s. Stream: `ticker_stats_subscribe`.
+
+`mark-price` answers the mark price, index price, funding rate and funding time now:
+
+```json
+{ "connectionId": 1, "ticker": "BTCUSDT", "markPrice": 65123.5, "indexPrice": 65110.2, "fundingRate": 0.0001, "fundingTime": "2026-12-22T16:00:00+00:00", "reason": null }
+```
+
+The request waits up to 10 s for the first value and about 3 s more for the others; a value the venue did not send is `null` (a spot market has none: all `null`, with a `reason`). Streams: `mark_price_subscribe`, `index_price_subscribe`, `funding_subscribe`.
+
+**Errors (both):** invalid connection ID, missing `Ticker` or a ticker not on the connection → `400`; unknown connection → `404`.
+
 #### Order Books of a Link Group
 
 Read-only. Returns a fresh REST order-book snapshot for **every panel currently in link group
@@ -1612,17 +1697,18 @@ DELETE http://127.0.0.1:{port}/api/connections/{ConnectionId}/user-levels?Ticker
 
 ### Chart Annotations
 
-Chart annotations are the free-form shapes a trader draws on the chart, attached to a `(connectionId, ticker)`. There are three separate lists — trend **`lines`**, **`horizontal-lines`** and **`horizontal-rays`**. A shape created via the API is indistinguishable from a hand-drawn one by construction: every write (API and chart sidebar alike) goes through the same annotation service, so an API-created shape appears identically in every chart environment showing that instrument (both the SciChart and TradingView engines read the same rows — the store is per-`(connectionId, ticker)`, not per-engine). A write redraws every already-open chart of that `(connectionId, ticker)` immediately, without reopening. Shapes a trader draws by hand on the TradingView chart (`horizontal_line`, `horizontal_ray` and `trend_line` tools) are written back into the same shared store and appear in `GET` exactly like API-created shapes.
+Chart annotations are the free-form shapes a trader draws on the chart, attached to a `(connectionId, ticker)`. There are four separate lists — trend **`lines`**, **`horizontal-lines`**, **`horizontal-rays`** and **`rays`** (MC-1262: the two-point ray). A shape created via the API is indistinguishable from a hand-drawn one by construction: every write (API and chart sidebar alike) goes through the same annotation service, so an API-created shape appears identically in every chart environment showing that instrument (both the SciChart and TradingView engines read the same rows — the store is per-`(connectionId, ticker)`, not per-engine). A write redraws every already-open chart of that `(connectionId, ticker)` immediately, without reopening. Shapes a trader draws by hand on the TradingView chart (`horizontal_line`, `horizontal_ray`, `trend_line` and `ray` tools) are written back into the same shared store and appear in `GET` exactly like API-created shapes.
 
 > **No per-item identity.** Annotations carry no id — the only handle is the **zero-based index** within its own list. `GET` stamps each item with its `index`; `POST` appends one; `DELETE .../{type}/{index}` removes by that index (out of range → `404`, list unchanged). The primary write is `PUT .../{type}`, a whole-list replace for one type. Because addressing is by index and every edit replaces the list, concurrent editors are **last-writer-wins** (inherent to the id-less model, not a defect) — read immediately before you `PUT` to minimise the window.
 
-`{type}` is one of `lines` / `horizontal-lines` / `horizontal-rays`. Geometry by type:
+`{type}` is one of `lines` / `horizontal-lines` / `horizontal-rays` / `rays`. Geometry by type:
 
 | `{type}` | Item geometry |
 |----------|---------------|
 | `lines` | `{ "x1": ISO-8601 datetime, "x2": ISO-8601 datetime, "y1": number, "y2": number }` |
 | `horizontal-lines` | `{ "y": number }` |
 | `horizontal-rays` | `{ "y": number, "x1": ISO-8601 datetime }` |
+| `rays` | `{ "x1": ISO-8601 datetime, "x2": ISO-8601 datetime, "y1": number, "y2": number }` — starts at point 1 and goes on through point 2 |
 
 > **Prices are venue prices — in both directions.** The `y` / `y1` / `y2` fields are the instrument's real market price (e.g. `0.2` for ADAUSDT). POST/PUT a venue price and the shape lands on the chart at that price; GET returns the on-screen venue price of every shape, including hand-drawn ones. The conversion (the chart internally scales its price axis per instrument) is done per `(connectionId, ticker)` from that instrument's own price increment. Timestamp fields (`x1` / `x2`) are passed through unchanged.
 >
@@ -1632,7 +1718,7 @@ The `?Ticker=` query parameter is required on **every** annotation route. All ro
 
 #### Get Annotations
 
-Returns all three annotation lists for a ticker. Each item carries its geometry plus its zero-based `index` in its own list — the only handle usable for `DELETE .../{type}/{index}`.
+Returns all four annotation lists for a ticker. Each item carries its geometry plus its zero-based `index` in its own list — the only handle usable for `DELETE .../{type}/{index}`.
 
 ```
 GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/annotations?Ticker=BTCUSDT
@@ -1651,6 +1737,9 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/annotations?Ticker=BT
   ],
   "horizontalRayAnnotations": [
     { "index": 0, "y": 97000.0, "x1": "2026-04-13T11:30:00" }
+  ],
+  "rayAnnotations": [
+    { "index": 0, "x1": "2026-04-13T10:00:00", "x2": "2026-04-13T11:00:00", "y1": 94500.0, "y2": 95200.0 }
   ]
 }
 ```
@@ -1660,6 +1749,7 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/annotations?Ticker=BT
 | `lineAnnotations` | `index`, `x1`, `x2` (ISO-8601 datetime), `y1`, `y2` (venue price) |
 | `horizontalLineAnnotations` | `index`, `y` (venue price) |
 | `horizontalRayAnnotations` | `index`, `y` (venue price), `x1` (ISO-8601 datetime) |
+| `rayAnnotations` | `index`, `x1`, `x2` (ISO-8601 datetime), `y1`, `y2` (venue price) |
 
 #### Replace Annotations (whole list, one type)
 
@@ -1716,7 +1806,7 @@ DELETE http://127.0.0.1:{port}/api/connections/{ConnectionId}/annotations/{type}
 
 #### Remove All Annotations
 
-Clears all three annotation lists (lines, horizontal-lines, horizontal-rays) for the `(connectionId, ticker)` in one call — the same action the «clear all shapes» sidebar command performs.
+Clears all four annotation lists (lines, horizontal-lines, horizontal-rays, rays) for the `(connectionId, ticker)` in one call — the same action the «clear all shapes» sidebar command performs.
 
 ```
 DELETE http://127.0.0.1:{port}/api/connections/{ConnectionId}/annotations?Ticker=BTCUSDT
@@ -1731,7 +1821,7 @@ DELETE http://127.0.0.1:{port}/api/connections/{ConnectionId}/annotations?Ticker
 
 | Condition | HTTP Status | Error message |
 |-----------|-------------|---------------|
-| Unknown `{type}` | `400` | `Unknown annotation type '{type}'. Allowed values: lines, horizontal-lines, horizontal-rays.` |
+| Unknown `{type}` | `400` | `Unknown annotation type '{type}'. Allowed values: lines, horizontal-lines, horizontal-rays, rays.` |
 | Missing `Ticker` query | `400` | `Query parameter 'Ticker' is required` |
 | Unknown ticker or price increment ≤ 0 | `400` | `Ticker '{ticker}' not found on connection {connectionId}` |
 | Empty / wrong-shape POST body | `400` | `Request body must be a {type} annotation.` |
@@ -2040,6 +2130,90 @@ Asynchronous with respect to the UI thread: the API resolves the document and th
 | Ticker not found on the connection | `400` | `Ticker '{ticker}' not found on connection {connectionId}` |
 | The open panel did not take the ticker (its picker found no such instrument; it keeps the one it shows) | `400` | `Document {externalId} did not take ticker '{ticker}' on connection {connectionId}` |
 | Unknown document | `404` | `Document {externalId} not found` |
+
+#### Change a Chart's Timeframe
+
+Switches one open chart (SciChart or TradingView, a combo chart's slot too) to another timeframe, as the user does on the chart. `{externalId}` is the chart document's GUID from `GET /api/ui/state`.
+
+```
+PUT http://127.0.0.1:{port}/api/ui/documents/{externalId}/timeframe
+Content-Type: application/json
+
+{ "timeFrame": "M15" }
+```
+
+`timeFrame` is `S1` … `D1` (or `1s` … `1d`, or seconds). **Response `200 OK`:** `{ "status": "ok", "chart": { … } }`, `chart` as the next route gives it.
+
+#### Get / Update One Chart
+
+```
+GET http://127.0.0.1:{port}/api/ui/documents/{externalId}/chart
+PUT http://127.0.0.1:{port}/api/ui/documents/{externalId}/chart
+```
+
+**Response `200 OK` of `GET`:**
+```json
+{
+  "engine": "TradingView",
+  "connectionId": 1,
+  "ticker": "BTCUSDT",
+  "timeFrame": "M15",
+  "autoLevels": true,
+  "showTrades": true,
+  "showOrders": true,
+  "showSignalUserLevels": true,
+  "showSideToolbar": false,
+  "showOpenInterest": null,
+  "levels": {
+    "swingHighs": [ { "price": 65800.0, "time": "2026-12-22T08:15:00+00:00" } ],
+    "swingLows": [ { "price": 64200.0, "time": "2026-12-22T05:45:00+00:00" } ],
+    "dayHigh": 66100.0,
+    "dayLow": 63900.0
+  }
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `engine` | string | `Regular` (SciChart) or `TradingView` |
+| `timeFrame` | string | `S1` … `D1` |
+| `autoLevels` | boolean | The automatic levels (swing levels, day high / low) are drawn |
+| `showTrades`, `showOrders` | boolean | The user's trades; the user's orders and position |
+| `showSignalUserLevels`, `showSideToolbar` | boolean? | Signal and user levels; TradingView's side toolbar. `null` on a SciChart chart |
+| `showOpenInterest` | boolean? | The open-interest series is shown (its «eye»); `null` when the chart has no open-interest pane, or a TradingView page did not answer |
+| `levels` | object? | The levels auto levels draws now, in venue prices; a swing level's `time` is the candle it starts at (UTC). `null` when auto levels are off or a TradingView page did not answer |
+
+`PUT` takes at least one of `autoLevels`, `showTrades`, `showOrders`, `showSignalUserLevels`, `showSideToolbar`, `showOpenInterest` (booleans); only the fields given are applied, each as its hotkey does. `autoLevels` and `showOpenInterest` belong to this chart; `showTrades`, `showOrders`, `showSignalUserLevels` and `showSideToolbar` belong to its instrument, so other charts of it follow. `showSignalUserLevels` and `showSideToolbar` exist on TradingView charts only. It answers `{ "status": "ok", "chart": { … } }`.
+
+#### Get TradingView Drawings and Indicators
+
+```
+GET http://127.0.0.1:{port}/api/ui/documents/{externalId}/chart/tradingview-objects
+```
+
+The drawings the user made with TradingView's own tools and the indicators of one TradingView chart. Read only; the terminal's stored drawings are the [annotation routes](#chart-annotations).
+
+```json
+{
+  "externalId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "drawings": [
+    { "id": "a1B2c3", "type": "trend_line", "points": [ { "price": 64200.0, "time": "2026-12-22T05:45:00+00:00" }, { "price": 65800.0, "time": "2026-12-22T08:15:00+00:00" } ], "text": null }
+  ],
+  "indicators": [
+    { "id": "d4E5f6", "name": "Moving Average", "visible": true, "inputs": { "in_0": 9 } }
+  ]
+}
+```
+
+**Errors of the chart routes:**
+
+| Condition | HTTP Status |
+|-----------|-------------|
+| Non-GUID `externalId`; a document that is not a chart; a chart with no instrument yet | `400` |
+| Missing / unknown `timeFrame`; a `PUT` with no switch or an unknown field | `400` |
+| A switch or read the chart does not have (the TradingView switches and drawings on a SciChart chart, `showOpenInterest` without an open-interest pane), nothing changed | `400` |
+| Unknown document | `404` |
+| The chart is not open on screen (its tab was not shown since the start: `POST /api/ui/tabs/{tabId}/activate`, then retry), or a TradingView page did not answer the drawings read | `409` |
 
 #### Window addressing
 
@@ -3203,7 +3377,7 @@ edges, tab strip …). Answers: the rows + `changed` (PUT) + `allowed` (+ `readO
 | Route | Rows | Read only |
 |---|---|---|
 | `GET/PUT /api/settings/general` | `orderBookFps` (1–240), `magneticWindowEnabled`, `showPopupWhenClosingTerminal`, `showPopupWhenClosingWindowsAndTabs`, `showWarningWhenClosingWithActiveOrders`, `showTimeOnAllWindows`, `enableOrdersDragDrop`, `zoomPercentagePresets` / `zoomAbsolutePresets` (5 numbers, ≥ 0 / ≥ 1), `amountBarFillEdge` / `clusterBarFillEdge` (`Left` / `Right`, the volume bar), `amountTextEdge` / `clusterTextEdge` (`Left` / `Right`, the volume numbers; MC-1172, absent reads `Left`), `showClusterChangePercent`, `tabStripPosition` / `openPositionPanelPosition` (`Top` / `Bottom`), `centeringMode` (`AllOrderBooks` / `ActiveWindowOnly`), `saveClusterDataLocally`, `priceChangePercentDecimals` (`Adaptive` / `0` / `1` / `2`) | `allowShortOnSpotMarket` (a PUT naming it → `400`) |
-| `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
+| `GET/PUT /api/settings/combo` | `openIn` (`Window` / `WindowWithoutDock` / `Tab`), `defaultChart` (`TradingView` / `Regular`), `chartPosition` (`Bottom` / `Top` / `None`), `chartHeightPercent` (10–80), `windowHeight`, `orderBookWidth` (≥ 0), `maxOrderBooksPerComboWindow` (3–100), `showComboChartHeader`, `showComboOrderBookHeader`, `linking` (`Separately` / `AllTogether`), `venueSelection` (`AllChecked` / `TopByTradesCount` / `TopByTurnover`), `venueMetricTimeFrame`, `topVenuesCount` (1–100), `chartTimeFrames` (MC-1262: the combo chart's four slot timeframes — large, small 1–3 — e.g. `["M1","M5","H1","D1"]`, the default; a PUT takes all four, `S1` … `D1`), `exchanges` (GET: `marketId`, `exchange`, `marketType`, `included`; PUT: `[{"marketId": 3, "included": false}]`) | — |
 | `GET/PUT /api/settings/recording` | `framesPerSecond` (10–60), `quality` (`Low` / `Medium` / `High` / `Ultra`), `instantReplayBufferMinutes` (1–20) | `outputFolder`, `recordMicrophone`, `microphone` (a PUT naming one → `400`) |
 | `GET/PUT /api/settings/sounds` | `events[]`: `event` (`Trade`, `SignalLevel`, `LargeAmount1`, `LargeAmount2`, `LargeAmountTicks`, `IcebergDetected` — default `IcebergDetectedSound.wav`, 2 s), `allowRepeat`, `duration` (1–60 s), `sound` (a built-in file name, `allowed.sound`); GET adds `custom` | a custom sound file |
 | `GET /api/settings/hotkeys` | `common`, `orderBook`, `chart`: `[{"action": "cancel_all_orders", "binding": "O", "bound": true}]`, `settings`: `mouseTradingMode` (one of `settings.allowed.mouseTradingMode`, default `LmbBuyRmbSell`), `bestPriceLimitHotkeysFollowClosingMode` — read only (MC-1259), `writable: false` | everything — no write route |
@@ -3272,6 +3446,10 @@ All messages (inbound and outbound) are JSON with this envelope:
 | `index_price_unsubscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Stop receiving index price updates for that ticker. Idempotent. |
 | `funding_subscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Subscribe to funding rate updates for a specific ticker. No initial snapshot — only live updates. Not all exchanges or markets emit funding events. Connection must be active. Idempotent. |
 | `funding_unsubscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Stop receiving funding updates for that ticker. Idempotent. |
+| `candle_subscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }` | Subscribe to the forming price candle of one ticker and timeframe (`S1` … `D1`, `1s` … `1d` or seconds). The current candle is sent once the history is read, then the candle on every change. Idempotent. |
+| `candle_unsubscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }` | Stop receiving that candle; `ticker` and `timeFrame` are required. |
+| `ticker_stats_subscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Subscribe to the 24h change % and volume (the watchlist's values), sent when the venue sends a change; a later subscriber gets the known values at once. Give the ticker name as the tickers route gives it. Idempotent. |
+| `ticker_stats_unsubscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Stop receiving them. Idempotent. |
 
 **`orderbook_subscribe` optional fields:**
 
@@ -3349,6 +3527,10 @@ All messages (inbound and outbound) are JSON with this envelope:
 | `index_price_unsubscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful index price unsubscribe |
 | `funding_subscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful funding subscribe |
 | `funding_unsubscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful funding unsubscribe |
+| `candle_subscribed` | `{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }` | After successful candle subscribe (camelCase) |
+| `candle_unsubscribed` | `{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }` | After successful candle unsubscribe (camelCase) |
+| `ticker_stats_subscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful 24h values subscribe |
+| `ticker_stats_unsubscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful 24h values unsubscribe |
 | `notification_subscribed` | `{}` | After successful notification subscribe (a `notification_snapshot` follows immediately) |
 | `notification_unsubscribed` | `{}` | After successful notification unsubscribe |
 | `signal_level_subscribed` | `{}` | After successful signal level subscribe (a `signal_levels_snapshot` follows immediately) |
@@ -3648,6 +3830,34 @@ These are pushed automatically after subscribing. You only receive updates for c
 
 > Funding is only published on perpetual futures connections; spot and dated futures connections will not emit `funding_update` events even after a successful subscribe.
 
+**Candle update** — the subscribed candle of `candle_subscribe`:
+
+```json
+{
+  "Type": "candle_update",
+  "Data": {
+    "connectionId": 1,
+    "ticker": "BTCUSDT",
+    "timeFrame": "M5",
+    "time": "2026-12-22T10:00:00+00:00",
+    "open": 65000.0,
+    "high": 65120.5,
+    "low": 64990.0,
+    "close": 65100.0,
+    "volume": 1250340.5,
+    "closed": false
+  }
+}
+```
+
+`time` is the candle's start (UTC), `volume` is in the quote currency. A closed candle is sent once more with `closed: true` when the next one starts, and again if the venue corrects it.
+
+**Ticker stats update** — the 24h values of `ticker_stats_subscribe`:
+
+```json
+{ "Type": "ticker_stats_update", "Data": { "connectionId": 1, "ticker": "BTCUSDT", "priceChangePercent24h": 1.25, "volumeUsdt24h": 1250000000.0 } }
+```
+
 **Notification snapshot** — sent once after `notification_subscribe`, contains recent notifications (up to 200):
 
 ```json
@@ -3938,6 +4148,9 @@ These are pushed automatically after subscribing. You only receive updates for c
     ],
     "horizontalRayAnnotations": [
       { "index": 0, "y": 97000.0, "x1": "2026-04-13T11:30:00" }
+    ],
+    "rayAnnotations": [
+      { "index": 0, "x1": "2026-04-13T10:00:00", "x2": "2026-04-13T11:00:00", "y1": 94500.0, "y2": 95200.0 }
     ]
   }
 }
@@ -4105,6 +4318,10 @@ These are pushed automatically after subscribing. You only receive updates for c
 | Annotation subscribe with missing ticker | `Ticker is required for annotation subscription` |
 | Annotation subscribe with invalid connection | `Connection {id} not found or not active` |
 | Annotation subscribe with unknown ticker or price increment ≤ 0 | `Ticker '{ticker}' not found on connection {connectionId}` (emitted instead of the snapshot) |
+| Candle subscribe with missing ticker / bad `timeFrame` | `Ticker is required for a candle subscription` / `'timeFrame' is required: …` |
+| Candle unsubscribe without `ticker` or `timeFrame` | `'ticker' and 'timeFrame' are required to unsubscribe from candles` |
+| 24h values subscribe with missing ticker | `Ticker is required for a 24h ticker values subscription` |
+| Candle / 24h values subscribe with invalid connection | `Connection {id} not found or not active` |
 | Unknown message type | `Unknown message type: {type}` |
 | Invalid JSON | `Invalid message format` |
 

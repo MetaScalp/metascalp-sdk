@@ -148,7 +148,7 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `GET` | `/ping` | Discover running MetaScalp instance |
 | `GET` | `/api/connections` | List active exchange connections |
 | `GET` | `/api/connections/{id}` | Get single connection details |
-| `GET` | `/api/connections/{id}/tickers` | List available tickers (`?Refresh=true` re-fetches from the exchange) |
+| `GET` | `/api/connections/{id}/tickers` | List available tickers (`?Refresh=true` re-fetches from the exchange); rows carry the price / size steps and limits, market type, description, short permission, price band, expiry and listing date |
 | `GET` | `/api/connections/{id}/orders?Ticker=X` | Get open orders (without `Ticker`: every open order of the account, as the Orders window reads them) |
 | `GET` | `/api/trades` | Trades history of the Trades window (filters `connectionIds`, `ticker`, `direction`, `closeDateFrom`, `closeDateTo`, `page`, `pageSize` 1-100) with `totalProfit` / `totalCommission` of the whole filter; no exchange request |
 | `GET` | `/api/trades/{tradeId}/orders` | The orders (fills) the Trades window shows under one trade |
@@ -160,12 +160,14 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `GET` | `/api/connections/{id}/open-interest/history?Ticker=X&TimeFrame=M5` | Open-interest history (base coin; `historyAvailable=false` on seconds/M1/M3) |
 | `GET` | `/api/connections/{id}/open-interest/candles?Ticker=X&TimeFrame=S5` | Open interest by the second: open / high / low / close candles of 1–30 s for the last day, from MetaScalp's cluster service (optional `From` / `To`; `candlesAvailable=false` with a reason when the service has none) |
 | `GET` | `/api/connections/{id}/cluster-snapshot?Ticker=X&TimeFrame=M5` | Cluster (volume profile) snapshot; `Columns=1..100` fills more history than the default 10 columns |
+| `GET` | `/api/connections/{id}/candles?Ticker=X&TimeFrame=M15` | Price candles (OHLCV) of any ticker and timeframe, the history the chart loads (optional `From` / `To` / `Limit` up to 5000) |
+| `GET` | `/api/connections/{id}/ticker-stats?Ticker=X`, `.../mark-price?Ticker=X` | 24h change % and volume; mark price, index price and funding rate now |
 | `POST` | `/api/connections/{id}/orders` | Place an order |
 | `POST` | `/api/connections/{id}/orders/cancel` | Cancel an order |
 | `POST` | `/api/connections/{id}/orders/cancel-all` | Cancel all orders for a ticker |
 | `GET/POST/PUT/DELETE` | `/api/connections/{id}/signal-levels[/{slId}]` | Full signal-level CRUD (+ `DELETE /api/signal-levels/triggered`) |
 | `GET/POST/PUT/DELETE` | `/api/connections/{id}/user-levels[/{ulId}]` | Full user (plain) level CRUD |
-| `GET/PUT/POST/DELETE` | `/api/connections/{id}/annotations[/{type}[/{index}]]` | Chart annotations: read all three lists, replace a list, append one, delete by index, clear all |
+| `GET/PUT/POST/DELETE` | `/api/connections/{id}/annotations[/{type}[/{index}]]` | Chart annotations (`lines`, `horizontal-lines`, `horizontal-rays`, `rays`): read all four lists, replace a list, append one, delete by index, clear all |
 | `GET/PUT` | `/api/connections/{id}/orderbook-settings?Ticker=X` | Read / partially update order book settings (incl. the iceberg rows, widths and digit grouping (MC-1259); `ZoomStepMode`: `Linear` / `Logarithmic`; `ExecutedOrdersDisplayMode`: `Disabled` / `AllTrades` / `RemainingTrades` — the tape's executed-order overlay, with `ShowExecutedOrders` kept as its legacy bool; `TicksDisplayMode` — `Standard` / `Smooth` / `Animated` (the standard tape glides smoothly to its new place on each new trade); `AutoCenterThreshold` — auto-centering 0–10, `Autoscroll` kept as its legacy on/off view; `LargeAmount3` / `LargeAmount4` with their `Usd` and alert twins — large volume levels 3 and 4; `ShowSlTpPnl` — expected PnL under the SL / TP labels; `SignalLevelTriggerSource`: `TradePrice` / `BestBidAsk`) |
 | `GET/PUT` | `/api/appearance`, `/api/appearance/general`, `/api/appearance/active-theme` | Settings → Display: themes and the sixteen display options (`GET .../font-families` lists the fonts) |
 | `POST/PUT/DELETE` | `/api/appearance/themes[/{themeId}]` | Copy, rename, delete a theme (built-in themes are read-only: 409) |
@@ -177,6 +179,7 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `POST` | `/api/ui/windows`, `.../{windowId}/close`, `.../{windowId}/activate` | Open a window at a place/size, close one, bring one to the front (also «Positions», «Orders», «Automated trading», the trade tape, the Analytics windows and the Messenger, own or docked: MC-1127) |
 | `POST` | `/api/ui/tabs/{tabId}/close`, `.../{tabId}/activate` | Close one tab by id (refuses a window's only tab), switch to one tab by id — ids from `GET /api/ui/state` |
 | `PUT` | `/api/ui/documents/{externalId}/link-number`, `.../ticker` | Set a panel's link group / re-point a panel to another market |
+| `GET/PUT` | `/api/ui/documents/{externalId}/chart`, `PUT .../timeframe`, `GET .../chart/tradingview-objects` | One open chart: its timeframe, auto levels and switches; its TradingView drawings and indicators (read only) |
 | `POST` | `/api/ui/quick-layouts`, `/api/ui/combo-charts` | Open a quick layout (a tab with a grid of empty order books, rows 1–4 × columns 1–20, optionally a linked chart per book) or a combo chart (one window with 4 charts of one coin), as their buttons do; `GET /api/ui/state` marks a combo chart window `isComboChart: true` |
 | `GET` | `/api/connections/{id}/replay/availability?Ticker=X` | Order book replay: is the market recorded, and which hours / periods (optional `From` / `To`) |
 | `POST/GET` | `/api/ui/documents/{externalId}/replay`, `.../replay/control`, `.../replay/stop` | Order book replay on an open book: start a recorded period, read the player bar's state, play / pause / speed / seek, close it |
@@ -201,6 +204,8 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `mark_price_subscribe` | `mark_price_update` (futures only) |
 | `index_price_subscribe` | `index_price_update` (futures only) |
 | `funding_subscribe` | `funding_update` (perpetual futures only) |
+| `candle_subscribe` (plus `timeFrame`) | `candle_update` — the forming candle |
+| `ticker_stats_subscribe` | `ticker_stats_update` — 24h change % and volume |
 | `annotation_subscribe` | one-shot `annotations_snapshot` of the current chart annotations |
 
 **App-wide** — no `connectionId` required:

@@ -52,6 +52,10 @@ public class MetaScalpSocket : IDisposable
     public event Action<FundingUpdateData>? OnFundingUpdate;
     /// <summary>Fired with every open-interest value (base coin, about every 5 s (4 s on Binance and MEXC); derivative venues with open interest). Requires SubscribeOpenInterest().</summary>
     public event Action<OpenInterestUpdateData>? OnOpenInterestUpdate;
+    /// <summary>Fired with the subscribed candle as it changes. Requires SubscribeCandles().</summary>
+    public event Action<CandleUpdateData>? OnCandleUpdate;
+    /// <summary>Fired when the 24h change % or volume changes for a subscribed ticker. Requires SubscribeTickerStats().</summary>
+    public event Action<TickerStatsUpdateData>? OnTickerStatsUpdate;
 
     // Notification events — fired after calling SubscribeNotifications().
     // These are app-wide (not scoped to a connection).
@@ -297,6 +301,22 @@ public class MetaScalpSocket : IDisposable
     public void UnsubscribeOpenInterest(long connectionId, string ticker)
         => Send("open_interest_unsubscribe", new { ConnectionId = connectionId, Ticker = ticker });
 
+    /// <summary>Subscribe to the forming price candle of one ticker and timeframe (S1 ... D1). Event: OnCandleUpdate.</summary>
+    public void SubscribeCandles(long connectionId, string ticker, string timeFrame)
+        => Send("candle_subscribe", new { ConnectionId = connectionId, Ticker = ticker, TimeFrame = timeFrame });
+
+    /// <summary>Unsubscribe from the candle of a ticker and timeframe.</summary>
+    public void UnsubscribeCandles(long connectionId, string ticker, string timeFrame)
+        => Send("candle_unsubscribe", new { ConnectionId = connectionId, Ticker = ticker, TimeFrame = timeFrame });
+
+    /// <summary>Subscribe to the 24h change % and volume of a ticker (its name as the tickers route gives it). Event: OnTickerStatsUpdate.</summary>
+    public void SubscribeTickerStats(long connectionId, string ticker)
+        => Send("ticker_stats_subscribe", new { ConnectionId = connectionId, Ticker = ticker });
+
+    /// <summary>Unsubscribe from the 24h values of a ticker.</summary>
+    public void UnsubscribeTickerStats(long connectionId, string ticker)
+        => Send("ticker_stats_unsubscribe", new { ConnectionId = connectionId, Ticker = ticker });
+
     // ---- Notification subscriptions ----
     // App-wide notifications (trades, signal levels, large amounts, screener).
     // Independent from Subscribe() — no connectionId required.
@@ -492,6 +512,12 @@ public class MetaScalpSocket : IDisposable
                     break;
                 case "open_interest_update":
                     OnOpenInterestUpdate?.Invoke(data.ToObject<OpenInterestUpdateData>()!);
+                    break;
+                case "candle_update":
+                    OnCandleUpdate?.Invoke(data.ToObject<CandleUpdateData>()!);
+                    break;
+                case "ticker_stats_update":
+                    OnTickerStatsUpdate?.Invoke(data.ToObject<TickerStatsUpdateData>()!);
                     break;
                 case "notification_snapshot":
                     OnNotificationSnapshot?.Invoke(data.ToObject<NotificationSnapshotData>()!);
