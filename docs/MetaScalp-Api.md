@@ -1247,7 +1247,7 @@ GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/candles?Ticker=BTCUSD
 }
 ```
 
-Candles are oldest first; `time` is the candle's **start** (UTC) and `volume` is in the quote currency. `truncated: true` means the range from `From` holds more candles than the limit and the newest ones are returned. With no candles, `count` is 0 and `reason` says so. How far back the answer reaches depends on the source: some serve only their newest page.
+Candles are oldest first; `time` is the candle's **start** (UTC) and `volume` is in the quote currency. `truncated: true` means the range from `From` holds more candles than the limit and the newest ones are returned. With no candles, `count` is 0 and `reason` says so. `reason` is also set when nothing older than the first candle came back although `From` is earlier (the source's history ends there, or an older page failed). How far back the answer reaches depends on the source: some serve only their newest page.
 
 **Errors:** invalid connection ID, missing `Ticker`, missing or unknown `TimeFrame`, a bad `From` / `To`, `From` later than `To`, `Limit` out of range or a ticker not on the connection → `400`; unknown connection → `404`.
 
