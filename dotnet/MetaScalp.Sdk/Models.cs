@@ -1349,6 +1349,10 @@ public class DensityMapSubscribeOptions
     /// <summary>The window's «asset classes» filter: any of "crypto" | "stablecoins" | "commodities" | "stocks" |
     /// "indices". null, empty or all five = no filter; an unknown name is refused with an error frame naming the field.</summary>
     public List<string>? AssetClasses { get; set; }
+    /// <summary>Manual base density size in USD per coin key ("BTCUSDT_BINANCE_F").</summary>
+    public Dictionary<string, decimal>? CoinOverrides { get; set; }
+    /// <summary>Tickers not to report (a symbol hides it on every requested market).</summary>
+    public List<string>? HiddenTickers { get; set; }
 }
 
 public class LargeTradesSubscribeOptions
@@ -1369,6 +1373,10 @@ public class LargeTradesSubscribeOptions
     /// <summary>The window's «asset classes» filter: any of "crypto" | "stablecoins" | "commodities" | "stocks" |
     /// "indices". null, empty or all five = no filter; an unknown name is refused with an error frame naming the field.</summary>
     public List<string>? AssetClasses { get; set; }
+    /// <summary>Manual base density size in USD per coin key ("BTCUSDT_BINANCE_F").</summary>
+    public Dictionary<string, decimal>? CoinOverrides { get; set; }
+    /// <summary>Tickers not to report (a symbol hides it on every requested market).</summary>
+    public List<string>? HiddenTickers { get; set; }
 }
 
 public class LiquidationsSubscribeOptions

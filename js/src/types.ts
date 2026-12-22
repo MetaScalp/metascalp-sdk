@@ -1055,6 +1055,10 @@ export interface DensityMapSubscribeOptions {
    * Omitted, empty or all five = no filter; an unknown name is refused with an error frame naming the field.
    */
   assetClasses?: string[];
+  /** Manual base density size in USD per coin key, e.g. { BTCUSDT_BINANCE_F: 2000000 }. */
+  coinOverrides?: Record<string, number>;
+  /** Tickers not to report (a symbol hides it on every requested market). */
+  hiddenTickers?: string[];
 }
 
 export interface LargeTradesSubscribeOptions {
@@ -1075,6 +1079,10 @@ export interface LargeTradesSubscribeOptions {
    * Omitted, empty or all five = no filter; an unknown name is refused with an error frame naming the field.
    */
   assetClasses?: string[];
+  /** Manual base density size in USD per coin key, e.g. { BTCUSDT_BINANCE_F: 2000000 }. */
+  coinOverrides?: Record<string, number>;
+  /** Tickers not to report (a symbol hides it on every requested market). */
+  hiddenTickers?: string[];
 }
 
 export type LiquidationExchangeName =

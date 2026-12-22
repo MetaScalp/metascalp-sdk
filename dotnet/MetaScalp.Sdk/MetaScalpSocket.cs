@@ -367,6 +367,16 @@ public class MetaScalpSocket : IDisposable
     public void SubscribeDensityMap(DensityMapSubscribeOptions options)
         => Send("density_map_subscribe", options);
 
+    /// <summary>The cluster rows the Liquidations window shows; raw frames "liquidation_rows". Omitted = the window's saved settings.</summary>
+    public void SubscribeLiquidationRows(object? options = null)
+        => Send("liquidation_rows_subscribe", options ?? new { });
+
+    public void UnsubscribeLiquidationRows()
+        => Send("liquidation_rows_unsubscribe", new { });
+
+    /// <summary>The whole table of the cluster rows stream.</summary>
+    public event Action<JObject>? OnLiquidationRows;
+
     /// <summary>
     /// Stop the density map stream (tears down the upstream feed).
     /// </summary>
@@ -540,6 +550,9 @@ public class MetaScalpSocket : IDisposable
                     break;
                 case "large_trades_update":
                     OnLargeTradesUpdate?.Invoke(data.ToObject<LargeTradesUpdateData>()!);
+                    break;
+                case "liquidation_rows":
+                    OnLiquidationRows?.Invoke((JObject)data);
                     break;
                 case "liquidations_snapshot":
                     OnLiquidationsSnapshot?.Invoke(data.ToObject<LiquidationsSnapshotData>()!);

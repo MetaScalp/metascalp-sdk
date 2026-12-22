@@ -492,6 +492,217 @@ public class MetaScalpClient : IDisposable
 
     // ---- HTTP Helpers ----
 
+    // ---- Windows, recording, templates, notes, bundles (MC-1263) ----
+
+    /// <summary>Density map settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</summary>
+    public Task<JObject> GetDensityMapSettingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/density-map/settings", ct);
+
+    /// <summary>Change density map settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides (manual base size in USD per coin key "BTCUSDT_BINANCE_F") and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market.</summary>
+    public Task<JObject> UpdateDensityMapSettingsAsync(object settings, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/density-map/settings", settings, ct);
+
+    /// <summary>Large trades settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</summary>
+    public Task<JObject> GetLargeTradesSettingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/large-trades/settings", ct);
+
+    /// <summary>Change large trades settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market; aggregationMs 0-60000.</summary>
+    public Task<JObject> UpdateLargeTradesSettingsAsync(object settings, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/large-trades/settings", settings, ct);
+
+    /// <summary>Liquidations settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</summary>
+    public Task<JObject> GetLiquidationsSettingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/liquidations/settings", ct);
+
+    /// <summary>Change liquidations settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. sortMode 0 time / 1 amount / 2 significance; sizeClass 0 all / 1 significant / 2 large / 3 whales; minImpactBps 0 clears it.</summary>
+    public Task<JObject> UpdateLiquidationsSettingsAsync(object settings, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/liquidations/settings", settings, ct);
+
+    /// <summary>Notifications window settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</summary>
+    public Task<JObject> GetLineNotificationSettingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/line-notifications/settings", ct);
+
+    /// <summary>Change notifications window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. soundSettings and visualSettings hold one switch per event kind (8 kinds).</summary>
+    public Task<JObject> UpdateLineNotificationSettingsAsync(object settings, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/line-notifications/settings", settings, ct);
+
+    /// <summary>Finres window settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</summary>
+    public Task<JObject> GetFinresSettingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/finres/settings", ct);
+
+    /// <summary>Change finres window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused.</summary>
+    public Task<JObject> UpdateFinresSettingsAsync(object settings, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/finres/settings", settings, ct);
+
+    /// <summary>Change arbitrage screener settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. rows 1-100; tradeSizeUsd 0 clears it; lists are replaced whole.</summary>
+    public Task<JObject> UpdateArbitrageScreenerSettingsAsync(object settings, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/arbitrage-screener/settings", settings, ct);
+
+    /// <summary>Change TWAP screener settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. market all/perp/spot; side all/buy/sell.</summary>
+    public Task<JObject> UpdateTwapScreenerSettingsAsync(object settings, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/twap-screener/settings", settings, ct);
+
+    /// <summary>Time and Sales tape settings. Answers {windowId, open, settings}.</summary>
+    public Task<JObject> GetTimeAndSalesSettingsAsync(long windowId, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/time-and-sales/{windowId}/settings", ct);
+
+    /// <summary>Change Time and Sales tape settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. filters is the list of the three filter slots; columnOrder is refused. windowId = timeAndSalesWindows[].id of GET /api/ui/state.</summary>
+    public Task<JObject> UpdateTimeAndSalesSettingsAsync(long windowId, object settings, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/time-and-sales/{windowId}/settings", settings, ct);
+
+    /// <summary>Watchlist settings. Answers {windowId, open, settings}.</summary>
+    public Task<JObject> GetWatchlistSettingsAsync(long windowId, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/watchlists/{windowId}/settings", ct);
+
+    /// <summary>Change Watchlist settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. name, sortBy "Symbol" (the change % column) or "Volume", sortDirection Asc/Desc, autoReSorting.</summary>
+    public Task<JObject> UpdateWatchlistSettingsAsync(long windowId, object settings, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/watchlists/{windowId}/settings", settings, ct);
+
+    /// <summary>Positions / Orders / Trades window settings. Answers {windowId, open, settings}.</summary>
+    public Task<JObject> GetGridWindowSettingsAsync(long windowId, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/grid-windows/{windowId}/settings", ct);
+
+    /// <summary>Change Positions / Orders / Trades window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. columnSettings[{column, isHidden, isMasked}] merged by column; to clear a filter send filterConnectionId 0, filterTicker "" or filterDirection -1; filterClosePeriod 0-3; pageSize 15/30/50/100; statsChartOpen, statsChartLines (Profit, NetProfit, Fee).</summary>
+    public Task<JObject> UpdateGridWindowSettingsAsync(long windowId, object settings, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/grid-windows/{windowId}/settings", settings, ct);
+
+    /// <summary>Arbitrage screener action. action: favorite, unfavorite, hidePair, unhidePair (pair = pairId), hideCoin, unhideCoin (coin), sort (column, descending), filter (column, min, max; both omitted removes it).</summary>
+    public Task<JObject> ArbitrageScreenerActionAsync(object request, CancellationToken ct = default)
+        => PostAsync<JObject>("/api/arbitrage-screener/actions", request, ct);
+
+    /// <summary>TWAP screener action. action: favorite, unfavorite, hideCoin, unhideCoin (coin = "BTC" for both markets or "BTC|perp"), sort, filter.</summary>
+    public Task<JObject> TwapScreenerActionAsync(object request, CancellationToken ct = default)
+        => PostAsync<JObject>("/api/twap-screener/actions", request, ct);
+
+    /// <summary>Unread notifications. Answers {unread}: the unread team alerts.</summary>
+    public Task<JObject> GetUnreadNotificationsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/line-notifications/unread", ct);
+
+    /// <summary>Clear the notification feed. The window's Clear button.</summary>
+    public Task<JObject> ClearNotificationFeedAsync(CancellationToken ct = default)
+        => PostAsync<JObject>("/api/line-notifications/clear", new { }, ct);
+
+    /// <summary>Watchlists with their tickers. Answers {watchlists: [{windowId, externalId, name, open, sortBy, sortDirection, autoReSorting, tickers: [{connectionId, ticker, isFavorite}]}]} in the order shown.</summary>
+    public Task<JObject> GetWatchlistsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/watchlists", ct);
+
+    /// <summary>Add a ticker to a watchlist. Answers {added, ticker}; 400 for a ticker the connection does not list.</summary>
+    public Task<JObject> AddWatchlistTickerAsync(long windowId, object request, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/watchlists/{windowId}/tickers", request, ct);
+
+    /// <summary>Remove a ticker from a watchlist. Query: connectionId, ticker. 404 when the list does not have it.</summary>
+    public Task<JObject> RemoveWatchlistTickerAsync(long windowId, IDictionary<string, string>? query = null, CancellationToken ct = default)
+        => DeleteAsync<JObject>($"/api/watchlists/{windowId}/tickers" + QueryString(query), ct);
+
+    /// <summary>Star a watchlist ticker. Favorites stay on top.</summary>
+    public Task<JObject> SetWatchlistFavoriteAsync(long windowId, object request, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/watchlists/{windowId}/tickers/favorite", request, ct);
+
+    /// <summary>Screener window. Answers {windowId, externalId, name, open, checkedTemplateIds, historyMode, templates}.</summary>
+    public Task<JObject> GetScreenerWindowAsync(long windowId, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/screener/windows/{windowId}", ct);
+
+    /// <summary>Change a screener window. checkedTemplateIds (first = main template) and/or historyMode (open window only, else 409).</summary>
+    public Task<JObject> UpdateScreenerWindowAsync(long windowId, object request, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/screener/windows/{windowId}", request, ct);
+
+    /// <summary>Screener alert history. The open window's history, newest first; 409 when it is not open.</summary>
+    public Task<JObject> GetScreenerAlertsAsync(long windowId, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/screener/windows/{windowId}/alerts", ct);
+
+    /// <summary>Time and Sales rows. The rows as the open tape shows them (aggregated, filtered); query limit 1-1000 (100).</summary>
+    public Task<JObject> GetTimeAndSalesRowsAsync(long windowId, IDictionary<string, string>? query = null, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/time-and-sales/{windowId}/rows" + QueryString(query), ct);
+
+    /// <summary>Liquidation cluster rows. The rows the Liquidations window shows. Optional query overrides of its saved settings: exchanges (comma separated), minNotionalUsd, minImpactBps, assetClass, side, coin, window, sizeClass (all, significant, large, whales), clustersOnly, sortMode (time, amount, significance), limit. Streamed by liquidation_rows_subscribe.</summary>
+    public Task<JObject> GetLiquidationRowsAsync(IDictionary<string, string>? query = null, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/liquidations/rows" + QueryString(query), ct);
+
+    /// <summary>Pin an order book's market type. Order book or aggregated book.</summary>
+    public Task<JObject> SetPinMarketTypeAsync(string externalId, object request, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/pin-market-type", request, ct);
+
+    /// <summary>Running recordings. Answers {available, recordings: [{recordingId, windowId, state, elapsedSeconds, autoStarted}]}.</summary>
+    public Task<JObject> GetRecordingsAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/recordings", ct);
+
+    /// <summary>Start a screen recording. target window (default), monitor or region (x, y, width, height in physical screen pixels); windowId = a workspace window, default the main one. The recording folder and microphone are never chosen over the API.</summary>
+    public Task<JObject> StartRecordingAsync(object request, CancellationToken ct = default)
+        => PostAsync<JObject>("/api/recordings", request, ct);
+
+    /// <summary>Pause a recording. Pauses it.</summary>
+    public Task<JObject> PauseRecordingAsync(string recordingId, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/recordings/{Uri.EscapeDataString(recordingId)}/pause", new { }, ct);
+
+    /// <summary>Resume a recording. Continues into the same file.</summary>
+    public Task<JObject> ResumeRecordingAsync(string recordingId, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/recordings/{Uri.EscapeDataString(recordingId)}/resume", new { }, ct);
+
+    /// <summary>Stop a recording. Answers {recordingId, state, path}.</summary>
+    public Task<JObject> StopRecordingAsync(string recordingId, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/recordings/{Uri.EscapeDataString(recordingId)}/stop", new { }, ct);
+
+    /// <summary>Save the instant replay. Answers {path}; 409 when instant replay is off (PUT /api/settings/recording instantReplayEnabled).</summary>
+    public Task<JObject> SaveInstantReplayAsync(object request, CancellationToken ct = default)
+        => PostAsync<JObject>("/api/recordings/replay", request, ct);
+
+    /// <summary>Order book settings templates. Answers {templates: [{id, name}]}.</summary>
+    public Task<JObject> GetOrderBookSettingsTemplatesAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/orderbook-settings/templates", ct);
+
+    /// <summary>Apply a settings template. templateId omitted = the base settings; scope book (default), tab (tabId; every book of the tab and its aggregated book) or connection.</summary>
+    public Task<JObject> ApplyOrderBookSettingsTemplateAsync(long connectionId, object request, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/connections/{connectionId}/orderbook-settings/template", request, ct);
+
+    /// <summary>Save as the base settings. The book's settings become the base for new books.</summary>
+    public Task<JObject> SaveOrderBookSettingsAsDefaultAsync(long connectionId, object request, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/connections/{connectionId}/orderbook-settings/default", request, ct);
+
+    /// <summary>Apply the connection settings to a book. The book's "apply connection settings".</summary>
+    public Task<JObject> ApplyConnectionOrderBookSettingsAsync(long connectionId, object request, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/connections/{connectionId}/orderbook-settings/connection-defaults", request, ct);
+
+    /// <summary>Apply a book's settings to others. scope tab (tabId), connection or everywhere; settings = names as GET orderbook-settings returns them, omitted = all (not for everywhere).</summary>
+    public Task<JObject> ApplyOrderBookSettingsAsync(long connectionId, object request, CancellationToken ct = default)
+        => PostAsync<JObject>($"/api/connections/{connectionId}/orderbook-settings/apply", request, ct);
+
+    /// <summary>Connection default book settings. The connection's defaults for new order books.</summary>
+    public Task<JObject> GetConnectionDefaultOrderBookSettingsAsync(long connectionId, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/connections/{connectionId}/default-orderbook-settings", ct);
+
+    /// <summary>Change connection default book settings. Any part of `settings`. Trailing stop, multi orders and auto smart leverage are refused. Open books keep their values.</summary>
+    public Task<JObject> UpdateConnectionDefaultOrderBookSettingsAsync(long connectionId, object settings, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/connections/{connectionId}/default-orderbook-settings", settings, ct);
+
+    /// <summary>Coin note. Query coin (base asset). Answers {coin, note}.</summary>
+    public Task<JObject> GetCoinNoteAsync(IDictionary<string, string>? query = null, CancellationToken ct = default)
+        => GetAsync<JObject>($"/api/coin-notes" + QueryString(query), ct);
+
+    /// <summary>Write a coin note. At most 1000 characters; an empty note removes it. Shown on every book of the coin.</summary>
+    public Task<JObject> SetCoinNoteAsync(object request, CancellationToken ct = default)
+        => PutAsync<JObject>("/api/coin-notes", request, ct);
+
+    /// <summary>Ticker bundles. Answers {bundles: [{bundleId, instruments: [{marketId, market, symbol}]}]}; bundleId is the position in the list.</summary>
+    public Task<JObject> GetTickerBundlesAsync(CancellationToken ct = default)
+        => GetAsync<JObject>("/api/combo/bundles", ct);
+
+    /// <summary>Add a ticker bundle. instruments: two or more of {connectionId or marketId, symbol}. One instrument belongs to at most one bundle.</summary>
+    public Task<JObject> AddTickerBundleAsync(object request, CancellationToken ct = default)
+        => PostAsync<JObject>("/api/combo/bundles", request, ct);
+
+    /// <summary>Change a ticker bundle. Replaces its instruments.</summary>
+    public Task<JObject> UpdateTickerBundleAsync(long bundleId, object request, CancellationToken ct = default)
+        => PutAsync<JObject>($"/api/combo/bundles/{bundleId}", request, ct);
+
+    /// <summary>Delete a ticker bundle. Later bundle ids shift down by one.</summary>
+    public Task<JObject> DeleteTickerBundleAsync(long bundleId, CancellationToken ct = default)
+        => DeleteAsync<JObject>($"/api/combo/bundles/{bundleId}", ct);
+
+    private static string QueryString(IDictionary<string, string>? query)
+        => query == null || query.Count == 0
+            ? string.Empty
+            : "?" + string.Join("&", query.Select(x => $"{x.Key}={Uri.EscapeDataString(x.Value)}"));
+
     private async Task<T> GetAsync<T>(string path, CancellationToken ct)
     {
         var res = await _http.GetAsync(path, ct);

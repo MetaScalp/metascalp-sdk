@@ -902,3 +902,213 @@ class MetaScalpClient:
         return await self._get(
             f"/api/connections/{connection_id}/open-interest/candles?{'&'.join(qs)}"
         )
+
+    # ---- Windows, recording, templates, notes, bundles (MC-1263) ----
+
+    async def get_density_map_settings(self) -> dict:
+        """Density map settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}."""
+        return await self._get("/api/density-map/settings")
+
+    async def update_density_map_settings(self, settings: dict) -> dict:
+        """Change density map settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides (manual base size in USD per coin key "BTCUSDT_BINANCE_F") and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market."""
+        return await self._put("/api/density-map/settings", settings)
+
+    async def get_large_trades_settings(self) -> dict:
+        """Large trades settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}."""
+        return await self._get("/api/large-trades/settings")
+
+    async def update_large_trades_settings(self, settings: dict) -> dict:
+        """Change large trades settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market; aggregationMs 0-60000."""
+        return await self._put("/api/large-trades/settings", settings)
+
+    async def get_liquidations_settings(self) -> dict:
+        """Liquidations settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}."""
+        return await self._get("/api/liquidations/settings")
+
+    async def update_liquidations_settings(self, settings: dict) -> dict:
+        """Change liquidations settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. sortMode 0 time / 1 amount / 2 significance; sizeClass 0 all / 1 significant / 2 large / 3 whales; minImpactBps 0 clears it."""
+        return await self._put("/api/liquidations/settings", settings)
+
+    async def get_line_notification_settings(self) -> dict:
+        """Notifications window settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}."""
+        return await self._get("/api/line-notifications/settings")
+
+    async def update_line_notification_settings(self, settings: dict) -> dict:
+        """Change notifications window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. soundSettings and visualSettings hold one switch per event kind (8 kinds)."""
+        return await self._put("/api/line-notifications/settings", settings)
+
+    async def get_finres_settings(self) -> dict:
+        """Finres window settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}."""
+        return await self._get("/api/finres/settings")
+
+    async def update_finres_settings(self, settings: dict) -> dict:
+        """Change finres window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused."""
+        return await self._put("/api/finres/settings", settings)
+
+    async def update_arbitrage_screener_settings(self, settings: dict) -> dict:
+        """Change arbitrage screener settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. rows 1-100; tradeSizeUsd 0 clears it; lists are replaced whole."""
+        return await self._put("/api/arbitrage-screener/settings", settings)
+
+    async def update_twap_screener_settings(self, settings: dict) -> dict:
+        """Change TWAP screener settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. market all/perp/spot; side all/buy/sell."""
+        return await self._put("/api/twap-screener/settings", settings)
+
+    async def get_time_and_sales_settings(self, window_id: int) -> dict:
+        """Time and Sales tape settings. Answers {windowId, open, settings}."""
+        return await self._get(f"/api/time-and-sales/{window_id}/settings")
+
+    async def update_time_and_sales_settings(self, window_id: int, settings: dict) -> dict:
+        """Change Time and Sales tape settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. filters is the list of the three filter slots; columnOrder is refused. windowId = timeAndSalesWindows[].id of GET /api/ui/state."""
+        return await self._put(f"/api/time-and-sales/{window_id}/settings", settings)
+
+    async def get_watchlist_settings(self, window_id: int) -> dict:
+        """Watchlist settings. Answers {windowId, open, settings}."""
+        return await self._get(f"/api/watchlists/{window_id}/settings")
+
+    async def update_watchlist_settings(self, window_id: int, settings: dict) -> dict:
+        """Change Watchlist settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. name, sortBy "Symbol" (the change % column) or "Volume", sortDirection Asc/Desc, autoReSorting."""
+        return await self._put(f"/api/watchlists/{window_id}/settings", settings)
+
+    async def get_grid_window_settings(self, window_id: int) -> dict:
+        """Positions / Orders / Trades window settings. Answers {windowId, open, settings}."""
+        return await self._get(f"/api/grid-windows/{window_id}/settings")
+
+    async def update_grid_window_settings(self, window_id: int, settings: dict) -> dict:
+        """Change Positions / Orders / Trades window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. columnSettings[{column, isHidden, isMasked}] merged by column; to clear a filter send filterConnectionId 0, filterTicker "" or filterDirection -1; filterClosePeriod 0-3; pageSize 15/30/50/100; statsChartOpen, statsChartLines (Profit, NetProfit, Fee)."""
+        return await self._put(f"/api/grid-windows/{window_id}/settings", settings)
+
+    async def arbitrage_screener_action(self, **fields) -> dict:
+        """Arbitrage screener action. action: favorite, unfavorite, hidePair, unhidePair (pair = pairId), hideCoin, unhideCoin (coin), sort (column, descending), filter (column, min, max; both omitted removes it). Fields: action, pair, coin, column, descending, min, max."""
+        return await self._post("/api/arbitrage-screener/actions", fields)
+
+    async def twap_screener_action(self, **fields) -> dict:
+        """TWAP screener action. action: favorite, unfavorite, hideCoin, unhideCoin (coin = "BTC" for both markets or "BTC|perp"), sort, filter. Fields: action, pair, coin, column, descending, min, max."""
+        return await self._post("/api/twap-screener/actions", fields)
+
+    async def get_unread_notifications(self) -> dict:
+        """Unread notifications. Answers {unread}: the unread team alerts."""
+        return await self._get("/api/line-notifications/unread")
+
+    async def clear_notification_feed(self) -> dict:
+        """Clear the notification feed. The window's Clear button."""
+        return await self._post("/api/line-notifications/clear", {})
+
+    async def get_watchlists(self) -> dict:
+        """Watchlists with their tickers. Answers {watchlists: [{windowId, externalId, name, open, sortBy, sortDirection, autoReSorting, tickers: [{connectionId, ticker, isFavorite}]}]} in the order shown."""
+        return await self._get("/api/watchlists")
+
+    async def add_watchlist_ticker(self, window_id: int, **fields) -> dict:
+        """Add a ticker to a watchlist. Answers {added, ticker}; 400 for a ticker the connection does not list. Fields: connectionId, ticker."""
+        return await self._post(f"/api/watchlists/{window_id}/tickers", fields)
+
+    async def remove_watchlist_ticker(self, window_id: int, **query) -> dict:
+        """Remove a ticker from a watchlist. Query: connectionId, ticker. 404 when the list does not have it."""
+        qs = "&".join(f"{k}={quote(str(v).lower() if isinstance(v, bool) else str(v), safe='')}" for k, v in query.items() if v is not None)
+        return await self._delete(f"/api/watchlists/{window_id}/tickers" + (f"?{qs}" if qs else ""))
+
+    async def set_watchlist_favorite(self, window_id: int, **fields) -> dict:
+        """Star a watchlist ticker. Favorites stay on top. Fields: connectionId, ticker, isFavorite."""
+        return await self._put(f"/api/watchlists/{window_id}/tickers/favorite", fields)
+
+    async def get_screener_window(self, window_id: int) -> dict:
+        """Screener window. Answers {windowId, externalId, name, open, checkedTemplateIds, historyMode, templates}."""
+        return await self._get(f"/api/screener/windows/{window_id}")
+
+    async def update_screener_window(self, window_id: int, **fields) -> dict:
+        """Change a screener window. checkedTemplateIds (first = main template) and/or historyMode (open window only, else 409). Fields: checkedTemplateIds, historyMode."""
+        return await self._put(f"/api/screener/windows/{window_id}", fields)
+
+    async def get_screener_alerts(self, window_id: int) -> dict:
+        """Screener alert history. The open window's history, newest first; 409 when it is not open."""
+        return await self._get(f"/api/screener/windows/{window_id}/alerts")
+
+    async def get_time_and_sales_rows(self, window_id: int, **query) -> dict:
+        """Time and Sales rows. The rows as the open tape shows them (aggregated, filtered); query limit 1-1000 (100)."""
+        qs = "&".join(f"{k}={quote(str(v).lower() if isinstance(v, bool) else str(v), safe='')}" for k, v in query.items() if v is not None)
+        return await self._get(f"/api/time-and-sales/{window_id}/rows" + (f"?{qs}" if qs else ""))
+
+    async def get_liquidation_rows(self, **query) -> dict:
+        """Liquidation cluster rows. The rows the Liquidations window shows. Optional query overrides of its saved settings: exchanges (comma separated), minNotionalUsd, minImpactBps, assetClass, side, coin, window, sizeClass (all, significant, large, whales), clustersOnly, sortMode (time, amount, significance), limit. Streamed by liquidation_rows_subscribe."""
+        qs = "&".join(f"{k}={quote(str(v).lower() if isinstance(v, bool) else str(v), safe='')}" for k, v in query.items() if v is not None)
+        return await self._get(f"/api/liquidations/rows" + (f"?{qs}" if qs else ""))
+
+    async def set_pin_market_type(self, external_id: str, **fields) -> dict:
+        """Pin an order book's market type. Order book or aggregated book. Fields: pinMarketType."""
+        return await self._put(f"/api/ui/documents/{quote(external_id, safe='')}/pin-market-type", fields)
+
+    async def get_recordings(self) -> dict:
+        """Running recordings. Answers {available, recordings: [{recordingId, windowId, state, elapsedSeconds, autoStarted}]}."""
+        return await self._get("/api/recordings")
+
+    async def start_recording(self, **fields) -> dict:
+        """Start a screen recording. target window (default), monitor or region (x, y, width, height in physical screen pixels); windowId = a workspace window, default the main one. The recording folder and microphone are never chosen over the API. Fields: target, windowId, x, y, width, height."""
+        return await self._post("/api/recordings", fields)
+
+    async def pause_recording(self, recording_id: str) -> dict:
+        """Pause a recording. Pauses it."""
+        return await self._post(f"/api/recordings/{quote(recording_id, safe='')}/pause", {})
+
+    async def resume_recording(self, recording_id: str) -> dict:
+        """Resume a recording. Continues into the same file."""
+        return await self._post(f"/api/recordings/{quote(recording_id, safe='')}/resume", {})
+
+    async def stop_recording(self, recording_id: str) -> dict:
+        """Stop a recording. Answers {recordingId, state, path}."""
+        return await self._post(f"/api/recordings/{quote(recording_id, safe='')}/stop", {})
+
+    async def save_instant_replay(self, **fields) -> dict:
+        """Save the instant replay. Answers {path}; 409 when instant replay is off (PUT /api/settings/recording instantReplayEnabled). Fields: windowId."""
+        return await self._post("/api/recordings/replay", fields)
+
+    async def get_orderbook_settings_templates(self) -> dict:
+        """Order book settings templates. Answers {templates: [{id, name}]}."""
+        return await self._get("/api/orderbook-settings/templates")
+
+    async def apply_orderbook_settings_template(self, connection_id: int, **fields) -> dict:
+        """Apply a settings template. templateId omitted = the base settings; scope book (default), tab (tabId; every book of the tab and its aggregated book) or connection. Fields: ticker, templateId, scope, tabId."""
+        return await self._post(f"/api/connections/{connection_id}/orderbook-settings/template", fields)
+
+    async def save_orderbook_settings_as_default(self, connection_id: int, **fields) -> dict:
+        """Save as the base settings. The book's settings become the base for new books. Fields: ticker."""
+        return await self._post(f"/api/connections/{connection_id}/orderbook-settings/default", fields)
+
+    async def apply_connection_orderbook_settings(self, connection_id: int, **fields) -> dict:
+        """Apply the connection settings to a book. The book's "apply connection settings". Fields: ticker."""
+        return await self._post(f"/api/connections/{connection_id}/orderbook-settings/connection-defaults", fields)
+
+    async def apply_orderbook_settings(self, connection_id: int, **fields) -> dict:
+        """Apply a book's settings to others. scope tab (tabId), connection or everywhere; settings = names as GET orderbook-settings returns them, omitted = all (not for everywhere). Fields: ticker, scope, settings, tabId."""
+        return await self._post(f"/api/connections/{connection_id}/orderbook-settings/apply", fields)
+
+    async def get_connection_default_orderbook_settings(self, connection_id: int) -> dict:
+        """Connection default book settings. The connection's defaults for new order books."""
+        return await self._get(f"/api/connections/{connection_id}/default-orderbook-settings")
+
+    async def update_connection_default_orderbook_settings(self, connection_id: int, settings: dict) -> dict:
+        """Change connection default book settings. Any part of `settings`. Trailing stop, multi orders and auto smart leverage are refused. Open books keep their values."""
+        return await self._put(f"/api/connections/{connection_id}/default-orderbook-settings", settings)
+
+    async def get_coin_note(self, **query) -> dict:
+        """Coin note. Query coin (base asset). Answers {coin, note}."""
+        qs = "&".join(f"{k}={quote(str(v).lower() if isinstance(v, bool) else str(v), safe='')}" for k, v in query.items() if v is not None)
+        return await self._get(f"/api/coin-notes" + (f"?{qs}" if qs else ""))
+
+    async def set_coin_note(self, **fields) -> dict:
+        """Write a coin note. At most 1000 characters; an empty note removes it. Shown on every book of the coin. Fields: coin, note."""
+        return await self._put("/api/coin-notes", fields)
+
+    async def get_ticker_bundles(self) -> dict:
+        """Ticker bundles. Answers {bundles: [{bundleId, instruments: [{marketId, market, symbol}]}]}; bundleId is the position in the list."""
+        return await self._get("/api/combo/bundles")
+
+    async def add_ticker_bundle(self, **fields) -> dict:
+        """Add a ticker bundle. instruments: two or more of {connectionId or marketId, symbol}. One instrument belongs to at most one bundle. Fields: instruments."""
+        return await self._post("/api/combo/bundles", fields)
+
+    async def update_ticker_bundle(self, bundle_id: int, **fields) -> dict:
+        """Change a ticker bundle. Replaces its instruments. Fields: instruments."""
+        return await self._put(f"/api/combo/bundles/{bundle_id}", fields)
+
+    async def delete_ticker_bundle(self, bundle_id: int) -> dict:
+        """Delete a ticker bundle. Later bundle ids shift down by one."""
+        return await self._delete(f"/api/combo/bundles/{bundle_id}")

@@ -222,6 +222,7 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `ui_subscribe` | `ui_snapshot`, then `ui_update` on UI changes |
 | `density_map_subscribe` | `density_map_snapshot`, then `density_map_update` — MetaBroker order-book walls, one notification per wall |
 | `large_trades_subscribe` | `large_trades_update` — MetaBroker aggregated large trade prints (append-only, no snapshot) |
+| `liquidation_rows_subscribe` | `liquidation_rows` — the cluster rows the Liquidations window shows |
 | `liquidations_subscribe` | `liquidations_snapshot`, `liquidations_update`, `liquidations_metadata` — MetaBroker cross-exchange liquidations (no MetaBroker login needed) |
 
 > **SDK coverage note.** The js / python / dotnet convenience wrappers currently cover the core surface (connections, orders, positions, balances, market data) plus the MetaBroker analytics streams (density map, large trades, liquidations). The newer families (levels, annotations, notifications, UI) are available through the same clients as plain REST calls / raw WS messages until dedicated wrappers ship. Level WS subscriptions already have wrappers: `subscribeSignalLevels` / `subscribeUserLevels` (js), `subscribe_signal_levels` / `subscribe_user_levels` (python), `SubscribeSignalLevels` / `SubscribeUserLevels` (dotnet), each with an optional `connectionId` / `ticker` snapshot filter.
@@ -234,6 +235,10 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 - **Port range:** `17845`–`17855` (first available, shared by HTTP and WebSocket)
 - Both REST and WebSocket run on the same port — no separate socket port
 - All SDKs include auto-discovery that scans the port range
+
+## Window settings, recording, templates, notes and ticker bundles
+
+Read and change the saved settings of the analytics, screener, tape, notifications, finres, watchlist and grid windows; act on screeners and watchlists; link any window into a link group; record the screen; apply order-book settings templates; write coin notes and combo ticker bundles. See [the reference](docs/MetaScalp-Api.md#windows-recording-templates-notes-and-ticker-bundles-mc-1263).
 
 ## License
 
