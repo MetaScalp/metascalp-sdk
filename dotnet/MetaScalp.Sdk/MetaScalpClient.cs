@@ -492,6 +492,214 @@ public class MetaScalpClient : IDisposable
 
     // ---- HTTP Helpers ----
 
+    // ---- Trading and account actions (MC-1260). Real money: each runs the terminal's own gesture. ----
+
+    /// <summary>Closes the position as the order book's button does.</summary>
+    public Task<TradingActionResult> ClosePositionAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => PostAsync<TradingActionResult>($"/api/connections/{connectionId}/positions/close", new { ticker }, ct);
+
+    /// <summary>Closes the position, or cancels limit and stop orders when there is none.</summary>
+    public Task<TradingActionResult> CloseOrCancelAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => PostAsync<TradingActionResult>($"/api/connections/{connectionId}/positions/close-or-cancel", new { ticker }, ct);
+
+    /// <summary>Reverses the position (close, then the same size the other way).</summary>
+    public Task<TradingActionResult> ReversePositionAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => PostAsync<TradingActionResult>($"/api/connections/{connectionId}/positions/reverse", new { ticker }, ct);
+
+    /// <summary>Stop-loss at the entry price.</summary>
+    public Task<TradingActionResult> MoveStopToBreakEvenAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => PostAsync<TradingActionResult>($"/api/connections/{connectionId}/positions/break-even", new { ticker }, ct);
+
+    /// <summary>Re-reads the position from the exchange. Places no order.</summary>
+    public Task<TradingActionResult> SyncPositionAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => PostAsync<TradingActionResult>($"/api/connections/{connectionId}/positions/sync", new { ticker }, ct);
+
+    /// <summary>Spot: removes the terminal's position record.</summary>
+    public Task<TradingActionResult> ResetPositionAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => PostAsync<TradingActionResult>($"/api/connections/{connectionId}/positions/reset", new { ticker }, ct);
+
+    /// <summary>Computes and sets the smart leverage.</summary>
+    public Task<TradingActionResult> ApplySmartLeverageAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => PostAsync<TradingActionResult>($"/api/connections/{connectionId}/smart-leverage", new { ticker }, ct);
+
+    /// <summary>Places or replaces the SL / TP with the position size.</summary>
+    public Task<object> SetStopLossTakeProfitAsync(long connectionId, string ticker, string type, decimal price, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["ticker"] = ticker;
+        body["type"] = type;
+        body["price"] = price;
+        return PutAsync<object>($"/api/connections/{connectionId}/positions/sl-tp", body, ct);
+    }
+
+    /// <summary>Closes every position (of one connection, or all); optionally cancels orders first.</summary>
+    public Task<object> CloseAllPositionsAsync(long? connectionId = null, bool? cancelOrders = null, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        if (connectionId != null) body["connectionId"] = connectionId;
+        if (cancelOrders != null) body["cancelOrders"] = cancelOrders;
+        return PostAsync<object>($"/api/positions/close-all", body, ct);
+    }
+
+    /// <summary>Moves an order to a new price, same size and type.</summary>
+    public Task<object> MoveOrderAsync(long connectionId, string ticker, long orderId, decimal price, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["ticker"] = ticker;
+        body["orderId"] = orderId;
+        body["price"] = price;
+        return PostAsync<object>($"/api/connections/{connectionId}/orders/move", body, ct);
+    }
+
+    /// <summary>Cancels the orders matching the filters.</summary>
+    public Task<object> CancelOrdersFilteredAsync(long connectionId, string? ticker = null, string? side = null, string[]? types = null, decimal? price = null, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        if (ticker != null) body["ticker"] = ticker;
+        if (side != null) body["side"] = side;
+        if (types != null) body["types"] = types;
+        if (price != null) body["price"] = price;
+        return PostAsync<object>($"/api/connections/{connectionId}/orders/cancel-filtered", body, ct);
+    }
+
+    /// <summary>The same filters across every trading connection.</summary>
+    public Task<object> CancelOrdersEverywhereAsync(string? side = null, string[]? types = null, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        if (side != null) body["side"] = side;
+        if (types != null) body["types"] = types;
+        return PostAsync<object>($"/api/orders/cancel-filtered", body, ct);
+    }
+
+    /// <summary>Cancels every open order (of one connection, or all).</summary>
+    public Task<object> CancelAllAccountOrdersAsync(long? connectionId = null, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        if (connectionId != null) body["connectionId"] = connectionId;
+        return PostAsync<object>($"/api/orders/cancel-all", body, ct);
+    }
+
+    /// <summary>An order sized as the book sizes it.</summary>
+    public Task<object> PlaceSizedOrderAsync(long connectionId, string ticker, string side, string? type = null, decimal? price = null, int? workingVolume = null, decimal? sizeUsd = null, decimal? size = null, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["ticker"] = ticker;
+        body["side"] = side;
+        if (type != null) body["type"] = type;
+        if (price != null) body["price"] = price;
+        if (workingVolume != null) body["workingVolume"] = workingVolume;
+        if (sizeUsd != null) body["sizeUsd"] = sizeUsd;
+        if (size != null) body["size"] = size;
+        return PostAsync<object>($"/api/connections/{connectionId}/orders/sized", body, ct);
+    }
+
+    /// <summary>The multi-order ladder from one price.</summary>
+    public Task<object> PlaceLadderAsync(long connectionId, string ticker, string side, decimal price, string? type = null, bool? closing = null, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["ticker"] = ticker;
+        body["side"] = side;
+        body["price"] = price;
+        if (type != null) body["type"] = type;
+        if (closing != null) body["closing"] = closing;
+        return PostAsync<object>($"/api/connections/{connectionId}/orders/ladder", body, ct);
+    }
+
+    /// <summary>Cancels a stop or SL / TP the terminal holds.</summary>
+    public Task<object> CancelTerminalOrderAsync(long connectionId, long orderId, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["orderId"] = orderId;
+        return PostAsync<object>($"/api/connections/{connectionId}/app-orders/cancel", body, ct);
+    }
+
+    /// <summary>Turns a book's trading linkage on or off.</summary>
+    public Task<object> SetTradingLinkageAsync(string externalId, bool enabled, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["enabled"] = enabled;
+        return PutAsync<object>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/trading-linkage", body, ct);
+    }
+
+    /// <summary>Changes the leverage.</summary>
+    public Task<object> SetLeverageAsync(long connectionId, string ticker, decimal leverage, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["ticker"] = ticker;
+        body["leverage"] = leverage;
+        return PutAsync<object>($"/api/connections/{connectionId}/leverage", body, ct);
+    }
+
+    /// <summary>Changes the risk limit.</summary>
+    public Task<object> SetRiskLimitAsync(long connectionId, string ticker, decimal riskLimit, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["ticker"] = ticker;
+        body["riskLimit"] = riskLimit;
+        return PutAsync<object>($"/api/connections/{connectionId}/risk-limit", body, ct);
+    }
+
+    /// <summary>Moves a coin between two wallets of one account. Real funds.</summary>
+    public Task<object> TransferFundsAsync(long connectionId, string coin, decimal amount, string @from, string @to, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["coin"] = coin;
+        body["amount"] = amount;
+        body["from"] = @from;
+        body["to"] = @to;
+        return PostAsync<object>($"/api/connections/{connectionId}/wallets/transfer", body, ct);
+    }
+
+    /// <summary>Resets one connection's Finres.</summary>
+    public Task<object> ResetFinresAsync(long connectionId, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["connectionId"] = connectionId;
+        return PostAsync<object>($"/api/finres/reset", body, ct);
+    }
+
+    /// <summary>Hides or shows a coin in Finres.</summary>
+    public Task<object> HideFinresCoinAsync(long connectionId, string coin, bool? hidden = null, CancellationToken ct = default)
+    {
+        var body = new Dictionary<string, object>();
+        body["connectionId"] = connectionId;
+        body["coin"] = coin;
+        if (hidden != null) body["hidden"] = hidden;
+        return PostAsync<object>($"/api/finres/hide-coin", body, ct);
+    }
+
+    /// <summary>Stops and SL / TP the terminal holds.</summary>
+    public Task<object> GetTerminalOrdersAsync(long connectionId, string? ticker = null, CancellationToken ct = default)
+        => GetAsync<object>($"/api/connections/{connectionId}/app-orders{(string.IsNullOrEmpty(ticker) ? "" : "?Ticker=" + Uri.EscapeDataString(ticker))}", ct);
+
+    /// <summary>A book's trading linkage.</summary>
+    public Task<object> GetTradingLinkageAsync(string externalId, CancellationToken ct = default)
+        => GetAsync<object>($"/api/ui/documents/{Uri.EscapeDataString(externalId)}/trading-linkage", ct);
+
+    /// <summary>Current leverage, range, max position, risk limit.</summary>
+    public Task<object> GetLeverageAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => GetAsync<object>($"/api/connections/{connectionId}/leverage?Ticker={Uri.EscapeDataString(ticker)}", ct);
+
+    /// <summary>The leverage tier table.</summary>
+    public Task<object> GetLeverageTiersAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => GetAsync<object>($"/api/connections/{connectionId}/leverage-tiers?Ticker={Uri.EscapeDataString(ticker)}", ct);
+
+    /// <summary>The computed smart leverage.</summary>
+    public Task<object> GetSmartLeverageAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => GetAsync<object>($"/api/connections/{connectionId}/smart-leverage?Ticker={Uri.EscapeDataString(ticker)}", ct);
+
+    /// <summary>Wallets and balances of an account.</summary>
+    public Task<object> GetWalletsAsync(long connectionId, CancellationToken ct = default)
+        => GetAsync<object>($"/api/connections/{connectionId}/wallets", ct);
+
+    /// <summary>Deletes one trade from the local history.</summary>
+    public Task<object> DeleteTradeAsync(long tradeId, CancellationToken ct = default)
+        => DeleteAsync<object>($"/api/trades/{tradeId}", ct);
+
+    /// <summary>Deletes the whole local trade history.</summary>
+    public Task<object> DeleteAllTradesAsync(CancellationToken ct = default)
+        => DeleteAsync<object>($"/api/trades", ct);
+
     private async Task<T> GetAsync<T>(string path, CancellationToken ct)
     {
         var res = await _http.GetAsync(path, ct);

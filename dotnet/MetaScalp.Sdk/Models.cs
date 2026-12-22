@@ -83,6 +83,15 @@ public class PositionDto
     public decimal Size { get; set; }
     public decimal AvgPrice { get; set; }
     public int MarginMode { get; set; }
+    public decimal? Pnl { get; set; }
+    public decimal? SizeUsd { get; set; }
+    public decimal? LiquidationPrice { get; set; }
+    public decimal? Leverage { get; set; }
+    public decimal? StopLoss { get; set; }
+    public decimal? TakeProfit { get; set; }
+    public decimal? Fee { get; set; }
+    public decimal? Funding { get; set; }
+    public DateTimeOffset? OpenTime { get; set; }
 }
 
 public class PositionsResponse
@@ -542,6 +551,15 @@ public class PositionUpdateData
     public decimal AvgPriceFix { get; set; }
     public decimal AvgPriceDyn { get; set; }
     public string Status { get; set; } = "";
+    public decimal? Pnl { get; set; }
+    public decimal? SizeUsd { get; set; }
+    public decimal? LiquidationPrice { get; set; }
+    public decimal? Leverage { get; set; }
+    public decimal? StopLoss { get; set; }
+    public decimal? TakeProfit { get; set; }
+    public decimal? Fee { get; set; }
+    public decimal? Funding { get; set; }
+    public DateTimeOffset? OpenTime { get; set; }
 }
 
 public class BalanceUpdateData
@@ -1545,4 +1563,24 @@ public class AggregatedOrderBookResponse
 
     /// <summary>Set when the book was added but a later step did not land in time.</summary>
     [JsonProperty("warning")] public string? Warning { get; set; }
+}
+
+/// <summary>MC-1260: the answer of a trading action.</summary>
+public class TradingActionResult
+{
+    [JsonProperty("status")] public string Status { get; set; } = "";
+    [JsonProperty("error")] public string? Error { get; set; }
+    [JsonProperty("cancelledCount")] public int CancelledCount { get; set; }
+    [JsonProperty("linked")] public bool Linked { get; set; }
+    [JsonProperty("orders")] public List<TradingSentOrder> Orders { get; set; } = new();
+}
+
+public class TradingSentOrder
+{
+    [JsonProperty("clientId")] public string ClientId { get; set; } = "";
+    [JsonProperty("side")] public string Side { get; set; } = "";
+    [JsonProperty("type")] public string Type { get; set; } = "";
+    [JsonProperty("price")] public decimal Price { get; set; }
+    [JsonProperty("size")] public decimal Size { get; set; }
+    [JsonProperty("marginMode")] public string? MarginMode { get; set; }
 }

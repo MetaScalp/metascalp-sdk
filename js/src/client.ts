@@ -1,4 +1,5 @@
 import type {
+  TradingActionResult,
   PingResponse,
   ConnectionsResponse,
   Connection,
@@ -593,6 +594,158 @@ export class MetaScalpClient {
     request: AggregatedOrderBookSourcesRequest,
   ): Promise<AggregatedOrderBookResponse> {
     return this.put(`/api/ui/aggregated-order-books/${encodeURIComponent(externalId)}/sources`, request);
+  }
+
+  // ---- Trading and account actions (MC-1260). Real money: each runs the terminal's own gesture. ----
+
+  /** Closes the position as the order book's button does. */
+  async closePosition(connectionId: number, ticker: string): Promise<TradingActionResult> {
+    return this.post(`/api/connections/${connectionId}/positions/close`, { ticker });
+  }
+
+  /** Closes the position, or cancels limit and stop orders when there is none. */
+  async closeOrCancel(connectionId: number, ticker: string): Promise<TradingActionResult> {
+    return this.post(`/api/connections/${connectionId}/positions/close-or-cancel`, { ticker });
+  }
+
+  /** Reverses the position (close, then the same size the other way). */
+  async reversePosition(connectionId: number, ticker: string): Promise<TradingActionResult> {
+    return this.post(`/api/connections/${connectionId}/positions/reverse`, { ticker });
+  }
+
+  /** Stop-loss at the entry price. */
+  async moveStopToBreakEven(connectionId: number, ticker: string): Promise<TradingActionResult> {
+    return this.post(`/api/connections/${connectionId}/positions/break-even`, { ticker });
+  }
+
+  /** Re-reads the position from the exchange. Places no order. */
+  async syncPosition(connectionId: number, ticker: string): Promise<TradingActionResult> {
+    return this.post(`/api/connections/${connectionId}/positions/sync`, { ticker });
+  }
+
+  /** Spot: removes the terminal's position record. */
+  async resetPosition(connectionId: number, ticker: string): Promise<TradingActionResult> {
+    return this.post(`/api/connections/${connectionId}/positions/reset`, { ticker });
+  }
+
+  /** Computes and sets the smart leverage. */
+  async applySmartLeverage(connectionId: number, ticker: string): Promise<TradingActionResult> {
+    return this.post(`/api/connections/${connectionId}/smart-leverage`, { ticker });
+  }
+
+  /** Places or replaces the SL / TP with the position size. */
+  async setStopLossTakeProfit(connectionId: number, body: { ticker: string; type: 'StopLoss' | 'TakeProfit'; price: number }): Promise<any> {
+    return this.put(`/api/connections/${connectionId}/positions/sl-tp`, body);
+  }
+
+  /** Closes every position (of one connection, or all); optionally cancels orders first. */
+  async closeAllPositions(body: { connectionId?: number; cancelOrders?: boolean } = {}): Promise<any> {
+    return this.post(`/api/positions/close-all`, body);
+  }
+
+  /** Moves an order to a new price, same size and type. */
+  async moveOrder(connectionId: number, body: { ticker: string; orderId: number; price: number }): Promise<any> {
+    return this.post(`/api/connections/${connectionId}/orders/move`, body);
+  }
+
+  /** Cancels the orders matching the filters. */
+  async cancelOrdersFiltered(connectionId: number, body: { ticker?: string; side?: 'Buy' | 'Sell'; types?: string[]; price?: number } = {}): Promise<any> {
+    return this.post(`/api/connections/${connectionId}/orders/cancel-filtered`, body);
+  }
+
+  /** The same filters across every trading connection. */
+  async cancelOrdersEverywhere(body: { side?: 'Buy' | 'Sell'; types?: string[] } = {}): Promise<any> {
+    return this.post(`/api/orders/cancel-filtered`, body);
+  }
+
+  /** Cancels every open order (of one connection, or all). */
+  async cancelAllAccountOrders(body: { connectionId?: number } = {}): Promise<any> {
+    return this.post(`/api/orders/cancel-all`, body);
+  }
+
+  /** An order sized as the book sizes it. */
+  async placeSizedOrder(connectionId: number, body: { ticker: string; side: 'Buy' | 'Sell'; type?: 'Limit' | 'Market' | 'Stop'; price?: number; workingVolume?: number; sizeUsd?: number; size?: number }): Promise<any> {
+    return this.post(`/api/connections/${connectionId}/orders/sized`, body);
+  }
+
+  /** The multi-order ladder from one price. */
+  async placeLadder(connectionId: number, body: { ticker: string; side: 'Buy' | 'Sell'; price: number; type?: 'Limit' | 'Stop'; closing?: boolean }): Promise<any> {
+    return this.post(`/api/connections/${connectionId}/orders/ladder`, body);
+  }
+
+  /** Cancels a stop or SL / TP the terminal holds. */
+  async cancelTerminalOrder(connectionId: number, body: { orderId: number }): Promise<any> {
+    return this.post(`/api/connections/${connectionId}/app-orders/cancel`, body);
+  }
+
+  /** Turns a book's trading linkage on or off. */
+  async setTradingLinkage(externalId: string, body: { enabled: boolean }): Promise<any> {
+    return this.put(`/api/ui/documents/${encodeURIComponent(externalId)}/trading-linkage`, body);
+  }
+
+  /** Changes the leverage. */
+  async setLeverage(connectionId: number, body: { ticker: string; leverage: number }): Promise<any> {
+    return this.put(`/api/connections/${connectionId}/leverage`, body);
+  }
+
+  /** Changes the risk limit. */
+  async setRiskLimit(connectionId: number, body: { ticker: string; riskLimit: number }): Promise<any> {
+    return this.put(`/api/connections/${connectionId}/risk-limit`, body);
+  }
+
+  /** Moves a coin between two wallets of one account. Real funds. */
+  async transferFunds(connectionId: number, body: { coin: string; amount: number; from: string; to: string }): Promise<any> {
+    return this.post(`/api/connections/${connectionId}/wallets/transfer`, body);
+  }
+
+  /** Resets one connection's Finres. */
+  async resetFinres(body: { connectionId: number }): Promise<any> {
+    return this.post(`/api/finres/reset`, body);
+  }
+
+  /** Hides or shows a coin in Finres. */
+  async hideFinresCoin(body: { connectionId: number; coin: string; hidden?: boolean }): Promise<any> {
+    return this.post(`/api/finres/hide-coin`, body);
+  }
+
+  /** Stops and SL / TP the terminal holds. */
+  async getTerminalOrders(connectionId: number, ticker?: string): Promise<any> {
+    return this.get(`/api/connections/${connectionId}/app-orders${ticker ? `?Ticker=${encodeURIComponent(ticker)}` : ''}`);
+  }
+
+  /** A book's trading linkage. */
+  async getTradingLinkage(externalId: string): Promise<any> {
+    return this.get(`/api/ui/documents/${encodeURIComponent(externalId)}/trading-linkage`);
+  }
+
+  /** Current leverage, range, max position, risk limit. */
+  async getLeverage(connectionId: number, ticker: string): Promise<any> {
+    return this.get(`/api/connections/${connectionId}/leverage?Ticker=${encodeURIComponent(ticker)}`);
+  }
+
+  /** The leverage tier table. */
+  async getLeverageTiers(connectionId: number, ticker: string): Promise<any> {
+    return this.get(`/api/connections/${connectionId}/leverage-tiers?Ticker=${encodeURIComponent(ticker)}`);
+  }
+
+  /** The computed smart leverage. */
+  async getSmartLeverage(connectionId: number, ticker: string): Promise<any> {
+    return this.get(`/api/connections/${connectionId}/smart-leverage?Ticker=${encodeURIComponent(ticker)}`);
+  }
+
+  /** Wallets and balances of an account. */
+  async getWallets(connectionId: number): Promise<any> {
+    return this.get(`/api/connections/${connectionId}/wallets`);
+  }
+
+  /** Deletes one trade from the local history. */
+  async deleteTrade(tradeId: number): Promise<any> {
+    return this.delete(`/api/trades/${tradeId}`);
+  }
+
+  /** Deletes the whole local trade history. */
+  async deleteAllTrades(): Promise<any> {
+    return this.delete(`/api/trades`);
   }
 
   // ---- HTTP helpers ----
