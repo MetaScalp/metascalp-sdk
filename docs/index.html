@@ -3936,7 +3936,7 @@
     <div class="endpoint-body">
       <div class="docs">
         <p>No body (or <code>{}</code>). Runs the page's &laquo;Apply&raquo;: the current windows are replaced by the layout's. Answer: <code>{ id, name, applied: true, incomplete, unmatched[] { exchange, marketType, ticker }, unboundLinkGroups }</code> &mdash; <code>unmatched</code> are the books whose connection or ticker was not found; <code>incomplete</code> is <code>null</code>, or the reason the layout opened only in part.</p>
-        <p><strong>Errors:</strong> a non-numeric id &rarr; <code>400 Invalid layout ID</code>; an unknown id &rarr; <code>404</code> &laquo;Layout {layoutId} not found&raquo;; the apply failed &rarr; <code>500</code> &laquo;The layout was not applied; the current workspace stays as it was&raquo;.</p>
+        <p><strong>Errors:</strong> a non-numeric id &rarr; <code>400 Invalid layout ID</code>; an unknown id &rarr; <code>404</code> &laquo;Layout {layoutId} not found&raquo;; another apply is still running &rarr; <code>409</code> <code>{ error, busy: true }</code> &laquo;Another workspace layout is being applied&raquo; (one apply at a time, as the page's; the call is refused, not queued &mdash; send it again once the first one answered); the apply failed &rarr; <code>500</code> &laquo;The layout was not applied; the current workspace stays as it was&raquo; (also reported to Sentry, as the page reports it).</p>
       </div>
     </div>
   </div>
@@ -3967,7 +3967,7 @@
     <div class="endpoint-body">
       <div class="docs">
         <p>Body: <code>{ "name": "Scalp" }</code>, optional (1&ndash;100 characters, not blank; omitted &rarr; the menu's <code>Tab N</code>). The &laquo;+&raquo; menu's new tab. Answer (the tab shape, also of the next routes): <code>{ windowId, tabId, tabName, color, position, documents[] }</code>.</p>
-        <p><strong>Errors:</strong> a bad <code>name</code> &rarr; <code>400</code> with <code>field</code>; a window that is not an open workspace window &rarr; <code>404</code>; a window without tabs &rarr; <code>400</code>.</p>
+        <p><strong>Errors:</strong> a bad <code>name</code> &rarr; <code>400</code> with <code>field</code>; a window that is not an open workspace window &rarr; <code>404</code>; a window without tabs &rarr; <code>400</code>. Tab writes of one window (a new tab, &laquo;+&raquo; into a tab) run one at a time; each answer names the tab its own call created.</p>
       </div>
     </div>
   </div>

@@ -2498,7 +2498,7 @@ POST http://127.0.0.1:{port}/api/workspace-layouts/{layoutId}/apply
 
 **Response `200 OK`:** `{ id, name, applied: true, incomplete, unmatched: [ { exchange, marketType, ticker } ], unboundLinkGroups }` — `unmatched` are the books whose connection or ticker was not found; `incomplete` is `null`, or the reason the layout opened only in part.
 
-**Errors:** a non-numeric id → `400 Invalid layout ID`; an unknown id → `404 Layout {layoutId} not found. GET /api/workspace-layouts lists them.`; the apply failed → `500 The layout was not applied; the current workspace stays as it was. See the terminal log.`
+**Errors:** a non-numeric id → `400 Invalid layout ID`; an unknown id → `404 Layout {layoutId} not found. GET /api/workspace-layouts lists them.`; another apply is still running → `409 { error: "Another workspace layout is being applied. Wait for it to finish, then send the apply again.", busy: true }` (one apply at a time, as the page's; refused, not queued); the apply failed → `500 The layout was not applied; the current workspace stays as it was. See the terminal log.` (also reported to Sentry).
 
 #### Delete a Workspace Layout
 

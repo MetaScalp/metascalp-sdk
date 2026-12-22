@@ -215,7 +215,8 @@ public class MetaScalpClient : IDisposable
 
     /// <summary>
     /// The page's «Apply»: the open windows are replaced by the layout's. Returns { id, name, applied, incomplete,
-    /// unmatched[], unboundLinkGroups }. 404 for an unknown layout.
+    /// unmatched[], unboundLinkGroups }. 404 for an unknown layout; 409 (busy: true) while another apply runs - one apply
+    /// at a time, never queued.
     /// </summary>
     public Task<JObject> ApplyWorkspaceLayoutAsync(long layoutId, CancellationToken ct = default)
         => PostAsync<JObject>($"/api/workspace-layouts/{layoutId}/apply", new { }, ct);

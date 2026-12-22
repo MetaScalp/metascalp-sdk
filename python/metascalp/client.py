@@ -446,6 +446,7 @@ class MetaScalpClient:
 
         Returns a dict with keys: id, name, applied, incomplete (None or the reason it opened only in part),
         unmatched (books whose connection or ticker was not found: exchange, marketType, ticker), unboundLinkGroups.
+        404 for an unknown layout; 409 (busy: True) while another apply runs - one apply at a time, never queued.
         """
         return await self._post(f"/api/workspace-layouts/{layout_id}/apply", {})
 

@@ -307,7 +307,7 @@ export class MetaScalpClient {
     return this.post('/api/workspace-layouts', request);
   }
 
-  /** The page's «Apply»: the open windows are replaced by the layout's. 404 for an unknown layout. */
+  /** The page's «Apply»: the open windows are replaced by the layout's. 404 for an unknown layout; 409 (busy: true) while another apply runs - one at a time, never queued. */
   async applyWorkspaceLayout(layoutId: number): Promise<ApplyWorkspaceLayoutResponse> {
     return this.post(`/api/workspace-layouts/${layoutId}/apply`, {});
   }
