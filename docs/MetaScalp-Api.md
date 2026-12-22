@@ -1030,7 +1030,7 @@ Each route runs the terminal's own gesture: the order book's trading actions (on
 
 → `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
 
-**`POST /api/positions/close-all`** — Close all positions. Body (optional) `{ connectionId?, cancelOrders? }`. The Positions window's button; `cancelOrders: true` cancels all orders first.
+**`POST /api/positions/close-all`** — Close all positions. Body (optional) `{ connectionId?, cancelOrders? }`. The Positions window's button; `cancelOrders: true` cancels all orders first. Without `connectionId` it acts on the connections the API may trade on (view-only and API-trading-disabled ones are left out).
 
 → `{ status, positions[], orders[] }`, each row `{ ticker, sent, error }`.
 
@@ -1048,7 +1048,7 @@ Each route runs the terminal's own gesture: the order book's trading actions (on
 
 → `{ status, cancelledCount, errors[] }`.
 
-**`POST /api/orders/cancel-all`** — Cancel all orders. Body (optional) `{ connectionId? }`: the Orders window's cancel-all button, across tickers and connections.
+**`POST /api/orders/cancel-all`** — Cancel all orders. Body (optional) `{ connectionId? }`: the Orders window's cancel-all button, across tickers and connections. Without `connectionId` it acts on the connections the API may trade on.
 
 → `{ status, cancelledCount, orders[] }`.
 
@@ -1134,7 +1134,7 @@ Each route runs the terminal's own gesture: the order book's trading actions (on
 
 - MC-1260: the order goes out with the margin mode, guaranteed SL/TP flag and price reference of the order book's own gesture for this ticker (its settings), and linked books repeat it.
 - MC-1260: each order also carries `location` (`"Terminal"` | `"Exchange"`) and `sizeUsd`; `order_update` pushes the same two.
-- MC-1260: each position also carries `pnl`, `sizeUsd`, `liquidationPrice`, `leverage`, `stopLoss`, `takeProfit`, `fee`, `funding`, `openTime` (the Positions window's columns; `null` where it shows none). `position_update` pushes the same fields.
+- MC-1260: each position also carries `pnl`, `sizeUsd`, `liquidationPrice`, `leverage`, `stopLoss`, `takeProfit`, `fee`, `funding`, `openTime` (the Positions window's columns; `null` where it shows none). `position_update` pushes the same fields; the terminal books a fill in the Trades window after it pushes the position, so the same `position_update` is sent again with the booked `sizeUsd`, `fee`, `pnl` and `openTime` — the last one is current.
 - MC-1260: each connection also carries `hiddenCoins[]` and `prop` (`null`, or `{ subAccountId, result, fee, marginCall, isMargined, buyingPower, remainingBuyingPower }` for a prop / sub-account).
 - MC-1260: each trade also carries `points` (price steps; live for an open trade) and `liquidationPrice` (open trades).
 - Trading behaviour (MC-1260): `TrailingStopTrigger`, `TrailingStopLoss` (percent, 0 = off), `MultiOrders` (`[{ distancePercent, volumePercent }]`), `CancelOrdersOnPositionClose`, `ClosePositionBeforeCancelOrders`, `AutoSmartLeverage`, `AlertChannelIds`. A value outside its list is now refused with `400` `{ error, allowed }` and nothing is stored: `OrderType` (`LimitOrder`, `MarketOrder`), `StopLossTakeProfitLocation` (`Server`, `Application`, `Guaranteed`), `ProfitDisplayType` (`Points`, `Points * Amount`, `Percent`), `TicksStyle` (`Dots`, `Lines`, `Dots And Lines`), `TimeFrame` (a standard or one of the custom cluster timeframes).

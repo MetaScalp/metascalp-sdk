@@ -1268,7 +1268,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>MC-1260: each position also carries <code>pnl</code>, <code>sizeUsd</code>, <code>liquidationPrice</code>, <code>leverage</code>, <code>stopLoss</code>, <code>takeProfit</code>, <code>fee</code>, <code>funding</code>, <code>openTime</code> (the Positions window's columns; <code>null</code> where it shows none). <code>position_update</code> pushes the same fields.</p>
+        <p>MC-1260: each position also carries <code>pnl</code>, <code>sizeUsd</code>, <code>liquidationPrice</code>, <code>leverage</code>, <code>stopLoss</code>, <code>takeProfit</code>, <code>fee</code>, <code>funding</code>, <code>openTime</code> (the Positions window's columns; <code>null</code> where it shows none). <code>position_update</code> pushes the same fields; the terminal books a fill in the Trades window after it pushes the position, so the same <code>position_update</code> is sent again with the booked <code>sizeUsd</code>, <code>fee</code>, <code>pnl</code> and <code>openTime</code> &mdash; the last one is current.</p>
         <p>Returns all open positions on a connection (futures/margin markets).</p>
       </div>
       <div class="form-grid single">
@@ -1604,7 +1604,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Body (optional) <code>{ connectionId?, cancelOrders? }</code>. The Positions window's button; <code>cancelOrders: true</code> cancels all orders first.</p>
+        <p>Body (optional) <code>{ connectionId?, cancelOrders? }</code>. The Positions window's button; <code>cancelOrders: true</code> cancels all orders first. Without <code>connectionId</code> it acts on the connections the API may trade on (view-only and API-trading-disabled ones are left out).</p>
         <p>&rarr; <code>{ status, positions[], orders[] }</code>, each row <code>{ ticker, sent, error }</code>.</p>
       </div>
     </div>
@@ -1670,7 +1670,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Body (optional) <code>{ connectionId? }</code>: the Orders window's cancel-all button, across tickers and connections.</p>
+        <p>Body (optional) <code>{ connectionId? }</code>: the Orders window's cancel-all button, across tickers and connections. Without <code>connectionId</code> it acts on the connections the API may trade on.</p>
         <p>&rarr; <code>{ status, cancelledCount, orders[] }</code>.</p>
       </div>
     </div>
