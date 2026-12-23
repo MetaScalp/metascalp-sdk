@@ -4198,7 +4198,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Body: <code>{ "excludedMarketIds": [3, 7] }</code>, optional &mdash; the markets left unchecked in the page's exchange filter. Settings &rarr; Connections &laquo;Connect all (view only)&raquo;. Answer: <code>{ created[], excludedMarketIds[] }</code> (the new connection ids). <strong>Errors:</strong> an id &le; 0 &rarr; <code>400</code> with <code>field: "excludedMarketIds"</code>.</p>
+        <p>Body: <code>{ "excludedMarketIds": [3, 7] }</code>, optional &mdash; the markets left unchecked in the page's exchange filter; it is saved as that filter (omitted = keep the saved one, <code>[]</code> = none left out). Settings &rarr; Connections &laquo;Connect all (view only)&raquo;. Answer: <code>{ created[], excludedMarketIds[] }</code> (the new connection ids). It answers when the connects end, or after 30 seconds at most while the connections are still connecting (<code>GET /api/connections</code> shows their state). <strong>Errors:</strong> an id &le; 0 &rarr; <code>400</code> with <code>field: "excludedMarketIds"</code>.</p>
       </div>
     </div>
   </div>
@@ -4354,7 +4354,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Body: any of <code>topMenu</code>, <code>plusMenu</code>, <code>titleBarIcons</code> (each list replaces the saved one), or <code>{ "reset": true }</code> alone for the default bar. Every window follows at once. Answer: the GET shape. <strong>Errors:</strong> nothing given, <code>reset</code> with a list, an entry without <code>id</code>, an unknown item id (with <code>known</code>), a bad <code>display</code>, an id listed twice &rarr; <code>400</code> with <code>field</code>.</p>
+        <p>Body: any of <code>topMenu</code>, <code>plusMenu</code>, <code>titleBarIcons</code> (each list replaces the saved one), or <code>{ "reset": true }</code> alone for the default bar. Every window follows at once. Answer: the GET shape. <strong>Errors:</strong> nothing given, <code>reset</code> with a list, an entry without <code>id</code>, an unknown item id (with <code>known</code>), a bad <code>display</code>, an id listed twice, or a bar that leaves the &laquo;+&raquo; menu with no shown item &rarr; <code>400</code> with <code>field</code>.</p>
       </div>
     </div>
   </div>

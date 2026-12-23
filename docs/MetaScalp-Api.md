@@ -2672,7 +2672,7 @@ POST http://127.0.0.1:{port}/api/connections/connect-all-read-only
 { "excludedMarketIds": [3, 7] }
 ```
 
-`excludedMarketIds` is optional: the markets left unchecked in the page's exchange filter (a connection's `marketId` is in its settings). **Response `200 OK`:** `{ created: [connectionId…], excludedMarketIds: […] }`. An id ≤ 0 → `400` with `field: "excludedMarketIds"`.
+`excludedMarketIds` is optional: the markets left unchecked in the page's exchange filter (a connection's `marketId` is in its settings); it is saved as that filter (omitted = keep the saved one, `[]` = none left out). **Response `200 OK`:** `{ created: [connectionId…], excludedMarketIds: […] }`, sent when the connects end, or after 30 seconds at most while the connections are still connecting. An id ≤ 0 → `400` with `field: "excludedMarketIds"`.
 
 #### Connection Settings
 
@@ -2736,7 +2736,7 @@ GET http://127.0.0.1:{port}/api/settings/window-bar
 PUT http://127.0.0.1:{port}/api/settings/window-bar
 ```
 
-`GET` answers `{ isDefault, topMenu, plusMenu, titleBarIcons, knownIds }`: a list is `null` while it is the default; an item is `{ id, visible, name?, display? }` (`display`: `Icon`, `Text`, `IconText`), a top-menu group adds `items`. `PUT` takes any of `topMenu`, `plusMenu`, `titleBarIcons` (each list replaces the saved one), or `{ "reset": true }` alone for the default bar; every window follows at once. Nothing given, `reset` with a list, an entry without `id`, an unknown item id (with `known`), a bad `display` or an id listed twice → `400` with `field`.
+`GET` answers `{ isDefault, topMenu, plusMenu, titleBarIcons, knownIds }`: a list is `null` while it is the default; an item is `{ id, visible, name?, display? }` (`display`: `Icon`, `Text`, `IconText`), a top-menu group adds `items`. `PUT` takes any of `topMenu`, `plusMenu`, `titleBarIcons` (each list replaces the saved one), or `{ "reset": true }` alone for the default bar; every window follows at once. Nothing given, `reset` with a list, an entry without `id`, an unknown item id (with `known`), a bad `display`, an id listed twice, or a bar that leaves the «+» menu with no shown item → `400` with `field`.
 
 #### Background Picture
 
