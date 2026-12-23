@@ -808,6 +808,10 @@ export interface ChartSettings {
   showVolume: boolean;
   /** Volume pane height: 15 (small), 25 (medium) or 30 (large). */
   volumeHeight: number;
+  /** «Отображение объёмов»: None (no volume pane, the same as `showVolume` = false), Histogram (default), BuySell (buys up and sells down from zero) or HistogramAndBuySell (both as two panes). */
+  volumeDisplayMode: string;
+  /** «Объёмы в»: Currency (money, default) or Lots (the instrument's own size: MOEX lots, coins or contracts on crypto). */
+  volumeUnit: string;
   /** Time left until the candle closes. */
   showTimeFrameCountdown: boolean;
   /** Candle parameters (open, high, low, close) on hover. */
@@ -854,6 +858,8 @@ export interface ChartSettingsAllowed {
   openInterestDisplayMode: string[];
   timeFrames: string[];
   volumeHeight: number[];
+  volumeDisplayMode: string[];
+  volumeUnit: string[];
   magnetMode: string[];
   openChartFromOrderBook: string[];
   chartOrderManagement: string[];

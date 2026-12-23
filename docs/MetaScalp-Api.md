@@ -3110,6 +3110,8 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
 | `showUserLevels`, `showSignalLevels` | bool | User levels and signal levels on charts |
 | `showTradesOnAllCharts`, `showOrdersOnAllCharts` | bool | Own trades and own orders on every chart |
 | `showPercentFromCurrentPrice` | bool | Percent from the current price at the crosshair |
+| `volumeDisplayMode` | `None` / `Histogram` / `BuySell` / `HistogramAndBuySell` | «Отображение объёмов»: no volume pane (the same as `showVolume` = false), one volume bar per candle (default), buys up and sells down from zero, or both as two panes |
+| `volumeUnit` | `Currency` / `Lots` | «Объёмы в»: money as today (default), or the instrument's own size (MOEX lots; coins or contracts on crypto) |
 | `clusterChartsEnabled` | bool | «Включить кластерные графики»: zoomed-in candles of the Meta and TradingView charts show the volume per price row inside them, as the order book clusters of the instrument (default `false`) |
 | `magnetEnabled`, `magnetMode` | bool, `Weak` / `Medium` / `Strong` | Drawing magnet |
 | `openChartFromOrderBook` | `SeparateWindow` / `Docked` | Where a chart opened from an order book goes |
@@ -3126,6 +3128,8 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
   "timeFrames": ["S1", "S5", "S10", "S15", "S30", "M1", "M3", "M5", "M15", "M30", "H1", "H4", "D1"],
   "showVolume": true,
   "volumeHeight": 25.0,
+  "volumeDisplayMode": "Histogram",
+  "volumeUnit": "Currency",
   "showTimeFrameCountdown": true,
   "showCandleParameters": false,
   "showUserLevels": true,
@@ -3148,6 +3152,8 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
     "openInterestDisplayMode": ["None", "Histogram", "Chart"],
     "timeFrames": ["S1", "S5", "S10", "S15", "S30", "M1", "M3", "M5", "M15", "M30", "H1", "H4", "D1"],
     "volumeHeight": [15.0, 25.0, 30.0],
+    "volumeDisplayMode": ["None", "Histogram", "BuySell", "HistogramAndBuySell"],
+    "volumeUnit": ["Currency", "Lots"],
     "magnetMode": ["Weak", "Medium", "Strong"],
     "openChartFromOrderBook": ["SeparateWindow", "Docked"],
     "chartOrderManagement": ["Off", "On"],

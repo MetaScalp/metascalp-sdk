@@ -569,7 +569,9 @@ class MetaScalpClient:
         """Every row of Settings -> Chart (terminal-wide: one value for every chart) plus "allowed".
 
         Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
-        timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
+        timeFrames, showVolume, volumeHeight (15 / 25 / 30), volumeDisplayMode (None / Histogram / BuySell /
+        HistogramAndBuySell; None = showVolume false), volumeUnit (Currency / Lots), showTimeFrameCountdown,
+        showCandleParameters,
         showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
         showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
         magnetMode (Weak / Medium / Strong),
