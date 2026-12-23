@@ -2608,7 +2608,7 @@ POST http://127.0.0.1:{port}/api/ui/documents/{externalId}/dock
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `action` | string | yes | `float` (out of its tab), `dock` (back into it) or `move` (into another tab). |
+| `action` | string | yes | `float` (out of its tab, which is shown first), `dock` (back into it) or `move` (into another tab, beside what is there; a move that does not arrive leaves the document where it was). |
 | `tabId` | integer | with `move` | The tab the document goes into; taken only by `move`. |
 
 **Response `200 OK`:** `{ externalId, action, windowId, tabId, floating, changed }` (`changed: false` when it already was so). A non-GUID `externalId` → `400`; a missing / unknown `action`, a missing or extra `tabId` → `400` with `field`; a document not open in a workspace tab → `404`; an action the document cannot do → `400`.
@@ -2652,7 +2652,7 @@ POST http://127.0.0.1:{port}/api/connections/{connectionId}/disconnect
 POST http://127.0.0.1:{port}/api/connections/{connectionId}/cancel
 ```
 
-**Response `200 OK`:** the connection (the `GET /api/connections` row) with its state now. `connect` takes a Disconnected connection and waits up to 30 seconds for the venue; `State: 1` (Connecting) = the connect goes on. `disconnect` takes a connected (reconnecting, resetting) one; `cancel` a connecting one.
+**Response `200 OK`:** the connection (the `GET /api/connections` row) with its state now. `connect` takes a Disconnected connection and waits up to 20 seconds for the venue; `State: 1` (Connecting) = the connect goes on. `disconnect` takes a connected (reconnecting, resetting) one; `cancel` a connecting one.
 
 | Condition | HTTP Status | Error message |
 |-----------|-------------|---------------|
@@ -2672,7 +2672,7 @@ POST http://127.0.0.1:{port}/api/connections/connect-all-read-only
 { "excludedMarketIds": [3, 7] }
 ```
 
-`excludedMarketIds` is optional: the markets left unchecked in the page's exchange filter (a connection's `marketId` is in its settings); it is saved as that filter (omitted = keep the saved one, `[]` = none left out). **Response `200 OK`:** `{ created: [connectionId…], excludedMarketIds: […] }`, sent when the connects end, or after 30 seconds at most while the connections are still connecting. An id ≤ 0 → `400` with `field: "excludedMarketIds"`.
+`excludedMarketIds` is optional: the markets left unchecked in the page's exchange filter (a connection's `marketId` is in its settings); it is saved as that filter (omitted = keep the saved one, `[]` = none left out). **Response `200 OK`:** `{ created: [connectionId…], excludedMarketIds: […] }`, sent when the connects end, or after 20 seconds at most while the connections are still connecting. An id ≤ 0 → `400` with `field: "excludedMarketIds"`.
 
 #### Connection Settings
 
@@ -2691,7 +2691,7 @@ PUT http://127.0.0.1:{port}/api/connections/{connectionId}/settings
 | `color` | string | `"#RRGGBB"`, or `""` for no colour. |
 | `order` | integer | The 1-based place in the connection list. |
 | `autoConnect` | boolean | Connect at start. |
-| `depthType` | string | A `ConnectionDepthType` name; `Combined` is HyperLiquid's only. |
+| `depthType` | string | One of the depths the connection's card offers for its venue and market (a `ConnectionDepthType` name; another one is a `400` with `allowed`). |
 | `proxyId` | integer | A proxy id from `GET /api/proxies`; `0` = no proxy. A built-in proxy turns `useProxyForMarketData` off. |
 | `useProxyForMarketData` | boolean | Use the proxy for market data too (not with a built-in proxy). |
 | `syncOrderBookAndTape` | boolean | Binance USDⓈ-M futures only. |

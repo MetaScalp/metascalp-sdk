@@ -4084,6 +4084,7 @@
           <tr><td><code>action</code></td><td>string</td><td>yes</td><td><code>float</code> (out of its tab), <code>dock</code> (back into it) or <code>move</code> (into another tab).</td></tr>
           <tr><td><code>tabId</code></td><td>integer</td><td>with <code>move</code></td><td>The tab the document goes into; taken only by <code>move</code>.</td></tr>
         </table>
+        <p><code>float</code> shows the document's tab first; <code>move</code> shows the target tab and places the document beside what is there, as the &laquo;+&raquo; menu places a new one. A move that does not arrive leaves the document where it was.</p>
         <p>Answer: <code>{ externalId, action, windowId, tabId, floating, changed }</code> (<code>changed: false</code> when it already was so).</p>
         <p><strong>Errors:</strong> a non-GUID <code>externalId</code> &rarr; <code>400</code>; a missing / unknown <code>action</code>, a missing or extra <code>tabId</code> &rarr; <code>400</code> with <code>field</code>; a document not open in a workspace tab &rarr; <code>404</code>; an action the document cannot do &rarr; <code>400</code>.</p>
       </div>
@@ -4152,7 +4153,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>No body. The card's connect button. The route waits up to 30 seconds for the venue, then answers the connection (the <code>GET /api/connections</code> row) with its <code>state</code> now; <code>1</code> (Connecting) = the connect goes on.</p>
+        <p>No body. The card's connect button. The route waits up to 20 seconds for the venue, then answers the connection (the <code>GET /api/connections</code> row) with its <code>state</code> now; <code>1</code> (Connecting) = the connect goes on.</p>
         <p><strong>Errors (the same on disconnect and cancel):</strong> a non-numeric id &rarr; <code>400</code>; an unknown connection &rarr; <code>404</code> &laquo;Connection {connectionId} not found&raquo;; a connection not in the state the action takes &rarr; <code>400</code> with <code>state</code> (connect takes a Disconnected one).</p>
       </div>
     </div>
@@ -4198,7 +4199,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
-        <p>Body: <code>{ "excludedMarketIds": [3, 7] }</code>, optional &mdash; the markets left unchecked in the page's exchange filter; it is saved as that filter (omitted = keep the saved one, <code>[]</code> = none left out). Settings &rarr; Connections &laquo;Connect all (view only)&raquo;. Answer: <code>{ created[], excludedMarketIds[] }</code> (the new connection ids). It answers when the connects end, or after 30 seconds at most while the connections are still connecting (<code>GET /api/connections</code> shows their state). <strong>Errors:</strong> an id &le; 0 &rarr; <code>400</code> with <code>field: "excludedMarketIds"</code>.</p>
+        <p>Body: <code>{ "excludedMarketIds": [3, 7] }</code>, optional &mdash; the markets left unchecked in the page's exchange filter; it is saved as that filter (omitted = keep the saved one, <code>[]</code> = none left out). Settings &rarr; Connections &laquo;Connect all (view only)&raquo;. Answer: <code>{ created[], excludedMarketIds[] }</code> (the new connection ids). It answers when the connects end, or after 20 seconds at most while the connections are still connecting (<code>GET /api/connections</code> shows their state). <strong>Errors:</strong> an id &le; 0 &rarr; <code>400</code> with <code>field: "excludedMarketIds"</code>.</p>
       </div>
     </div>
   </div>
@@ -4234,7 +4235,7 @@
           <tr><td><code>color</code></td><td>string</td><td>no</td><td><code>"#RRGGBB"</code>, or <code>""</code> for no colour.</td></tr>
           <tr><td><code>order</code></td><td>integer</td><td>no</td><td>The 1-based place in the connection list (the others move up / down).</td></tr>
           <tr><td><code>autoConnect</code></td><td>boolean</td><td>no</td><td>Connect at start.</td></tr>
-          <tr><td><code>depthType</code></td><td>string</td><td>no</td><td>A <code>ConnectionDepthType</code> name; <code>Combined</code> is HyperLiquid's only.</td></tr>
+          <tr><td><code>depthType</code></td><td>string</td><td>no</td><td>One of the depths the connection's card offers for its venue and market (a <code>ConnectionDepthType</code> name; another one is a <code>400</code> with <code>allowed</code>).</td></tr>
           <tr><td><code>proxyId</code></td><td>integer</td><td>no</td><td>A proxy id from <code>GET /api/proxies</code>; <code>0</code> = no proxy. A built-in proxy turns <code>useProxyForMarketData</code> off.</td></tr>
           <tr><td><code>useProxyForMarketData</code></td><td>boolean</td><td>no</td><td>Use the proxy for market data too (not with a built-in proxy).</td></tr>
           <tr><td><code>syncOrderBookAndTape</code></td><td>boolean</td><td>no</td><td>Binance USD&#9416;-M futures only.</td></tr>
