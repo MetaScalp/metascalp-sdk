@@ -3447,6 +3447,8 @@
           <tr><td><code>showUserLevels</code>, <code>showSignalLevels</code></td><td>bool</td><td>User levels and signal levels on charts</td></tr>
           <tr><td><code>showTradesOnAllCharts</code>, <code>showOrdersOnAllCharts</code></td><td>bool</td><td>Own trades and own orders on every chart</td></tr>
           <tr><td><code>showPercentFromCurrentPrice</code></td><td>bool</td><td>Percent from the current price at the crosshair</td></tr>
+          <tr><td><code>volumeDisplayMode</code></td><td><code>None</code> / <code>Histogram</code> / <code>BuySell</code> / <code>HistogramAndBuySell</code></td><td>&laquo;Отображение объёмов&raquo;: no volume pane (the same as <code>showVolume</code> = false), one volume bar per candle (default), buys up and sells down from zero, or both as two panes</td></tr>
+          <tr><td><code>volumeUnit</code></td><td><code>Currency</code> / <code>Lots</code></td><td>&laquo;Объёмы в&raquo;: money as today (default), or the instrument&#39;s own size (MOEX lots; coins or contracts on crypto)</td></tr>
           <tr><td><code>clusterChartsEnabled</code></td><td>bool</td><td>&laquo;Включить кластерные графики&raquo;: zoomed-in candles of the Meta and TradingView charts show the volume per price row inside them, as the order book clusters of the instrument (default <code>false</code>)</td></tr>
           <tr><td><code>magnetEnabled</code>, <code>magnetMode</code></td><td>bool, <code>Weak</code> / <code>Medium</code> / <code>Strong</code></td><td>Drawing magnet</td></tr>
           <tr><td><code>openChartFromOrderBook</code></td><td><code>SeparateWindow</code> / <code>Docked</code></td><td>Where a chart opened from an order book goes</td></tr>

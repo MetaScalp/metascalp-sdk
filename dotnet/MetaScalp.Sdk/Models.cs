@@ -1084,6 +1084,13 @@ public class ChartSettings
     /// <summary>Volume pane height: 15 (small), 25 (medium) or 30 (large).</summary>
     public double VolumeHeight { get; set; }
 
+    /// <summary>«Отображение объёмов»: None (no volume pane, the same as <see cref="ShowVolume"/> = false), Histogram (default),
+    /// BuySell (buys up and sells down from zero) or HistogramAndBuySell (both as two panes).</summary>
+    public string VolumeDisplayMode { get; set; } = "";
+
+    /// <summary>«Объёмы в»: Currency (money, default) or Lots (the instrument's own size: MOEX lots, coins or contracts on crypto).</summary>
+    public string VolumeUnit { get; set; } = "";
+
     /// <summary>Time left until the candle closes.</summary>
     public bool ShowTimeFrameCountdown { get; set; }
 
@@ -1153,6 +1160,8 @@ public class ChartSettingsAllowed
     public List<string> OpenInterestDisplayMode { get; set; } = new();
     public List<string> TimeFrames { get; set; } = new();
     public List<double> VolumeHeight { get; set; } = new();
+    public List<string> VolumeDisplayMode { get; set; } = new();
+    public List<string> VolumeUnit { get; set; } = new();
     public List<string> MagnetMode { get; set; } = new();
     public List<string> OpenChartFromOrderBook { get; set; } = new();
     public List<string> ChartOrderManagement { get; set; } = new();
@@ -1183,6 +1192,14 @@ public class ChartSettingsUpdate
     /// <summary>15, 25 or 30.</summary>
     [JsonProperty("volumeHeight", NullValueHandling = NullValueHandling.Ignore)]
     public double? VolumeHeight { get; set; }
+
+    /// <summary>None, Histogram, BuySell or HistogramAndBuySell. None is the same as <see cref="ShowVolume"/> = false.</summary>
+    [JsonProperty("volumeDisplayMode", NullValueHandling = NullValueHandling.Ignore)]
+    public string? VolumeDisplayMode { get; set; }
+
+    /// <summary>Currency or Lots.</summary>
+    [JsonProperty("volumeUnit", NullValueHandling = NullValueHandling.Ignore)]
+    public string? VolumeUnit { get; set; }
 
     [JsonProperty("showTimeFrameCountdown", NullValueHandling = NullValueHandling.Ignore)]
     public bool? ShowTimeFrameCountdown { get; set; }
