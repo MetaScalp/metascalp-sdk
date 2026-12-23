@@ -2133,6 +2133,8 @@ Content-Type: application/json
 
 Persisted immediately via the binding bus (a DB-backed write — no UI thread is used). The stored link changes at once; a panel already on screen may not fully re-wire its live link until it is reloaded. Affects only the addressed document.
 
+**Open order book (MC-1260).** An open order book takes the number through its own link menu, as a pick in it: it shows the group at once, sends and repeats linked trading, and may switch to the group’s ticker.
+
 **Response `200 OK`:**
 ```json
 { "status": "ok" }

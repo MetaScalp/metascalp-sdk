@@ -4682,6 +4682,9 @@
         <p>Persisted immediately via the binding bus (a DB-backed write &mdash; <strong>no UI thread</strong> is
         used). The stored link changes at once; a panel already on screen may not fully re-wire its live
         link until it is reloaded. Affects <strong>only</strong> the addressed document.</p>
+        <p><strong>Open order book (MC-1260).</strong> An open order book takes the number through its own link menu, as a
+        pick in it: it shows the group at once, sends and repeats linked trading, and may switch to the group&rsquo;s
+        ticker.</p>
         <p><strong>Aggregated order book (MC-1128).</strong> An open aggregated book (<code>kind: "aggregatedOrderBook"</code>)
         takes the number through its own link menu, so it follows its group at once (a ticker change of another member moves
         it). It used to answer <code>404</code>. <code>PUT /api/ui/documents/{externalId}/ticker</code> works on it the same
