@@ -1045,6 +1045,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
+        <p>MC-1260: each order also carries <code>location</code> (<code>"Terminal"</code> | <code>"Exchange"</code>) and <code>sizeUsd</code>; <code>order_update</code> pushes the same two.</p>
         <p>Returns open orders for a specific ticker on a connection. <strong>Without <code>Ticker</code></strong> (MC-1131) it returns every open order of the account, read the way the &laquo;Orders&raquo; window reads them after a restart: one account-wide exchange request on exchanges that have one (<code>accountWide: true</code>), otherwise the window's own per-ticker reads over the pairs with an open position, an order known this session or (spot) a non-zero balance. The answer is then <code>{ connectionId, ticker: null, accountWide, count, orders[] }</code>. App-side stops and SL / TP held by the terminal are not listed (as with a ticker). With <code>Ticker</code> the answer is unchanged: <code>{ connectionId, ticker, count, orders[] }</code>.</p>
         <table>
           <tr><th>Field</th><th>Type</th><th>Description</th></tr>
@@ -1096,6 +1097,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
+        <p>MC-1260: each trade also carries <code>points</code> (price steps; live for an open trade) and <code>liquidationPrice</code> (open trades).</p>
         <p>The trades of the &laquo;Trades&raquo; window, with its filters and paging: open trades first, then closed ones by close time, newest first. Read from the terminal's own records: no exchange request. Query (all optional): <code>connectionIds</code> (ids separated by commas; empty = every open connection), <code>ticker</code>, <code>direction</code> (<code>Long</code> / <code>Short</code>, case-insensitive), <code>closeDateFrom</code>, <code>closeDateTo</code> (Unix milliseconds or ISO 8601, UTC unless a zone is given), <code>page</code> (from 1, default 1), <code>pageSize</code> (1&ndash;100, default 15).</p>
         <p>&rarr; <code>{ page, pageSize, totalCount, totalProfit, totalCommission, notIncludedConnections[], trades[] }</code>. <code>totalProfit</code> (profit plus funding of the closed trades) and <code>totalCommission</code> cover the <strong>whole filter</strong>, not only the page. Each trade: <code>{ id, connectionId, connectionName, exchange, market, marketType, ticker, direction, isOpen, size, sizeUsd, openPrice, closePrice, priceDiff, profit, commission, funding, closeTime }</code> (enum values as names, <code>closeTime</code> ISO 8601 UTC, <code>null</code> while open).</p>
         <p>Connections whose trades are kept by the exchange's own ledger (prop / server-side accounts) are out of this read: named in <code>connectionIds</code> they answer <code>501</code> with a <code>reason</code>; with no <code>connectionIds</code> they are listed in <code>notIncludedConnections[]</code> (<code>{ connectionId, reason }</code>). Errors: <code>closeDateFrom</code> later than <code>closeDateTo</code>, a bad <code>direction</code> (with <code>allowed</code>), <code>page</code> below 1 or <code>pageSize</code> above 100 (with <code>maxPageSize</code>) answer <code>400</code>; an unknown connection <code>404</code>.</p>
@@ -1128,6 +1130,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
+        <p>MC-1260: each connection also carries <code>hiddenCoins[]</code> and <code>prop</code> (<code>null</code>, or <code>{ subAccountId, result, fee, marginCall, isMargined, buyingPower, remainingBuyingPower }</code> for a prop / sub-account).</p>
         <p>The values of the &laquo;Finres&raquo; (PnL) window now, the same numbers <code>finres_update</code> pushes, read on demand. It returns what the terminal already holds and sends <strong>no</strong> exchange request. Query: optional <code>connectionId</code> (empty = every open connection; unknown = <code>404</code>).</p>
         <p>&rarr; <code>{ count, connections[] }</code>, each <code>{ connectionId, connectionName, known, reason, coins[] }</code>, each coin <code>{ currency, result, fee, funds, available, blocked }</code>. Every coin is returned, including the ones hidden in the window. <code>available</code> and <code>blocked</code> are <code>null</code> where the exchange does not report them (the push's rule). A connection with nothing held yet (balances not arrived, or a view-only connection) has <code>known: false</code>, an empty <code>coins</code> and a <code>reason</code> &mdash; never zeros.</p>
       </div>
@@ -1265,6 +1268,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
+        <p>MC-1260: each position also carries <code>pnl</code>, <code>sizeUsd</code>, <code>liquidationPrice</code>, <code>leverage</code>, <code>stopLoss</code>, <code>takeProfit</code>, <code>fee</code>, <code>funding</code>, <code>openTime</code> (the Positions window's columns; <code>null</code> where it shows none). <code>position_update</code> pushes the same fields; the terminal books a fill in the Trades window after it pushes the position, so the same <code>position_update</code> is sent again with the booked <code>sizeUsd</code>, <code>fee</code>, <code>pnl</code> and <code>openTime</code> &mdash; the last one is current.</p>
         <p>Returns all open positions on a connection (futures/margin markets).</p>
       </div>
       <div class="form-grid single">
@@ -1327,6 +1331,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
+        <p>MC-1260: the order goes out with the margin mode, guaranteed SL/TP flag and price reference of the order book's own gesture for this ticker (its settings), and linked books repeat it.</p>
         <p>Places a new order on the exchange through a connection. Returns an auto-generated <code>clientId</code> for order tracking and <code>executionTimeMs</code> indicating how long the exchange request took (in milliseconds).</p>
         <table>
           <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
@@ -1466,6 +1471,501 @@
           <span class="response-time" id="resp-ex-cancel-all-time"></span>
         </div>
         <div class="response-body" id="resp-ex-cancel-all-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Trading and account actions (MC-1260) -->
+  <div class="section-label">Trading and account actions</div>
+
+  <p style="color:var(--text-muted);">Each route runs the terminal's own gesture: the order book's trading actions (on the open book of the instrument, or on a temporary one fed the same way), the Positions / Orders windows or the transfer dialog. Margin mode, order types, slippage, cancel flags and working volumes come from the order-book settings of the ticker. On an open book with trading linkage the linked books repeat the action (<code>linked: true</code>). Trading routes refuse a view-only connection and a connection with API trading disabled.</p>
+
+  <div class="section-label">Positions</div>
+
+  <!-- /api/connections/{connectionId}/positions/close -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-positions-close">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-positions-close')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/positions/close</span>
+      <span class="endpoint-desc">Close a position</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker }</code>. The book's close-position button: its order type (market / limit), slippage and cancel-orders flags.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/positions/close-or-cancel -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-positions-close-or-cancel">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-positions-close-or-cancel')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/positions/close-or-cancel</span>
+      <span class="endpoint-desc">Close or cancel</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker }</code>. Closes the position if there is one, else cancels the ticker's limit and stop orders.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/positions/reverse -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-positions-reverse">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-positions-reverse')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/positions/reverse</span>
+      <span class="endpoint-desc">Reverse a position</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker }</code>. The book's reverse: a close order, then the same size the other way at the slippage price (two orders).</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/positions/sl-tp -->
+  <div class="endpoint" id="ep-mc1260-put-connections-connectionId-positions-sl-tp">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-put-connections-connectionId-positions-sl-tp')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/positions/sl-tp</span>
+      <span class="endpoint-desc">Set stop-loss / take-profit</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker, type: "StopLoss" | "TakeProfit", price }</code>. Places or replaces: the old order of the type is cancelled, the new one carries the position size. A price the market has passed is refused.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/positions/break-even -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-positions-break-even">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-positions-break-even')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/positions/break-even</span>
+      <span class="endpoint-desc">Stop-loss to break-even</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker }</code>. A stop-loss at the entry price; refused while the position is in loss.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/positions/sync -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-positions-sync">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-positions-sync')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/positions/sync</span>
+      <span class="endpoint-desc">Synchronise a position</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker }</code>. The book's sync button. Places no order.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/positions/reset -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-positions-reset">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-positions-reset')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/positions/reset</span>
+      <span class="endpoint-desc">Reset a spot position</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker }</code>. Spot and Binance Alpha only: removes the terminal's position record.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/positions/close-all -->
+  <div class="endpoint" id="ep-mc1260-post-positions-close-all">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-positions-close-all')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/positions/close-all</span>
+      <span class="endpoint-desc">Close all positions</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body (optional) <code>{ connectionId?, cancelOrders? }</code>. The Positions window's button; <code>cancelOrders: true</code> cancels all orders first. Without <code>connectionId</code> it acts on the connections the API may trade on (view-only and API-trading-disabled ones are left out).</p>
+        <p>&rarr; <code>{ status, positions[], orders[] }</code>, each row <code>{ ticker, sent, error }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Orders</div>
+
+  <!-- /api/connections/{connectionId}/orders/move -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-orders-move">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-orders-move')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/orders/move</span>
+      <span class="endpoint-desc">Move an order</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker, orderId, price }</code>. The drag gesture: cancel and place again with the same size and type. Limit, stop, SL and TP, exchange or terminal-held.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/orders/cancel-filtered -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-orders-cancel-filtered">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-orders-cancel-filtered')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/orders/cancel-filtered</span>
+      <span class="endpoint-desc">Cancel by filter</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker?, side?, types?: ["Limit","Stop","StopLoss","TakeProfit"], price? }</code>. No ticker = every ticker of the connection; <code>price</code> needs a ticker. Terminal-held orders included.</p>
+        <p>&rarr; With <code>ticker</code>: <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>. Without: <code>{ status: "ok" | "partial", cancelledCount, errors[] }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/orders/cancel-filtered -->
+  <div class="endpoint" id="ep-mc1260-post-orders-cancel-filtered">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-orders-cancel-filtered')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/orders/cancel-filtered</span>
+      <span class="endpoint-desc">Cancel by filter, all connections</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ side?, types? }</code>: the "cancel all ..." hotkeys across every trading connection.</p>
+        <p>&rarr; <code>{ status, cancelledCount, errors[] }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/orders/cancel-all -->
+  <div class="endpoint" id="ep-mc1260-post-orders-cancel-all">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-orders-cancel-all')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/orders/cancel-all</span>
+      <span class="endpoint-desc">Cancel all orders</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body (optional) <code>{ connectionId? }</code>: the Orders window's cancel-all button, across tickers and connections. Without <code>connectionId</code> it acts on the connections the API may trade on.</p>
+        <p>&rarr; <code>{ status, cancelledCount, orders[] }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/orders/sized -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-orders-sized">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-orders-sized')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/orders/sized</span>
+      <span class="endpoint-desc">Order sized like the book</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker, side, type?: "Limit" | "Market" | "Stop", price?, workingVolume?: 1-5, sizeUsd?, size? }</code>: at most one of the three sizes, none = the selected working volume. Split above the maximum size.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/orders/ladder -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-orders-ladder">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-orders-ladder')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/orders/ladder</span>
+      <span class="endpoint-desc">Multi-order ladder</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker, side, price, type?: "Limit" | "Stop", closing? }</code>: one order per <code>multiOrders</code> settings row. <code>closing</code> caps the rows by the position.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/app-orders -->
+  <div class="endpoint" id="ep-mc1260-get-connections-connectionId-app-orders">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-get-connections-connectionId-app-orders')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/app-orders</span>
+      <span class="endpoint-desc">Terminal-held stops and SL/TP</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Query <code>Ticker</code> (optional). The orders the terminal itself holds; they are not on the exchange.</p>
+        <p>&rarr; <code>{ connectionId, count, orders[] }</code> (the order fields, <code>location: "Terminal"</code>).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/app-orders/cancel -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-app-orders-cancel">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-app-orders-cancel')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/app-orders/cancel</span>
+      <span class="endpoint-desc">Cancel a terminal-held order</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ orderId }</code>: the order book's own cancel.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Trading linkage</div>
+
+  <!-- /api/ui/documents/{externalId}/trading-linkage -->
+  <div class="endpoint" id="ep-mc1260-get-ui-documents-externalId-trading-linkage">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-get-ui-documents-externalId-trading-linkage')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/trading-linkage</span>
+      <span class="endpoint-desc">Trading linkage of a book</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>An open order book or aggregated order book.</p>
+        <p>&rarr; <code>{ externalId, enabled, linkGroup, connectionId, ticker }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/trading-linkage -->
+  <div class="endpoint" id="ep-mc1260-put-ui-documents-externalId-trading-linkage">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-put-ui-documents-externalId-trading-linkage')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/trading-linkage</span>
+      <span class="endpoint-desc">Set trading linkage</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ enabled }</code>: the book's checkbox.</p>
+        <p>&rarr; As the GET.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Leverage and risk limit</div>
+
+  <!-- /api/connections/{connectionId}/leverage -->
+  <div class="endpoint" id="ep-mc1260-get-connections-connectionId-leverage">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-get-connections-connectionId-leverage')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/leverage</span>
+      <span class="endpoint-desc">Current leverage</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Query <code>Ticker</code>.</p>
+        <p>&rarr; <code>{ leverage, minLeverage, maxLeverage, step, availableLeverages, maxPosition, marginMode, riskLimit, riskLimitTiers }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/leverage -->
+  <div class="endpoint" id="ep-mc1260-put-connections-connectionId-leverage">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-put-connections-connectionId-leverage')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/leverage</span>
+      <span class="endpoint-desc">Set leverage</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker, leverage }</code>, within the instrument's range.</p>
+        <p>&rarr; <code>{ status, leverage }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/leverage-tiers -->
+  <div class="endpoint" id="ep-mc1260-get-connections-connectionId-leverage-tiers">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-get-connections-connectionId-leverage-tiers')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/leverage-tiers</span>
+      <span class="endpoint-desc">Leverage tier table</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Query <code>Ticker</code>. Futures / perpetual markets.</p>
+        <p>&rarr; <code>{ count, tiers[] }</code>, each <code>{ fromLeverage, maxLeverage, maxPosition }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/risk-limit -->
+  <div class="endpoint" id="ep-mc1260-put-connections-connectionId-risk-limit">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-put-connections-connectionId-risk-limit')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/risk-limit</span>
+      <span class="endpoint-desc">Set the risk limit</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker, riskLimit }</code>, one of <code>riskLimitTiers</code>.</p>
+        <p>&rarr; <code>{ status, riskLimit }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/smart-leverage -->
+  <div class="endpoint" id="ep-mc1260-get-connections-connectionId-smart-leverage">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-get-connections-connectionId-smart-leverage')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/smart-leverage</span>
+      <span class="endpoint-desc">Compute smart leverage</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Query <code>Ticker</code>.</p>
+        <p>&rarr; <code>{ smartLeverage }</code> (<code>null</code> = none).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/smart-leverage -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-smart-leverage">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-smart-leverage')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/smart-leverage</span>
+      <span class="endpoint-desc">Apply smart leverage</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ ticker }</code>.</p>
+        <p>&rarr; <code>{ status, error, cancelledCount, linked, orders[] }</code>; each sent order <code>{ clientId, side, type, price, size, marginMode }</code>. A refusal is <code>400</code> with the same shape and the reason in <code>error</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">Trades, Finres and wallet transfer</div>
+
+  <!-- /api/trades/{tradeId} -->
+  <div class="endpoint" id="ep-mc1260-delete-trades-tradeId">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-delete-trades-tradeId')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/trades/{tradeId}</span>
+      <span class="endpoint-desc">Delete a trade</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The Trades window's row delete. An exchange-ledger row (negative id) answers <code>501</code>.</p>
+        <p>&rarr; <code>{ status, tradeId }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/trades -->
+  <div class="endpoint" id="ep-mc1260-delete-trades">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-delete-trades')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/trades</span>
+      <span class="endpoint-desc">Delete all trades</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The whole local history. Cannot be undone.</p>
+        <p>&rarr; <code>{ status }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/finres/reset -->
+  <div class="endpoint" id="ep-mc1260-post-finres-reset">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-finres-reset')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/finres/reset</span>
+      <span class="endpoint-desc">Reset a connection's Finres</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ connectionId }</code>: the row's reset button.</p>
+        <p>&rarr; <code>{ status, connectionId }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/finres/hide-coin -->
+  <div class="endpoint" id="ep-mc1260-post-finres-hide-coin">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-finres-hide-coin')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/finres/hide-coin</span>
+      <span class="endpoint-desc">Hide or show a coin</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ connectionId, coin, hidden? }</code> (default <code>true</code>).</p>
+        <p>&rarr; <code>{ status, connectionId, coin, hidden }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/wallets -->
+  <div class="endpoint" id="ep-mc1260-get-connections-connectionId-wallets">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-get-connections-connectionId-wallets')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/wallets</span>
+      <span class="endpoint-desc">Wallets of an account</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The wallets the transfer dialog offers; <code>400</code> with the dialog's reason where transfer is disabled.</p>
+        <p>&rarr; <code>{ wallets[] }</code>, each <code>{ wallet, name, error, coins[] }</code>, each coin <code>{ coin, balance, transferable, amountDecimals }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/wallets/transfer -->
+  <div class="endpoint" id="ep-mc1260-post-connections-connectionId-wallets-transfer">
+    <div class="endpoint-header" onclick="toggle('ep-mc1260-post-connections-connectionId-wallets-transfer')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/wallets/transfer</span>
+      <span class="endpoint-desc">Transfer between wallets</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body <code>{ coin, amount, from, to }</code>. Moves real funds between two wallets of one account.</p>
+        <p>&rarr; <code>{ status, error, outcome: "Success" | "Unknown" | "Refused" | "NoPermission", message }</code>. Never retry an <code>Unknown</code>.</p>
       </div>
     </div>
   </div>
@@ -1970,6 +2470,7 @@
     </div>
     <div class="endpoint-body">
       <div class="docs">
+        <p>Trading behaviour (MC-1260): <code>TrailingStopTrigger</code>, <code>TrailingStopLoss</code> (percent, 0 = off), <code>MultiOrders</code> (<code>[{ distancePercent, volumePercent }]</code>), <code>CancelOrdersOnPositionClose</code>, <code>ClosePositionBeforeCancelOrders</code>, <code>AutoSmartLeverage</code>, <code>AlertChannelIds</code>. A value outside its list is now refused with <code>400</code> <code>{ error, allowed }</code> and nothing is stored: <code>OrderType</code> (<code>LimitOrder</code>, <code>MarketOrder</code>), <code>StopLossTakeProfitLocation</code> (the venue's own list, as the settings window offers it: <code>Server</code> where the market has a venue-side SL/TP, <code>Application</code>, <code>Guaranteed</code> on BingX futures only), <code>ProfitDisplayType</code> (<code>Points</code>, <code>Points * Amount</code>, <code>Percent</code>), <code>TicksStyle</code> (<code>Dots</code>, <code>Lines</code>, <code>Dots And Lines</code>), <code>TimeFrame</code> (a standard or one of the custom cluster timeframes).</p>
         <p>Partial update &mdash; only send the fields you want to change. Omitted fields keep their current values. Changes are pushed live to the running panels. Returns the full updated settings object.</p>
         <p style="font-size:13px;color:var(--text-muted);">Enum fields: <code>ShowRuler</code> (<code>None</code>, <code>Points</code>, <code>Percent</code>, <code>PercentVolume</code>, <code>PercentVolumeOneLine</code>), <code>ZoomType</code> (<code>Absolute</code>, <code>Percentage</code>), <code>ZoomStepMode</code> (<code>Linear</code>, <code>Logarithmic</code>), <code>SizeType</code> (<code>Coin</code>, <code>Usd</code>).</p>
         <p style="font-size:13px;color:var(--text-muted);">Ticks section: <code>ExecutedOrdersDisplayMode</code> (string) is the tape row &laquo;Show executed orders&raquo;: <code>Disabled</code> (no executed-order overlay), <code>AllTrades</code> (every own fill as a chip + the position-size chip; the default, also for a book saved before the field existed) or <code>RemainingTrades</code> (only the entries still open in the position, the one the next close will close highlighted). A write also takes <code>off</code> / <code>all</code> / <code>remaining</code> (any case); any other value is HTTP 400. <code>ShowExecutedOrders</code> (boolean) stays for older clients: it reads <code>true</code> for <code>AllTrades</code> and <code>RemainingTrades</code>, and writing it sets <code>false</code> &rarr; <code>Disabled</code>; <code>true</code> keeps <code>AllTrades</code> / <code>RemainingTrades</code> and turns only <code>Disabled</code> into <code>AllTrades</code> (an echoed <code>true</code> never changes a showing mode). When both are sent, <code>ExecutedOrdersDisplayMode</code> wins.</p>

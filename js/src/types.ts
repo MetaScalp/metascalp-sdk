@@ -71,6 +71,25 @@ export interface Position {
   size: number;
   avgPrice: number;
   marginMode: number;
+  /** MC-1260: the Positions window's columns; null where it shows none. */
+  pnl?: number | null;
+  sizeUsd?: number | null;
+  liquidationPrice?: number | null;
+  leverage?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  fee?: number | null;
+  funding?: number | null;
+  openTime?: string | null;
+}
+
+/** MC-1260: the answer of a trading action. */
+export interface TradingActionResult {
+  status: 'ok' | 'error';
+  error: string | null;
+  cancelledCount: number;
+  linked: boolean;
+  orders: { clientId: string; side: string; type: string; price: number; size: number; marginMode: string | null }[];
 }
 
 export interface PositionsResponse {
@@ -373,6 +392,15 @@ export interface PositionUpdateData {
   avgPriceFix: number;
   avgPriceDyn: number;
   status: string;
+  pnl?: number | null;
+  sizeUsd?: number | null;
+  liquidationPrice?: number | null;
+  leverage?: number | null;
+  stopLoss?: number | null;
+  takeProfit?: number | null;
+  fee?: number | null;
+  funding?: number | null;
+  openTime?: string | null;
 }
 
 export interface BalanceUpdateData {

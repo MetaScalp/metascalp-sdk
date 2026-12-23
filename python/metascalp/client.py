@@ -902,3 +902,175 @@ class MetaScalpClient:
         return await self._get(
             f"/api/connections/{connection_id}/open-interest/candles?{'&'.join(qs)}"
         )
+
+    # ---- Trading and account actions (MC-1260). Real money: each runs the terminal's own gesture. ----
+
+    async def close_position(self, connection_id: int, ticker: str) -> Any:
+        """Closes the position as the order book's button does."""
+        return await self._post(f"/api/connections/{connection_id}/positions/close", {"ticker": ticker})
+
+    async def close_or_cancel(self, connection_id: int, ticker: str) -> Any:
+        """Closes the position, or cancels limit and stop orders when there is none."""
+        return await self._post(f"/api/connections/{connection_id}/positions/close-or-cancel", {"ticker": ticker})
+
+    async def reverse_position(self, connection_id: int, ticker: str) -> Any:
+        """Reverses the position (close, then the same size the other way)."""
+        return await self._post(f"/api/connections/{connection_id}/positions/reverse", {"ticker": ticker})
+
+    async def move_stop_to_break_even(self, connection_id: int, ticker: str) -> Any:
+        """Stop-loss at the entry price."""
+        return await self._post(f"/api/connections/{connection_id}/positions/break-even", {"ticker": ticker})
+
+    async def sync_position(self, connection_id: int, ticker: str) -> Any:
+        """Re-reads the position from the exchange. Places no order."""
+        return await self._post(f"/api/connections/{connection_id}/positions/sync", {"ticker": ticker})
+
+    async def reset_position(self, connection_id: int, ticker: str) -> Any:
+        """Spot: removes the terminal's position record."""
+        return await self._post(f"/api/connections/{connection_id}/positions/reset", {"ticker": ticker})
+
+    async def apply_smart_leverage(self, connection_id: int, ticker: str) -> Any:
+        """Computes and sets the smart leverage."""
+        return await self._post(f"/api/connections/{connection_id}/smart-leverage", {"ticker": ticker})
+
+    async def set_stop_loss_take_profit(self, connection_id: int, ticker: str, type_: str, price: float) -> Any:
+        """Places or replaces the SL / TP with the position size."""
+        body: Dict[str, Any] = {"ticker": ticker, "type": type_, "price": price}
+        return await self._put(f"/api/connections/{connection_id}/positions/sl-tp", body)
+
+    async def close_all_positions(self, connection_id: Optional[int] = None, cancel_orders: Optional[bool] = None) -> Any:
+        """Closes every position (of one connection, or all); optionally cancels orders first."""
+        body: Dict[str, Any] = {}
+        if connection_id is not None:
+            body["connectionId"] = connection_id
+        if cancel_orders is not None:
+            body["cancelOrders"] = cancel_orders
+        return await self._post(f"/api/positions/close-all", body)
+
+    async def move_order(self, connection_id: int, ticker: str, order_id: int, price: float) -> Any:
+        """Moves an order to a new price, same size and type."""
+        body: Dict[str, Any] = {"ticker": ticker, "orderId": order_id, "price": price}
+        return await self._post(f"/api/connections/{connection_id}/orders/move", body)
+
+    async def cancel_orders_filtered(self, connection_id: int, ticker: Optional[str] = None, side: Optional[str] = None, types: Optional[list] = None, price: Optional[float] = None) -> Any:
+        """Cancels the orders matching the filters."""
+        body: Dict[str, Any] = {}
+        if ticker is not None:
+            body["ticker"] = ticker
+        if side is not None:
+            body["side"] = side
+        if types is not None:
+            body["types"] = types
+        if price is not None:
+            body["price"] = price
+        return await self._post(f"/api/connections/{connection_id}/orders/cancel-filtered", body)
+
+    async def cancel_orders_everywhere(self, side: Optional[str] = None, types: Optional[list] = None) -> Any:
+        """The same filters across every trading connection."""
+        body: Dict[str, Any] = {}
+        if side is not None:
+            body["side"] = side
+        if types is not None:
+            body["types"] = types
+        return await self._post(f"/api/orders/cancel-filtered", body)
+
+    async def cancel_all_account_orders(self, connection_id: Optional[int] = None) -> Any:
+        """Cancels every open order (of one connection, or all)."""
+        body: Dict[str, Any] = {}
+        if connection_id is not None:
+            body["connectionId"] = connection_id
+        return await self._post(f"/api/orders/cancel-all", body)
+
+    async def place_sized_order(self, connection_id: int, ticker: str, side: str, type_: Optional[str] = None, price: Optional[float] = None, working_volume: Optional[int] = None, size_usd: Optional[float] = None, size: Optional[float] = None) -> Any:
+        """An order sized as the book sizes it."""
+        body: Dict[str, Any] = {"ticker": ticker, "side": side}
+        if type_ is not None:
+            body["type"] = type_
+        if price is not None:
+            body["price"] = price
+        if working_volume is not None:
+            body["workingVolume"] = working_volume
+        if size_usd is not None:
+            body["sizeUsd"] = size_usd
+        if size is not None:
+            body["size"] = size
+        return await self._post(f"/api/connections/{connection_id}/orders/sized", body)
+
+    async def place_ladder(self, connection_id: int, ticker: str, side: str, price: float, type_: Optional[str] = None, closing: Optional[bool] = None) -> Any:
+        """The multi-order ladder from one price."""
+        body: Dict[str, Any] = {"ticker": ticker, "side": side, "price": price}
+        if type_ is not None:
+            body["type"] = type_
+        if closing is not None:
+            body["closing"] = closing
+        return await self._post(f"/api/connections/{connection_id}/orders/ladder", body)
+
+    async def cancel_terminal_order(self, connection_id: int, order_id: int) -> Any:
+        """Cancels a stop or SL / TP the terminal holds."""
+        body: Dict[str, Any] = {"orderId": order_id}
+        return await self._post(f"/api/connections/{connection_id}/app-orders/cancel", body)
+
+    async def set_trading_linkage(self, external_id: str, enabled: bool) -> Any:
+        """Turns a book's trading linkage on or off."""
+        body: Dict[str, Any] = {"enabled": enabled}
+        return await self._put(f"/api/ui/documents/{quote(external_id, safe='')}/trading-linkage", body)
+
+    async def set_leverage(self, connection_id: int, ticker: str, leverage: float) -> Any:
+        """Changes the leverage."""
+        body: Dict[str, Any] = {"ticker": ticker, "leverage": leverage}
+        return await self._put(f"/api/connections/{connection_id}/leverage", body)
+
+    async def set_risk_limit(self, connection_id: int, ticker: str, risk_limit: float) -> Any:
+        """Changes the risk limit."""
+        body: Dict[str, Any] = {"ticker": ticker, "riskLimit": risk_limit}
+        return await self._put(f"/api/connections/{connection_id}/risk-limit", body)
+
+    async def transfer_funds(self, connection_id: int, coin: str, amount: float, from_: str, to: str) -> Any:
+        """Moves a coin between two wallets of one account. Real funds."""
+        body: Dict[str, Any] = {"coin": coin, "amount": amount, "from": from_, "to": to}
+        return await self._post(f"/api/connections/{connection_id}/wallets/transfer", body)
+
+    async def reset_finres(self, connection_id: int) -> Any:
+        """Resets one connection's Finres."""
+        body: Dict[str, Any] = {"connectionId": connection_id}
+        return await self._post(f"/api/finres/reset", body)
+
+    async def hide_finres_coin(self, connection_id: int, coin: str, hidden: Optional[bool] = None) -> Any:
+        """Hides or shows a coin in Finres."""
+        body: Dict[str, Any] = {"connectionId": connection_id, "coin": coin}
+        if hidden is not None:
+            body["hidden"] = hidden
+        return await self._post(f"/api/finres/hide-coin", body)
+
+    async def get_terminal_orders(self, connection_id: int, ticker: Optional[str] = None) -> Any:
+        """Stops and SL / TP the terminal holds."""
+        query = f"?Ticker={quote(ticker, safe='')}" if ticker else ""
+        return await self._get(f"/api/connections/{connection_id}/app-orders{query}")
+
+    async def get_trading_linkage(self, external_id: str) -> Any:
+        """A book's trading linkage."""
+        return await self._get(f"/api/ui/documents/{quote(external_id, safe='')}/trading-linkage")
+
+    async def get_leverage(self, connection_id: int, ticker: str) -> Any:
+        """Current leverage, range, max position, risk limit."""
+        return await self._get(f"/api/connections/{connection_id}/leverage?Ticker={quote(ticker, safe='')}")
+
+    async def get_leverage_tiers(self, connection_id: int, ticker: str) -> Any:
+        """The leverage tier table."""
+        return await self._get(f"/api/connections/{connection_id}/leverage-tiers?Ticker={quote(ticker, safe='')}")
+
+    async def get_smart_leverage(self, connection_id: int, ticker: str) -> Any:
+        """The computed smart leverage."""
+        return await self._get(f"/api/connections/{connection_id}/smart-leverage?Ticker={quote(ticker, safe='')}")
+
+    async def get_wallets(self, connection_id: int) -> Any:
+        """Wallets and balances of an account."""
+        return await self._get(f"/api/connections/{connection_id}/wallets")
+
+    async def delete_trade(self, trade_id: int) -> Any:
+        """Deletes one trade from the local history."""
+        return await self._delete(f"/api/trades/{trade_id}")
+
+    async def delete_all_trades(self) -> Any:
+        """Deletes the whole local trade history."""
+        return await self._delete(f"/api/trades")

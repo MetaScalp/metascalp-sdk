@@ -996,6 +996,149 @@ curl "http://127.0.0.1:17845/api/connections/1/leverage-limits?Ticker=BTCUSDT&Le
 
 ---
 
+### Trading and account actions (MC-1260)
+
+Each route runs the terminal's own gesture: the order book's trading actions (on the open book of the instrument, or on a temporary one fed the same way), the Positions / Orders windows or the transfer dialog. Margin mode, order types, slippage, cancel flags and working volumes come from the order-book settings of the ticker. On an open book with trading linkage the linked books repeat the action (`linked: true`). Trading routes refuse a view-only connection and a connection with API trading disabled.
+
+#### Positions
+
+**`POST /api/connections/{connectionId}/positions/close`** — Close a position. Body `{ ticker }`. The book's close-position button: its order type (market / limit), slippage and cancel-orders flags.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`POST /api/connections/{connectionId}/positions/close-or-cancel`** — Close or cancel. Body `{ ticker }`. Closes the position if there is one, else cancels the ticker's limit and stop orders.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`POST /api/connections/{connectionId}/positions/reverse`** — Reverse a position. Body `{ ticker }`. The book's reverse: a close order, then the same size the other way at the slippage price (two orders).
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`PUT /api/connections/{connectionId}/positions/sl-tp`** — Set stop-loss / take-profit. Body `{ ticker, type: "StopLoss" | "TakeProfit", price }`. Places or replaces: the old order of the type is cancelled, the new one carries the position size. A price the market has passed is refused.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`POST /api/connections/{connectionId}/positions/break-even`** — Stop-loss to break-even. Body `{ ticker }`. A stop-loss at the entry price; refused while the position is in loss.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`POST /api/connections/{connectionId}/positions/sync`** — Synchronise a position. Body `{ ticker }`. The book's sync button. Places no order.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`POST /api/connections/{connectionId}/positions/reset`** — Reset a spot position. Body `{ ticker }`. Spot and Binance Alpha only: removes the terminal's position record.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`POST /api/positions/close-all`** — Close all positions. Body (optional) `{ connectionId?, cancelOrders? }`. The Positions window's button; `cancelOrders: true` cancels all orders first. Without `connectionId` it acts on the connections the API may trade on (view-only and API-trading-disabled ones are left out).
+
+→ `{ status, positions[], orders[] }`, each row `{ ticker, sent, error }`.
+
+#### Orders
+
+**`POST /api/connections/{connectionId}/orders/move`** — Move an order. Body `{ ticker, orderId, price }`. The drag gesture: cancel and place again with the same size and type. Limit, stop, SL and TP, exchange or terminal-held.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`POST /api/connections/{connectionId}/orders/cancel-filtered`** — Cancel by filter. Body `{ ticker?, side?, types?: ["Limit","Stop","StopLoss","TakeProfit"], price? }`. No ticker = every ticker of the connection; `price` needs a ticker. Terminal-held orders included.
+
+→ With `ticker`: `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`. Without: `{ status: "ok" | "partial", cancelledCount, errors[] }`.
+
+**`POST /api/orders/cancel-filtered`** — Cancel by filter, all connections. Body `{ side?, types? }`: the "cancel all ..." hotkeys across every trading connection.
+
+→ `{ status, cancelledCount, errors[] }`.
+
+**`POST /api/orders/cancel-all`** — Cancel all orders. Body (optional) `{ connectionId? }`: the Orders window's cancel-all button, across tickers and connections. Without `connectionId` it acts on the connections the API may trade on.
+
+→ `{ status, cancelledCount, orders[] }`.
+
+**`POST /api/connections/{connectionId}/orders/sized`** — Order sized like the book. Body `{ ticker, side, type?: "Limit" | "Market" | "Stop", price?, workingVolume?: 1-5, sizeUsd?, size? }`: at most one of the three sizes, none = the selected working volume. Split above the maximum size.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`POST /api/connections/{connectionId}/orders/ladder`** — Multi-order ladder. Body `{ ticker, side, price, type?: "Limit" | "Stop", closing? }`: one order per `multiOrders` settings row. `closing` caps the rows by the position.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+**`GET /api/connections/{connectionId}/app-orders`** — Terminal-held stops and SL/TP. Query `Ticker` (optional). The orders the terminal itself holds; they are not on the exchange.
+
+→ `{ connectionId, count, orders[] }` (the order fields, `location: "Terminal"`).
+
+**`POST /api/connections/{connectionId}/app-orders/cancel`** — Cancel a terminal-held order. Body `{ orderId }`: the order book's own cancel.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+#### Trading linkage
+
+**`GET /api/ui/documents/{externalId}/trading-linkage`** — Trading linkage of a book. An open order book or aggregated order book.
+
+→ `{ externalId, enabled, linkGroup, connectionId, ticker }`.
+
+**`PUT /api/ui/documents/{externalId}/trading-linkage`** — Set trading linkage. Body `{ enabled }`: the book's checkbox.
+
+→ As the GET.
+
+#### Leverage and risk limit
+
+**`GET /api/connections/{connectionId}/leverage`** — Current leverage. Query `Ticker`.
+
+→ `{ leverage, minLeverage, maxLeverage, step, availableLeverages, maxPosition, marginMode, riskLimit, riskLimitTiers }`.
+
+**`PUT /api/connections/{connectionId}/leverage`** — Set leverage. Body `{ ticker, leverage }`, within the instrument's range.
+
+→ `{ status, leverage }`.
+
+**`GET /api/connections/{connectionId}/leverage-tiers`** — Leverage tier table. Query `Ticker`. Futures / perpetual markets.
+
+→ `{ count, tiers[] }`, each `{ fromLeverage, maxLeverage, maxPosition }`.
+
+**`PUT /api/connections/{connectionId}/risk-limit`** — Set the risk limit. Body `{ ticker, riskLimit }`, one of `riskLimitTiers`.
+
+→ `{ status, riskLimit }`.
+
+**`GET /api/connections/{connectionId}/smart-leverage`** — Compute smart leverage. Query `Ticker`.
+
+→ `{ smartLeverage }` (`null` = none).
+
+**`POST /api/connections/{connectionId}/smart-leverage`** — Apply smart leverage. Body `{ ticker }`.
+
+→ `{ status, error, cancelledCount, linked, orders[] }`; each sent order `{ clientId, side, type, price, size, marginMode }`. A refusal is `400` with the same shape and the reason in `error`.
+
+#### Trades, Finres and wallet transfer
+
+**`DELETE /api/trades/{tradeId}`** — Delete a trade. The Trades window's row delete. An exchange-ledger row (negative id) answers `501`.
+
+→ `{ status, tradeId }`.
+
+**`DELETE /api/trades`** — Delete all trades. The whole local history. Cannot be undone.
+
+→ `{ status }`.
+
+**`POST /api/finres/reset`** — Reset a connection's Finres. Body `{ connectionId }`: the row's reset button.
+
+→ `{ status, connectionId }`.
+
+**`POST /api/finres/hide-coin`** — Hide or show a coin. Body `{ connectionId, coin, hidden? }` (default `true`).
+
+→ `{ status, connectionId, coin, hidden }`.
+
+**`GET /api/connections/{connectionId}/wallets`** — Wallets of an account. The wallets the transfer dialog offers; `400` with the dialog's reason where transfer is disabled.
+
+→ `{ wallets[] }`, each `{ wallet, name, error, coins[] }`, each coin `{ coin, balance, transferable, amountDecimals }`.
+
+**`POST /api/connections/{connectionId}/wallets/transfer`** — Transfer between wallets. Body `{ coin, amount, from, to }`. Moves real funds between two wallets of one account.
+
+→ `{ status, error, outcome: "Success" | "Unknown" | "Refused" | "NoPermission", message }`. Never retry an `Unknown`.
+
+#### Changes to existing routes
+
+- MC-1260: the order goes out with the margin mode, guaranteed SL/TP flag and price reference of the order book's own gesture for this ticker (its settings), and linked books repeat it.
+- MC-1260: each order also carries `location` (`"Terminal"` | `"Exchange"`) and `sizeUsd`; `order_update` pushes the same two.
+- MC-1260: each position also carries `pnl`, `sizeUsd`, `liquidationPrice`, `leverage`, `stopLoss`, `takeProfit`, `fee`, `funding`, `openTime` (the Positions window's columns; `null` where it shows none). `position_update` pushes the same fields; the terminal books a fill in the Trades window after it pushes the position, so the same `position_update` is sent again with the booked `sizeUsd`, `fee`, `pnl` and `openTime` — the last one is current.
+- MC-1260: each connection also carries `hiddenCoins[]` and `prop` (`null`, or `{ subAccountId, result, fee, marginCall, isMargined, buyingPower, remainingBuyingPower }` for a prop / sub-account).
+- MC-1260: each trade also carries `points` (price steps; live for an open trade) and `liquidationPrice` (open trades).
+- Trading behaviour (MC-1260): `TrailingStopTrigger`, `TrailingStopLoss` (percent, 0 = off), `MultiOrders` (`[{ distancePercent, volumePercent }]`), `CancelOrdersOnPositionClose`, `ClosePositionBeforeCancelOrders`, `AutoSmartLeverage`, `AlertChannelIds`. A value outside its list is now refused with `400` `{ error, allowed }` and nothing is stored: `OrderType` (`LimitOrder`, `MarketOrder`), `StopLossTakeProfitLocation` (the venue's own list, as the settings window offers it: `Server` where the market has a venue-side SL/TP, `Application`, `Guaranteed` on BingX futures only), `ProfitDisplayType` (`Points`, `Points * Amount`, `Percent`), `TicksStyle` (`Dots`, `Lines`, `Dots And Lines`), `TimeFrame` (a standard or one of the custom cluster timeframes).
+
 ### Market data
 
 #### Get Order Book Snapshot

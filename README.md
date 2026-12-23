@@ -152,6 +152,36 @@ Full reference with request/response shapes: [MetaScalp API docs](https://metasc
 | `GET` | `/api/connections/{id}/orders?Ticker=X` | Get open orders (without `Ticker`: every open order of the account, as the Orders window reads them) |
 | `GET` | `/api/trades` | Trades history of the Trades window (filters `connectionIds`, `ticker`, `direction`, `closeDateFrom`, `closeDateTo`, `page`, `pageSize` 1-100) with `totalProfit` / `totalCommission` of the whole filter; no exchange request |
 | `GET` | `/api/trades/{tradeId}/orders` | The orders (fills) the Trades window shows under one trade |
+| `POST` | `/api/connections/{id}/positions/close` | Closes the position as the order book's button does. |
+| `POST` | `/api/connections/{id}/positions/close-or-cancel` | Closes the position, or cancels limit and stop orders when there is none. |
+| `POST` | `/api/connections/{id}/positions/reverse` | Reverses the position (close, then the same size the other way). |
+| `POST` | `/api/connections/{id}/positions/break-even` | Stop-loss at the entry price. |
+| `POST` | `/api/connections/{id}/positions/sync` | Re-reads the position from the exchange. Places no order. |
+| `POST` | `/api/connections/{id}/positions/reset` | Spot: removes the terminal's position record. |
+| `POST` | `/api/connections/{id}/smart-leverage` | Computes and sets the smart leverage. |
+| `PUT` | `/api/connections/{id}/positions/sl-tp` | Places or replaces the SL / TP with the position size. |
+| `POST` | `/api/positions/close-all` | Closes every position (of one connection, or all); optionally cancels orders first. |
+| `POST` | `/api/connections/{id}/orders/move` | Moves an order to a new price, same size and type. |
+| `POST` | `/api/connections/{id}/orders/cancel-filtered` | Cancels the orders matching the filters. |
+| `POST` | `/api/orders/cancel-filtered` | The same filters across every trading connection. |
+| `POST` | `/api/orders/cancel-all` | Cancels every open order (of one connection, or all). |
+| `POST` | `/api/connections/{id}/orders/sized` | An order sized as the book sizes it. |
+| `POST` | `/api/connections/{id}/orders/ladder` | The multi-order ladder from one price. |
+| `POST` | `/api/connections/{id}/app-orders/cancel` | Cancels a stop or SL / TP the terminal holds. |
+| `PUT` | `/api/ui/documents/{externalId}/trading-linkage` | Turns a book's trading linkage on or off. |
+| `PUT` | `/api/connections/{id}/leverage` | Changes the leverage. |
+| `PUT` | `/api/connections/{id}/risk-limit` | Changes the risk limit. |
+| `POST` | `/api/connections/{id}/wallets/transfer` | Moves a coin between two wallets of one account. Real funds. |
+| `POST` | `/api/finres/reset` | Resets one connection's Finres. |
+| `POST` | `/api/finres/hide-coin` | Hides or shows a coin in Finres. |
+| `GET` | `/api/connections/{id}/app-orders` | Stops and SL / TP the terminal holds. |
+| `GET` | `/api/ui/documents/{externalId}/trading-linkage` | A book's trading linkage. |
+| `GET` | `/api/connections/{id}/leverage` | Current leverage, range, max position, risk limit. |
+| `GET` | `/api/connections/{id}/leverage-tiers` | The leverage tier table. |
+| `GET` | `/api/connections/{id}/smart-leverage` | The computed smart leverage. |
+| `GET` | `/api/connections/{id}/wallets` | Wallets and balances of an account. |
+| `DELETE` | `/api/trades/{tradeId}` | Deletes one trade from the local history. |
+| `DELETE` | `/api/trades` | Deletes the whole local trade history. |
 | `GET` | `/api/finres` | PnL snapshot of the Finres window: result, fee, funds, available, blocked per connection and coin (`known: false` with a reason when nothing is held); no exchange request |
 | `GET` | `/api/connections/{id}/positions` | Get open positions |
 | `GET` | `/api/connections/{id}/balance` | Get account balances |
