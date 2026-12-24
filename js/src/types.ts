@@ -1452,3 +1452,256 @@ export interface DensityTaskTemplateResponse {
   status: string;
   template: DensityTaskTemplateInfo;
 }
+
+// ---- MC-1264: workspace layouts, tabs, windows, docking, connections, proxies, app settings ----
+
+export interface WorkspaceLayout {
+  id: number;
+  name: string;
+  savedAt: string;
+}
+
+export interface WorkspaceLayoutsResponse {
+  layouts: WorkspaceLayout[];
+}
+
+export interface SaveWorkspaceLayoutRequest {
+  /** 1-100 characters, as the page's name box takes. */
+  name: string;
+  /** true = replace a layout of the same name (case-insensitive); otherwise such a name answers 409 with `existingId`. */
+  overwrite?: boolean;
+}
+
+export interface SaveWorkspaceLayoutResponse extends WorkspaceLayout {
+  overwritten: boolean;
+}
+
+export interface ApplyWorkspaceLayoutResponse {
+  id: number;
+  name: string;
+  applied: true;
+  /** null, or the reason the layout opened only in part. */
+  incomplete: string | null;
+  /** The books whose connection or ticker was not found. */
+  unmatched: { exchange: string; marketType: string; ticker: string }[];
+  unboundLinkGroups: number;
+}
+
+export interface DeleteWorkspaceLayoutResponse {
+  id: number;
+  name: string;
+  deleted: true;
+}
+
+/** The tab shape answered by addTab, addToTab and updateTab. */
+export interface TabControlResponse {
+  windowId: number;
+  tabId: number;
+  tabName: string | null;
+  color: string | null;
+  position: number;
+  /** The tab's document externalIds. */
+  documents: string[];
+}
+
+export interface AddTabContentRequest {
+  kind: 'orderBook' | 'chart' | 'tradingViewChart' | 'orderBookWithChart';
+  /** orderBookWithChart only; default below. */
+  chartPosition?: 'above' | 'below';
+  /** orderBookWithChart only; default chart. */
+  chartType?: 'chart' | 'tradingViewChart';
+  /** orderBookWithChart only: 1 or 2; default 1. */
+  orderBooks?: 1 | 2;
+}
+
+export interface UpdateTabRequest {
+  /** 1-100 characters, not blank. */
+  name?: string;
+  /** "#RRGGBB", or "" to remove the colour. */
+  color?: string;
+  /** The 0-based place among the window's tabs. */
+  position?: number;
+}
+
+export interface DuplicateTabResponse {
+  sourceTabId: number;
+  windowId: number;
+  tabId: number;
+  tabName: string | null;
+}
+
+export interface UpdateWindowPlacementRequest {
+  /** Screen coordinates within ±20000 pixels. */
+  top?: number;
+  left?: number;
+  /** 100-20000 pixels. */
+  width?: number;
+  height?: number;
+  state?: 'normal' | 'minimized' | 'maximized';
+  pinOnTop?: boolean;
+}
+
+export interface WorkspaceWindowResponse {
+  windowId: number;
+  windowType: string;
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  state: string;
+  pinOnTop: boolean;
+}
+
+export interface DuplicateWindowResponse {
+  sourceWindowId: number;
+  window: WorkspaceWindowResponse;
+}
+
+export interface DockDocumentRequest {
+  action: 'float' | 'dock' | 'move';
+  /** With action move only: the tab the document goes into. */
+  tabId?: number;
+}
+
+export interface DockDocumentResponse {
+  externalId: string;
+  action: string;
+  windowId: number | null;
+  tabId: number | null;
+  floating: boolean;
+  /** false when the document already was so. */
+  changed: boolean;
+}
+
+export type SettingsWindowPage =
+  | 'connections'
+  | 'hotkeys'
+  | 'proxy'
+  | 'display'
+  | 'displayGeneral'
+  | 'themes'
+  | 'windowBar'
+  | 'general'
+  | 'recording';
+
+export interface WhatsNewResponse {
+  available: boolean;
+  installedVersion: string | null;
+  offeredVersion: string | null;
+  entries: { version: string; key: string; title: string; text: string; where: string | null }[];
+}
+
+export interface ConnectAllReadOnlyResponse {
+  /** The new connection ids. */
+  created: number[];
+  excludedMarketIds: number[];
+}
+
+export interface ConnectionSettings {
+  id: number;
+  name: string;
+  marketId: number;
+  color: string | null;
+  order: number;
+  autoConnect: boolean;
+  depthType: string;
+  proxyId: number | null;
+  proxyName: string | null;
+  useProxyForMarketData: boolean;
+  syncOrderBookAndTape: boolean;
+  /** The state as a name, e.g. Disconnected. */
+  state: string;
+}
+
+export interface UpdateConnectionSettingsRequest {
+  name?: string;
+  /** "#RRGGBB", or "" for no colour. */
+  color?: string;
+  /** The 1-based place in the connection list. */
+  order?: number;
+  autoConnect?: boolean;
+  /** A ConnectionDepthType name; Combined is HyperLiquid's only. */
+  depthType?: string;
+  /** A proxy id from getProxies; 0 = no proxy. */
+  proxyId?: number;
+  useProxyForMarketData?: boolean;
+  /** Binance USDⓈ-M futures only. */
+  syncOrderBookAndTape?: boolean;
+}
+
+export interface ProxyServer {
+  id: number;
+  name: string;
+  /** null for a built-in proxy. */
+  ip: string | null;
+  port: string | null;
+  isDefault: boolean;
+}
+
+export interface ProxiesResponse {
+  proxies: ProxyServer[];
+}
+
+/** Never a login or a password: those are entered on the page. */
+export interface ProxyRequest {
+  name?: string;
+  ip?: string;
+  /** 1-65535. */
+  port?: string;
+}
+
+export interface ProxyLatencyResponse {
+  connectionId: number;
+  measurable: boolean;
+  /** proxyId null = no proxy. */
+  results: { proxyId: number | null; name: string; milliseconds: number | null; failure: string | null }[];
+}
+
+export interface WindowBarItem {
+  id: string;
+  visible: boolean;
+  name?: string | null;
+  display?: 'Icon' | 'Text' | 'IconText' | null;
+}
+
+export interface WindowBarTopEntry extends WindowBarItem {
+  /** A group's items; absent on a button. */
+  items?: WindowBarItem[] | null;
+}
+
+export interface WindowBarSettings {
+  isDefault: boolean;
+  topMenu: WindowBarTopEntry[] | null;
+  plusMenu: WindowBarTopEntry[] | null;
+  titleBarIcons: WindowBarItem[] | null;
+  knownIds: string[];
+}
+
+/** Each list given replaces the saved one; reset: true alone restores the default bar. */
+export interface UpdateWindowBarRequest {
+  topMenu?: WindowBarTopEntry[];
+  plusMenu?: WindowBarTopEntry[];
+  titleBarIcons?: WindowBarItem[];
+  reset?: boolean;
+}
+
+export interface BackgroundSettings {
+  imageSet: boolean;
+  /** 0-100. */
+  transparency: number;
+}
+
+export interface TitleBarSettings {
+  windowActivationSync: boolean;
+  /** The clock's UTC offset in hours, -12 to 12. */
+  displayTimeZone: number;
+  newYearSnow: boolean;
+}
+
+export interface UpdateStatusResponse {
+  installedVersion: string;
+  offeredVersion: string | null;
+  status: string;
+  /** The download percent while Downloading, else null. */
+  progress: number | null;
+}

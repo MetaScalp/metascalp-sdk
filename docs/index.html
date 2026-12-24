@@ -933,12 +933,13 @@
     <div class="endpoint-header" onclick="toggle('ep-connections')">
       <span class="method method-get">GET</span>
       <span class="endpoint-path">/api/connections</span>
-      <span class="endpoint-desc">List active exchange connections</span>
+      <span class="endpoint-desc">List exchange connections (active first, then the disconnected ones)</span>
       <span class="chevron">&#9656;</span>
     </div>
     <div class="endpoint-body">
       <div class="docs">
         <p>Returns all currently active exchange connections. Use the <code>id</code> from the response to query orders, positions, balances, or to subscribe via WebSocket.</p>
+        <p>The active connections come first, unchanged (same order, fields and values). After them (MC-1264) come the configured connections that are not open, each with <code>state: 0</code> (Disconnected) and <code>apiTradingEnabled: false</code>, so a script can see them and connect one with <code>POST /api/connections/{connectionId}/connect</code>. A client that wants only the active ones keeps the rows whose <code>state</code> is not 0.</p>
         <table>
           <tr><th>Field</th><th>Type</th><th>Description</th></tr>
           <tr><td><code>id</code></td><td>integer</td><td>Connection ID &mdash; use for all exchange operations</td></tr>
@@ -4274,6 +4275,580 @@
     </div>
   </div>
 
+  <!-- MC-1264: workspace layouts, tabs, windows, docking, Settings, What's new -->
+  <div class="section-label">Workspace layouts, tabs, windows, docking</div>
+
+  <div class="docs" style="margin:8px 0 16px;">
+    <p>The workspace over the API, each route doing what its click does: Settings &rarr; General &laquo;Layouts&raquo; (save, apply, delete a workspace layout), the &laquo;+&raquo; menu's new tab and add items, tab rename / colour / reorder / duplicate, window placement and duplicate, float / dock / move of a book or chart, Settings opened on a page, and &laquo;What's new&raquo;. The page's confirmations are not asked: the caller asked for the action. Every field is checked before anything changes; an unknown body field is <code>400</code>; the client never receives raw exception text. Nothing here places, moves or cancels an order. Window, tab and document ids come from <code>GET /api/ui/state</code>.</p>
+  </div>
+
+  <!-- /api/workspace-layouts (GET) -->
+  <div class="endpoint" id="ep-workspace-layouts-get">
+    <div class="endpoint-header" onclick="toggle('ep-workspace-layouts-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/workspace-layouts</span>
+      <span class="endpoint-desc">List the saved workspace layouts</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ layouts[] { id, name, savedAt } }</code> &mdash; the rows of Settings &rarr; General &laquo;Layouts&raquo;.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/workspace-layouts (POST) -->
+  <div class="endpoint" id="ep-workspace-layouts-save">
+    <div class="endpoint-header" onclick="toggle('ep-workspace-layouts-save')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/workspace-layouts</span>
+      <span class="endpoint-desc">Save the current workspace as a named layout</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>yes</td><td>1&ndash;100 characters (trimmed), as the page's name box takes.</td></tr>
+          <tr><td><code>overwrite</code></td><td>boolean</td><td>no</td><td><code>true</code> = replace a layout of the same name (case-insensitive); the page asks the same.</td></tr>
+        </table>
+        <p>Answer: <code>{ id, name, savedAt, overwritten }</code>.</p>
+        <p><strong>Errors:</strong> a missing / blank / too long <code>name</code> &rarr; <code>400</code> with <code>field: "name"</code>; a layout of that name exists and <code>overwrite</code> is not <code>true</code> &rarr; <code>409</code> &laquo;A layout named '&hellip;' exists. Send overwrite: true to replace it&raquo; with <code>field: "name"</code> and <code>existingId</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/workspace-layouts/{layoutId}/apply (POST) -->
+  <div class="endpoint" id="ep-workspace-layouts-apply">
+    <div class="endpoint-header" onclick="toggle('ep-workspace-layouts-apply')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/workspace-layouts/{layoutId}/apply</span>
+      <span class="endpoint-desc">Apply a saved layout (replaces the open windows)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>No body (or <code>{}</code>). Runs the page's &laquo;Apply&raquo;: the current windows are replaced by the layout's. Answer: <code>{ id, name, applied: true, incomplete, unmatched[] { exchange, marketType, ticker }, unboundLinkGroups }</code> &mdash; <code>unmatched</code> are the books whose connection or ticker was not found; <code>incomplete</code> is <code>null</code>, or the reason the layout opened only in part.</p>
+        <p><strong>Errors:</strong> a non-numeric id &rarr; <code>400 Invalid layout ID</code>; an unknown id &rarr; <code>404</code> &laquo;Layout {layoutId} not found&raquo;; another apply is still running &rarr; <code>409</code> <code>{ error, busy: true }</code> &laquo;Another workspace layout is being applied&raquo; (one apply at a time, as the page's; the call is refused, not queued &mdash; send it again once the first one answered); the apply failed &rarr; <code>500</code> &laquo;The layout was not applied; the current workspace stays as it was&raquo; (also reported to Sentry, as the page reports it).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/workspace-layouts/{layoutId} (DELETE) -->
+  <div class="endpoint" id="ep-workspace-layouts-delete">
+    <div class="endpoint-header" onclick="toggle('ep-workspace-layouts-delete')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/workspace-layouts/{layoutId}</span>
+      <span class="endpoint-desc">Delete a saved layout</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ id, name, deleted: true }</code>. <strong>Errors:</strong> a non-numeric id &rarr; <code>400</code>; an unknown id &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/windows/{windowId}/tabs (POST) -->
+  <div class="endpoint" id="ep-ui-add-tab">
+    <div class="endpoint-header" onclick="toggle('ep-ui-add-tab')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/windows/{windowId}/tabs</span>
+      <span class="endpoint-desc">Add an empty tab to a workspace window</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "name": "Scalp" }</code>, optional (1&ndash;100 characters, not blank; omitted &rarr; the menu's <code>Tab N</code>). The &laquo;+&raquo; menu's new tab. Answer (the tab shape, also of the next routes): <code>{ windowId, tabId, tabName, color, position, documents[] }</code>.</p>
+        <p><strong>Errors:</strong> a bad <code>name</code> &rarr; <code>400</code> with <code>field</code>; a window that is not an open workspace window &rarr; <code>404</code>; a window without tabs &rarr; <code>400</code>. Tab writes of one window (a new tab, &laquo;+&raquo; into a tab) run one at a time; each answer names the tab its own call created.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/tabs/{tabId}/documents (POST) -->
+  <div class="endpoint" id="ep-ui-add-to-tab">
+    <div class="endpoint-header" onclick="toggle('ep-ui-add-to-tab')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/tabs/{tabId}/documents</span>
+      <span class="endpoint-desc">Add an order book / chart to a tab (the &laquo;+&raquo; menu)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>kind</code></td><td>string</td><td>yes</td><td><code>orderBook</code>, <code>chart</code>, <code>tradingViewChart</code> or <code>orderBookWithChart</code>.</td></tr>
+          <tr><td><code>chartPosition</code></td><td>string</td><td>no</td><td><code>orderBookWithChart</code> only: <code>above</code> or <code>below</code> (default <code>below</code>).</td></tr>
+          <tr><td><code>chartType</code></td><td>string</td><td>no</td><td><code>orderBookWithChart</code> only: <code>chart</code> or <code>tradingViewChart</code> (default <code>chart</code>).</td></tr>
+          <tr><td><code>orderBooks</code></td><td>integer</td><td>no</td><td><code>orderBookWithChart</code> only: 1 or 2 (default 1).</td></tr>
+        </table>
+        <p>Answer: the tab shape; <code>documents</code> lists the tab's document <code>externalId</code>s. Fill a new book with <code>PUT /api/ui/documents/{externalId}/ticker</code>.</p>
+        <p><strong>Errors:</strong> a missing / unknown <code>kind</code>, a chart option with another kind, a bad option value &rarr; <code>400</code> with <code>field</code> and <code>allowed</code>; an unknown tab &rarr; <code>404</code>; <code>orderBookWithChart</code> in a light workspace &rarr; <code>400</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/tabs/{tabId} (PUT) -->
+  <div class="endpoint" id="ep-ui-update-tab">
+    <div class="endpoint-header" onclick="toggle('ep-ui-update-tab')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/ui/tabs/{tabId}</span>
+      <span class="endpoint-desc">Rename, colour or move a tab</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>no</td><td>1&ndash;100 characters, not blank.</td></tr>
+          <tr><td><code>color</code></td><td>string</td><td>no</td><td><code>"#RRGGBB"</code>, or <code>""</code> to remove the colour.</td></tr>
+          <tr><td><code>position</code></td><td>integer</td><td>no</td><td>The 0-based place among the window's tabs.</td></tr>
+        </table>
+        <p>At least one field. Answer: the tab shape. <strong>Errors:</strong> no field &rarr; <code>400</code> &laquo;Give at least one of 'name', 'color', 'position'.&raquo;; a bad field &rarr; <code>400</code> with <code>field</code>; an unknown tab &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/tabs/{tabId}/duplicate (POST) -->
+  <div class="endpoint" id="ep-ui-duplicate-tab">
+    <div class="endpoint-header" onclick="toggle('ep-ui-duplicate-tab')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/tabs/{tabId}/duplicate</span>
+      <span class="endpoint-desc">Duplicate a tab</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>No body. The tab's &laquo;Duplicate tab&raquo;. Answer: <code>{ sourceTabId, windowId, tabId, tabName }</code>. <strong>Errors:</strong> an unknown tab &rarr; <code>404</code>; a tab that cannot be duplicated &rarr; <code>400</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/windows/{windowId}/placement (PUT) -->
+  <div class="endpoint" id="ep-ui-window-placement">
+    <div class="endpoint-header" onclick="toggle('ep-ui-window-placement')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/ui/windows/{windowId}/placement</span>
+      <span class="endpoint-desc">Move, resize, minimize / maximize or pin a workspace window</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>top</code>, <code>left</code></td><td>number</td><td>no</td><td>Screen coordinates within &plusmn;20000 pixels.</td></tr>
+          <tr><td><code>width</code>, <code>height</code></td><td>number</td><td>no</td><td>100&ndash;20000 pixels.</td></tr>
+          <tr><td><code>state</code></td><td>string</td><td>no</td><td><code>normal</code>, <code>minimized</code> or <code>maximized</code>.</td></tr>
+          <tr><td><code>pinOnTop</code></td><td>boolean</td><td>no</td><td>Always on top.</td></tr>
+        </table>
+        <p>At least one field; workspace and light workspace windows. Answer (the window shape): <code>{ windowId, windowType, top, left, width, height, state, pinOnTop }</code>.</p>
+        <p><strong>Errors:</strong> no field &rarr; <code>400</code>; a value out of range &rarr; <code>400</code> with <code>field</code> (and <code>allowed</code> for <code>state</code>); a window that is not an open workspace window &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/windows/{windowId}/duplicate (POST) -->
+  <div class="endpoint" id="ep-ui-duplicate-window">
+    <div class="endpoint-header" onclick="toggle('ep-ui-duplicate-window')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/windows/{windowId}/duplicate</span>
+      <span class="endpoint-desc">Duplicate a workspace window</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>No body. &laquo;Duplicate window&raquo;. Answer: <code>{ sourceWindowId, window }</code> with the new window's shape. <strong>Errors:</strong> an unknown window &rarr; <code>404</code>; a window that cannot be duplicated &rarr; <code>400</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/documents/{externalId}/dock (POST) -->
+  <div class="endpoint" id="ep-ui-dock-document">
+    <div class="endpoint-header" onclick="toggle('ep-ui-dock-document')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/dock</span>
+      <span class="endpoint-desc">Float, dock or move a book / chart</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>action</code></td><td>string</td><td>yes</td><td><code>float</code> (out of its tab), <code>dock</code> (back into it) or <code>move</code> (into another tab).</td></tr>
+          <tr><td><code>tabId</code></td><td>integer</td><td>with <code>move</code></td><td>The tab the document goes into; taken only by <code>move</code>.</td></tr>
+        </table>
+        <p><code>float</code> shows the document's tab first; <code>move</code> shows the target tab and places the document beside what is there, as the &laquo;+&raquo; menu places a new one. A move that does not arrive leaves the document where it was.</p>
+        <p>Answer: <code>{ externalId, action, windowId, tabId, floating, changed }</code> (<code>changed: false</code> when it already was so).</p>
+        <p><strong>Errors:</strong> a non-GUID <code>externalId</code> &rarr; <code>400</code>; a missing / unknown <code>action</code>, a missing or extra <code>tabId</code> &rarr; <code>400</code> with <code>field</code>; a document not open in a workspace tab &rarr; <code>404</code>; an action the document cannot do &rarr; <code>400</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/ui/settings-window (POST) -->
+  <div class="endpoint" id="ep-ui-settings-window">
+    <div class="endpoint-header" onclick="toggle('ep-ui-settings-window')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/ui/settings-window</span>
+      <span class="endpoint-desc">Open Settings on a page</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "page": "proxy" }</code>, optional: <code>connections</code> (default), <code>hotkeys</code>, <code>proxy</code>, <code>display</code>, <code>displayGeneral</code>, <code>themes</code>, <code>windowBar</code>, <code>general</code>, <code>recording</code>. Settings is not modal: it opens (or comes to the front) on that page. Answer: <code>{ opened: true, page }</code>. <strong>Errors:</strong> an unknown page &rarr; <code>400</code> with <code>field: "page"</code> and <code>allowed</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/app/whats-new (GET) -->
+  <div class="endpoint" id="ep-app-whats-new">
+    <div class="endpoint-header" onclick="toggle('ep-app-whats-new')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/app/whats-new</span>
+      <span class="endpoint-desc">The &laquo;What's new&raquo; catalogue</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ available, installedVersion, offeredVersion, entries[] { version, key, title, text, where } }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/app/whats-new/open (POST) -->
+  <div class="endpoint" id="ep-app-whats-new-open">
+    <div class="endpoint-header" onclick="toggle('ep-app-whats-new-open')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/app/whats-new/open</span>
+      <span class="endpoint-desc">Open the &laquo;What's new&raquo; window</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>No body. Answer: <code>{ opened: true }</code>. <strong>Errors:</strong> nothing to show &rarr; <code>400</code> (the control panel hides its button then).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MC-1264: connection state, connection settings, proxies -->
+  <div class="section-label">Connection control and proxies</div>
+
+  <div class="docs" style="margin:8px 0 16px;">
+    <p>A connection card's buttons and non-secret settings, and Settings &rarr; Proxy. API keys, passwords, a proxy's login and password and the view-only / demo modes are never read or written here. <code>GET /api/connections</code> lists the configured connections that are not open too, with <code>state: 0</code> (Disconnected).</p>
+  </div>
+
+  <!-- /api/connections/{connectionId}/connect (POST) -->
+  <div class="endpoint" id="ep-connection-connect">
+    <div class="endpoint-header" onclick="toggle('ep-connection-connect')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/connect</span>
+      <span class="endpoint-desc">Connect a disconnected connection</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>No body. The card's connect button. The route waits up to 20 seconds for the venue, then answers the connection (the <code>GET /api/connections</code> row) with its <code>state</code> now; <code>1</code> (Connecting) = the connect goes on.</p>
+        <p><strong>Errors (the same on disconnect and cancel):</strong> a non-numeric id &rarr; <code>400</code>; an unknown connection &rarr; <code>404</code> &laquo;Connection {connectionId} not found&raquo;; a connection not in the state the action takes &rarr; <code>400</code> with <code>state</code> (connect takes a Disconnected one).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/disconnect (POST) -->
+  <div class="endpoint" id="ep-connection-disconnect">
+    <div class="endpoint-header" onclick="toggle('ep-connection-disconnect')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/disconnect</span>
+      <span class="endpoint-desc">Disconnect a connection</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>No body. The card's button on a connected (reconnecting, resetting) connection. Answer: the connection with its state. A disconnected one &rarr; <code>400</code> &laquo;not connected&raquo;; a connecting one &rarr; <code>400</code> naming <code>POST /api/connections/{connectionId}/cancel</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/cancel (POST) -->
+  <div class="endpoint" id="ep-connection-cancel">
+    <div class="endpoint-header" onclick="toggle('ep-connection-cancel')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/cancel</span>
+      <span class="endpoint-desc">Stop a connecting connection</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>No body. The card's button while it connects. Answer: the connection with its state. A connection that is not connecting &rarr; <code>400</code> with <code>state</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/connect-all-read-only (POST) -->
+  <div class="endpoint" id="ep-connections-connect-all">
+    <div class="endpoint-header" onclick="toggle('ep-connections-connect-all')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/connect-all-read-only</span>
+      <span class="endpoint-desc">Create view-only connections to every exchange market</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "excludedMarketIds": [3, 7] }</code>, optional &mdash; the markets left unchecked in the page's exchange filter; it is saved as that filter (omitted = keep the saved one, <code>[]</code> = none left out). Settings &rarr; Connections &laquo;Connect all (view only)&raquo;. Answer: <code>{ created[], excludedMarketIds[] }</code> (the new connection ids). It answers when the connects end, or after 20 seconds at most while the connections are still connecting (<code>GET /api/connections</code> shows their state). <strong>Errors:</strong> an id &le; 0 &rarr; <code>400</code> with <code>field: "excludedMarketIds"</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/settings (GET) -->
+  <div class="endpoint" id="ep-connection-settings-get">
+    <div class="endpoint-header" onclick="toggle('ep-connection-settings-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/settings</span>
+      <span class="endpoint-desc">A connection card's non-secret settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ id, name, marketId, color, order, autoConnect, depthType, proxyId, proxyName, useProxyForMarketData, syncOrderBookAndTape, state }</code> (<code>state</code> as a name). Any configured connection, open or not. An unknown connection &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/settings (PUT) -->
+  <div class="endpoint" id="ep-connection-settings-put">
+    <div class="endpoint-header" onclick="toggle('ep-connection-settings-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/settings</span>
+      <span class="endpoint-desc">Change a connection card's settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>no</td><td>Not blank.</td></tr>
+          <tr><td><code>color</code></td><td>string</td><td>no</td><td><code>"#RRGGBB"</code>, or <code>""</code> for no colour.</td></tr>
+          <tr><td><code>order</code></td><td>integer</td><td>no</td><td>The 1-based place in the connection list (the others move up / down).</td></tr>
+          <tr><td><code>autoConnect</code></td><td>boolean</td><td>no</td><td>Connect at start.</td></tr>
+          <tr><td><code>depthType</code></td><td>string</td><td>no</td><td>One of the depths the connection's card offers for its venue and market (a <code>ConnectionDepthType</code> name; another one is a <code>400</code> with <code>allowed</code>).</td></tr>
+          <tr><td><code>proxyId</code></td><td>integer</td><td>no</td><td>A proxy id from <code>GET /api/proxies</code>; <code>0</code> = no proxy. A built-in proxy turns <code>useProxyForMarketData</code> off.</td></tr>
+          <tr><td><code>useProxyForMarketData</code></td><td>boolean</td><td>no</td><td>Use the proxy for market data too (not with a built-in proxy).</td></tr>
+          <tr><td><code>syncOrderBookAndTape</code></td><td>boolean</td><td>no</td><td>Binance USD&#9416;-M futures only.</td></tr>
+        </table>
+        <p>At least one field; open windows follow at once. Answer: the settings (as GET).</p>
+        <p><strong>Errors:</strong> no field &rarr; <code>400</code>; a bad value, an unknown <code>depthType</code> (with <code>allowed</code>), an unknown <code>proxyId</code>, a field the market does not have &rarr; <code>400</code> with <code>field</code>; an unknown connection &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/proxies (GET) -->
+  <div class="endpoint" id="ep-proxies-get">
+    <div class="endpoint-header" onclick="toggle('ep-proxies-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/proxies</span>
+      <span class="endpoint-desc">List the proxies</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ proxies[] { id, name, ip, port, isDefault } }</code>. A built-in proxy (<code>isDefault: true</code>) shows no address (<code>ip</code> / <code>port</code> <code>null</code>). Logins and passwords are never answered.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/proxies (POST) -->
+  <div class="endpoint" id="ep-proxies-add">
+    <div class="endpoint-header" onclick="toggle('ep-proxies-add')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/proxies</span>
+      <span class="endpoint-desc">Add a proxy</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>yes</td><td>Not blank.</td></tr>
+          <tr><td><code>ip</code></td><td>string</td><td>yes</td><td>The address.</td></tr>
+          <tr><td><code>port</code></td><td>string</td><td>yes</td><td>1&ndash;65535.</td></tr>
+        </table>
+        <p>Answer: the added proxy. A login and a password are entered on the page. <strong>Errors:</strong> a missing / bad field &rarr; <code>400</code> with <code>field</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/proxies/{proxyId} (PUT) -->
+  <div class="endpoint" id="ep-proxies-update">
+    <div class="endpoint-header" onclick="toggle('ep-proxies-update')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/proxies/{proxyId}</span>
+      <span class="endpoint-desc">Change a user proxy</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any of <code>{ name, ip, port }</code>, at least one; the login and password stay as they are. Answer: the proxy. <strong>Errors (also on DELETE):</strong> a non-numeric id &rarr; <code>400</code>; an unknown proxy &rarr; <code>404</code>; a built-in proxy &rarr; <code>400</code> (not edited or deleted through the API); no field / a blank field / a bad port &rarr; <code>400</code> with <code>field</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/proxies/{proxyId} (DELETE) -->
+  <div class="endpoint" id="ep-proxies-delete">
+    <div class="endpoint-header" onclick="toggle('ep-proxies-delete')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/proxies/{proxyId}</span>
+      <span class="endpoint-desc">Delete a user proxy</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Connections that used it go without a proxy. Answer: <code>{ id, deleted: true }</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/connections/{connectionId}/proxy-latency (GET) -->
+  <div class="endpoint" id="ep-proxy-latency">
+    <div class="endpoint-header" onclick="toggle('ep-proxy-latency')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/proxy-latency</span>
+      <span class="endpoint-desc">Latency to the venue without a proxy and through each proxy</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The card's proxy-list latency, probed in parallel (up to 15 seconds). Answer: <code>{ connectionId, measurable, results[] { proxyId, name, milliseconds, failure } }</code> &mdash; <code>proxyId: null</code> is &laquo;no proxy&raquo;; <code>measurable: false</code> (empty <code>results</code>) when this venue cannot be probed. An unknown connection &rarr; <code>404</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MC-1264: window bar, background, title bar, update -->
+  <div class="section-label">Window bar, background, title bar, update</div>
+
+  <!-- /api/settings/window-bar (GET) -->
+  <div class="endpoint" id="ep-settings-window-bar-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-window-bar-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/window-bar</span>
+      <span class="endpoint-desc">Settings &rarr; Display &laquo;Window bar&raquo;</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ isDefault, topMenu, plusMenu, titleBarIcons, knownIds[] }</code>. A list is <code>null</code> while it is the default; an item is <code>{ id, visible, name?, display? }</code> (<code>display</code>: <code>Icon</code>, <code>Text</code>, <code>IconText</code>), a top-menu group adds <code>items[]</code>. <code>knownIds</code> are the item ids a list can hold.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/window-bar (PUT) -->
+  <div class="endpoint" id="ep-settings-window-bar-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-window-bar-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/window-bar</span>
+      <span class="endpoint-desc">Change the window bar</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any of <code>topMenu</code>, <code>plusMenu</code>, <code>titleBarIcons</code> (each list replaces the saved one), or <code>{ "reset": true }</code> alone for the default bar. Every window follows at once. Answer: the GET shape. <strong>Errors:</strong> nothing given, <code>reset</code> with a list, an entry without <code>id</code>, an unknown item id (with <code>known</code>), a bad <code>display</code>, an id listed twice, or a bar that leaves the &laquo;+&raquo; menu with no shown item &rarr; <code>400</code> with <code>field</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/background (GET) -->
+  <div class="endpoint" id="ep-settings-background-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-background-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/background</span>
+      <span class="endpoint-desc">The workspace background picture</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ imageSet, transparency }</code> (0&ndash;100, default 50). Choosing a picture takes a file path and is not exposed.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/background (PUT) -->
+  <div class="endpoint" id="ep-settings-background-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-background-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/background</span>
+      <span class="endpoint-desc">Set the background transparency</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: <code>{ "transparency": 40 }</code>, required, 0&ndash;100 (the Display page's slider). Answer: <code>{ imageSet, transparency }</code>. <strong>Errors:</strong> missing or out of range &rarr; <code>400</code> with <code>field: "transparency"</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/background/image (DELETE) -->
+  <div class="endpoint" id="ep-settings-background-image-delete">
+    <div class="endpoint-header" onclick="toggle('ep-settings-background-image-delete')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/settings/background/image</span>
+      <span class="endpoint-desc">Remove the background picture</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The Display page's &laquo;Reset&raquo;. Answer: <code>{ removed, imageSet, transparency }</code> (<code>removed: false</code> when none was set).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/title-bar (GET) -->
+  <div class="endpoint" id="ep-settings-title-bar-get">
+    <div class="endpoint-header" onclick="toggle('ep-settings-title-bar-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/settings/title-bar</span>
+      <span class="endpoint-desc">Title-bar toggles</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ windowActivationSync, displayTimeZone, newYearSnow }</code> &mdash; window activation sync, the clock's UTC offset in hours, the New Year snow.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/settings/title-bar (PUT) -->
+  <div class="endpoint" id="ep-settings-title-bar-put">
+    <div class="endpoint-header" onclick="toggle('ep-settings-title-bar-put')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/settings/title-bar</span>
+      <span class="endpoint-desc">Change the title-bar toggles</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>windowActivationSync</code></td><td>boolean</td><td>no</td><td>Bring all windows to the front together.</td></tr>
+          <tr><td><code>displayTimeZone</code></td><td>integer</td><td>no</td><td>The clock's UTC offset, &minus;12&ndash;12 hours.</td></tr>
+          <tr><td><code>newYearSnow</code></td><td>boolean</td><td>no</td><td>The New Year snow.</td></tr>
+        </table>
+        <p>At least one field. Answer: the GET shape. <strong>Errors:</strong> no field &rarr; <code>400</code>; <code>displayTimeZone</code> out of range &rarr; <code>400</code> with <code>field</code>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- /api/app/update (GET) -->
+  <div class="endpoint" id="ep-app-update">
+    <div class="endpoint-header" onclick="toggle('ep-app-update')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/app/update</span>
+      <span class="endpoint-desc">Update status (read only)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answer: <code>{ installedVersion, offeredVersion, status, progress }</code> &mdash; <code>status</code> an <code>UpdateStatus</code> name; <code>progress</code> the download percent while <code>Downloading</code>, else <code>null</code>.</p>
+      </div>
+    </div>
+  </div>
+
   <!-- Notifications -->
   <div class="section-label">Notifications</div>
 
@@ -4744,8 +5319,8 @@
         Default view).</p>
         <p><strong>Errors:</strong> a malformed body &rarr; <code>400 Malformed request body.</code>; a missing
         <code>windowType</code> &rarr; <code>400</code> with the supported list; an unknown or
-        unsupported-standalone type (e.g. <code>settings</code>, which is modal, or the full-screen chart,
-        which needs an existing chart) &rarr; <code>400</code> naming the supported list; an unknown screener
+        unsupported-standalone type (e.g. <code>settings</code>, which opens on a page through
+        <code>POST /api/ui/settings-window</code>, or the full-screen chart, which needs an existing chart) &rarr; <code>400</code> naming the supported list; an unknown screener
         <code>templateId</code> &rarr; <code>404 Screener template {templateId} not found</code> &mdash; all
         validated <em>before</em> any window is opened.</p>
       </div>
@@ -5891,7 +6466,7 @@
         <tr><td><code>GET /ping</code></td><td>Find the running MetaScalp instance and check its version</td></tr>
         <tr><td><code>POST /api/change-ticker</code></td><td>Switch the active ticker in the MetaScalp UI</td></tr>
         <tr><td><code>POST /api/combo</code></td><td>Open a combo layout for a ticker</td></tr>
-        <tr><td><code>GET /api/connections</code></td><td>List all active exchange connections</td></tr>
+        <tr><td><code>GET /api/connections</code></td><td>List all active exchange connections, then the configured ones that are not connected (<code>state: 0</code>)</td></tr>
         <tr><td><code>GET /api/connections/{id}/...</code></td><td>Query tickers, orders, positions, balances for a connection</td></tr>
         <tr><td><code>POST /api/connections/{id}/orders</code></td><td>Place or cancel orders on a connection</td></tr>
         <tr><td><code>POST /api/connections/{connectionId}/orders/cancel-all</code></td><td>Cancel <strong>all</strong> open orders for a ticker on a connection (body: <code>{ ticker }</code>) &rarr; <code>{ status, cancelledCount }</code></td></tr>
@@ -5920,6 +6495,14 @@
         <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>Re-point one addressed panel (any book or chart: linked, unlinked or empty) to a different market, as a manual pick does</td></tr>
         <tr><td><code>POST /api/ui/quick-layouts</code>, <code>POST /api/ui/combo-charts</code></td><td>Open a quick layout (a grid of empty order books, optionally with linked charts) or a combo chart (4 charts of one coin), as their buttons do</td></tr>
         <tr><td><code>GET /api/connections/{connectionId}/replay/availability</code>, <code>POST/GET /api/ui/documents/{externalId}/replay</code>, <code>POST &hellip;/replay/control</code>, <code>POST &hellip;/replay/stop</code></td><td>Order book replay: the recorded periods, then start, read, play / pause / speed / seek and close a replay on an open book</td></tr>
+        <tr><td><code>GET/POST /api/workspace-layouts</code>, <code>POST /api/workspace-layouts/{layoutId}/apply</code>, <code>DELETE /api/workspace-layouts/{layoutId}</code></td><td>Settings &rarr; General &laquo;Layouts&raquo;: list, save the current workspace by name (<code>409</code> on an existing name without <code>overwrite</code>), apply, delete</td></tr>
+        <tr><td><code>POST /api/ui/windows/{windowId}/tabs</code>, <code>POST /api/ui/tabs/{tabId}/documents</code>, <code>PUT /api/ui/tabs/{tabId}</code>, <code>POST /api/ui/tabs/{tabId}/duplicate</code></td><td>Add an empty tab, add an order book / chart / book with chart to a tab, rename / colour / reorder a tab, duplicate a tab</td></tr>
+        <tr><td><code>PUT /api/ui/windows/{windowId}/placement</code>, <code>POST /api/ui/windows/{windowId}/duplicate</code>, <code>POST /api/ui/documents/{externalId}/dock</code></td><td>Move / resize / minimize / maximize / pin a workspace window, duplicate it; float, dock or move a book or chart</td></tr>
+        <tr><td><code>POST /api/ui/settings-window</code>, <code>GET /api/app/whats-new</code>, <code>POST /api/app/whats-new/open</code>, <code>GET /api/app/update</code></td><td>Open Settings on a page; the &laquo;What's new&raquo; catalogue and its window; the update status</td></tr>
+        <tr><td><code>POST /api/connections/{connectionId}/connect</code>, <code>POST /api/connections/{connectionId}/disconnect</code>, <code>POST /api/connections/{connectionId}/cancel</code>, <code>POST /api/connections/connect-all-read-only</code></td><td>Connect, disconnect, stop connecting a connection; create view-only connections to every exchange market</td></tr>
+        <tr><td><code>GET/PUT /api/connections/{connectionId}/settings</code>, <code>GET /api/connections/{connectionId}/proxy-latency</code></td><td>A connection card's non-secret settings (name, colour, order, auto-connect, depth, proxy); the latency through each proxy</td></tr>
+        <tr><td><code>GET/POST /api/proxies</code>, <code>PUT/DELETE /api/proxies/{proxyId}</code></td><td>Settings &rarr; Proxy: list, add, change, delete user proxies (never a login or a password)</td></tr>
+        <tr><td><code>GET/PUT /api/settings/window-bar</code>, <code>GET/PUT /api/settings/background</code>, <code>DELETE /api/settings/background/image</code>, <code>GET/PUT /api/settings/title-bar</code></td><td>The window bar, the background picture's transparency / removal, the title-bar toggles (activation sync, clock time zone, New Year snow)</td></tr>
       </table>
 
       <h3>WebSocket streaming</h3>

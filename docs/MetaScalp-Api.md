@@ -64,6 +64,28 @@ Use HTTP to discover connections, query data, and execute trades:
 | `GET /api/ui/documents/{externalId}/replay` | The replay's state, time, speed and period, as its player bar shows them |
 | `POST /api/ui/documents/{externalId}/replay/control` | Play / pause, speed, seek |
 | `POST /api/ui/documents/{externalId}/replay/stop` | Close the replay: the book is live again |
+| `GET /api/workspace-layouts` | List the saved workspace layouts (Settings → General «Layouts») |
+| `POST /api/workspace-layouts` | Save the current workspace as a named layout (`409` on an existing name without `overwrite: true`) |
+| `POST /api/workspace-layouts/{layoutId}/apply` | Apply a saved layout: the open windows are replaced by the layout's |
+| `DELETE /api/workspace-layouts/{layoutId}` | Delete a saved layout |
+| `POST /api/ui/windows/{windowId}/tabs` | Add an empty tab to a workspace window, as its «+» menu does |
+| `POST /api/ui/tabs/{tabId}/documents` | Add an order book, a chart, a TradingView chart or a book with a chart to a tab |
+| `PUT /api/ui/tabs/{tabId}` | Rename, colour or move a tab |
+| `POST /api/ui/tabs/{tabId}/duplicate` | Duplicate a tab |
+| `PUT /api/ui/windows/{windowId}/placement` | Move, resize, minimize / maximize or pin a workspace window |
+| `POST /api/ui/windows/{windowId}/duplicate` | Duplicate a workspace window |
+| `POST /api/ui/documents/{externalId}/dock` | Float a book or chart out of its tab, dock it back, or move it into another tab |
+| `POST /api/ui/settings-window` | Open Settings on a page |
+| `GET /api/app/whats-new`, `POST /api/app/whats-new/open` | The «What's new» catalogue; open its window |
+| `POST /api/connections/{id}/connect`, `.../disconnect`, `.../cancel` | Connect, disconnect, or stop connecting a connection, as its card's button does |
+| `POST /api/connections/connect-all-read-only` | Create a view-only connection to every exchange market (optional `excludedMarketIds`) |
+| `GET/PUT /api/connections/{id}/settings` | A connection card's non-secret settings: name, colour, order, auto-connect, depth type, proxy |
+| `GET /api/connections/{id}/proxy-latency` | Latency to the venue without a proxy and through each proxy |
+| `GET/POST /api/proxies`, `PUT/DELETE /api/proxies/{proxyId}` | Settings → Proxy: list, add, change, delete user proxies (never a login or a password) |
+| `GET/PUT /api/settings/window-bar` | Settings → Display «Window bar»: the top menu, the «+» menu, the title-bar icons |
+| `GET/PUT /api/settings/background`, `DELETE /api/settings/background/image` | The workspace background picture: transparency, remove the picture |
+| `GET/PUT /api/settings/title-bar` | Window activation sync, the clock's time zone, the New Year snow |
+| `GET /api/app/update` | The update status (installed / offered version, status, download progress) |
 | `POST /api/ui/aggregated-order-books` | Open an aggregated order book in a workspace tab (optionally on a coin, with its merged connections in order) |
 | `PUT /api/ui/aggregated-order-books/{externalId}/sources` | Set an open aggregated order book's merged connections (set and order) and its main connection |
 | `GET /api/connections/{id}/orderbook-settings?Ticker=` | Get order book settings for a ticker |
@@ -605,6 +627,8 @@ curl -X POST http://127.0.0.1:17845/api/close-last-tab
 #### List Connections
 
 Returns all currently active exchange connections. Use the `Id` from the response to query orders, positions, balances, or to subscribe via WebSocket.
+
+The active connections come first, unchanged (same order, fields and values). After them (MC-1264) come the configured connections that are not open, each with `State: 0` (Disconnected) and `ApiTradingEnabled: false`, so a script can see them and connect one with [`POST /api/connections/{connectionId}/connect`](#connect-disconnect-stop-connecting). A client that wants only the active ones keeps the rows whose `State` is not 0.
 
 ```
 GET http://127.0.0.1:{port}/api/connections
@@ -2337,8 +2361,8 @@ the id, so there is no addressable per-surface id to return.
 > book that is already open use `PUT /api/ui/documents/{externalId}/ticker`.
 
 **Errors:** malformed body → `400 Malformed request body.`; missing `windowType` → `400` with the
-supported list; an unknown or unsupported-standalone type (e.g. `settings`, which is modal, or the
-full-screen chart, which needs an existing chart) → `400` naming the supported list; an unknown screener
+supported list; an unknown or unsupported-standalone type (e.g. `settings`, which opens on a page through
+`POST /api/ui/settings-window`, or the full-screen chart, which needs an existing chart) → `400` naming the supported list; an unknown screener
 `templateId` → `404 Screener template {templateId} not found`. `connectionId` or `ticker` alone → `400 Give 'connectionId' and 'ticker' together.`; either on a type other than `chart` / `tradingViewChart` → `400` (an order book on a connection opens with `POST /api/combo` and `connections`); a ticker not found on the connection → `400 Ticker '{ticker}' not found on connection {connectionId}`. All validated **before** any window opens.
 
 ```bash
@@ -2647,6 +2671,321 @@ POST http://127.0.0.1:{port}/api/ui/documents/{externalId}/replay/stop
 ```json
 { "stopped": true, "externalId": "5b0c6f0e-…" }
 ```
+
+---
+
+### Workspace Layouts, Tabs, Windows, Docking
+
+The workspace over the API, each route doing what its click does (MC-1264): Settings → General «Layouts» (save, apply, delete a workspace layout), the «+» menu's new tab and add items, tab rename / colour / reorder / duplicate, window placement and duplicate, float / dock / move of a book or chart, Settings opened on a page, and «What's new». The page's confirmations are not asked: the caller asked for the action. Every field is checked before anything changes; an unknown body field is `400`; the client never receives raw exception text. Nothing here places, moves or cancels an order. Window, tab and document ids come from [`GET /api/ui/state`](#get-ui-state). Field names are camelCase, as on the other UI routes.
+
+#### List Workspace Layouts
+
+```
+GET http://127.0.0.1:{port}/api/workspace-layouts
+```
+
+**Response `200 OK`:** `{ "layouts": [ { "id": 3, "name": "Morning", "savedAt": "…" } ] }` — the rows of Settings → General «Layouts».
+
+#### Save a Workspace Layout
+
+Saves the current workspace (all windows, tabs, books and charts) under a name.
+
+```
+POST http://127.0.0.1:{port}/api/workspace-layouts
+```
+
+```json
+{ "name": "Morning", "overwrite": false }
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | yes | 1–100 characters (trimmed), as the page's name box takes. |
+| `overwrite` | boolean | no | `true` = replace a layout of the same name (case-insensitive); the page asks the same. |
+
+**Response `200 OK`:** `{ id, name, savedAt, overwritten }`.
+
+| Condition | HTTP Status | Error message |
+|-----------|-------------|---------------|
+| `name` missing, blank or longer than 100 | `400` | `'name' is required: 1 to 100 characters, as the page's name box takes.` (with `field: "name"`) |
+| A layout of that name exists and `overwrite` is not `true` | `409` | `A layout named '{name}' exists. Send overwrite: true to replace it (the page asks the same).` (with `field: "name"` and `existingId`) |
+
+#### Apply a Workspace Layout
+
+Runs the page's «Apply»: the current windows are replaced by the layout's. No request body.
+
+```
+POST http://127.0.0.1:{port}/api/workspace-layouts/{layoutId}/apply
+```
+
+**Response `200 OK`:** `{ id, name, applied: true, incomplete, unmatched: [ { exchange, marketType, ticker } ], unboundLinkGroups }` — `unmatched` are the books whose connection or ticker was not found; `incomplete` is `null`, or the reason the layout opened only in part.
+
+**Errors:** a non-numeric id → `400 Invalid layout ID`; an unknown id → `404 Layout {layoutId} not found. GET /api/workspace-layouts lists them.`; another apply is still running → `409 { error: "Another workspace layout is being applied. Wait for it to finish, then send the apply again.", busy: true }` (one apply at a time, as the page's; refused, not queued); the apply failed → `500 The layout was not applied; the current workspace stays as it was. See the terminal log.` (also reported to Sentry).
+
+#### Delete a Workspace Layout
+
+```
+DELETE http://127.0.0.1:{port}/api/workspace-layouts/{layoutId}
+```
+
+**Response `200 OK`:** `{ id, name, deleted: true }`. A non-numeric id → `400`; an unknown id → `404`.
+
+#### Add a Tab
+
+The «+» menu's new empty tab in a workspace window.
+
+```
+POST http://127.0.0.1:{port}/api/ui/windows/{windowId}/tabs
+```
+
+```json
+{ "name": "Scalp" }
+```
+
+`name` is optional: 1–100 characters, not blank; omitted → the menu's `Tab N`. **Response `200 OK`** (the tab shape, also of the next two routes): `{ windowId, tabId, tabName, color, position, documents: [externalId…] }`. A bad `name` → `400` with `field`; a window that is not an open workspace window → `404`; a window without tabs → `400`.
+
+#### Add an Order Book or Chart to a Tab
+
+The tab's «+» menu add items.
+
+```
+POST http://127.0.0.1:{port}/api/ui/tabs/{tabId}/documents
+```
+
+```json
+{ "kind": "orderBookWithChart", "chartPosition": "above", "chartType": "tradingViewChart", "orderBooks": 2 }
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `kind` | string | yes | `orderBook`, `chart`, `tradingViewChart` or `orderBookWithChart`. |
+| `chartPosition` | string | no | `orderBookWithChart` only: `above` or `below` (default `below`). |
+| `chartType` | string | no | `orderBookWithChart` only: `chart` or `tradingViewChart` (default `chart`). |
+| `orderBooks` | integer | no | `orderBookWithChart` only: 1 or 2 (default 1). |
+
+**Response `200 OK`:** the tab shape; fill a new book with [`PUT /api/ui/documents/{externalId}/ticker`](#re-ticker-a-panel). A missing / unknown `kind`, a chart option with another kind, or a bad option value → `400` with `field` and `allowed`; an unknown tab → `404`; `orderBookWithChart` in a light workspace → `400`.
+
+#### Update a Tab
+
+Rename, colour or move a tab. Give at least one field.
+
+```
+PUT http://127.0.0.1:{port}/api/ui/tabs/{tabId}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | no | 1–100 characters, not blank. |
+| `color` | string | no | `"#RRGGBB"`, or `""` to remove the colour. |
+| `position` | integer | no | The 0-based place among the window's tabs. |
+
+**Response `200 OK`:** the tab shape. No field → `400 Give at least one of 'name', 'color', 'position'.`; a bad field → `400` with `field`; an unknown tab → `404`.
+
+#### Duplicate a Tab
+
+The tab's «Duplicate tab». No request body.
+
+```
+POST http://127.0.0.1:{port}/api/ui/tabs/{tabId}/duplicate
+```
+
+**Response `200 OK`:** `{ sourceTabId, windowId, tabId, tabName }`. An unknown tab → `404`; a tab that cannot be duplicated → `400`.
+
+#### Window Placement
+
+Move, resize, minimize / maximize / restore or pin a workspace (or light workspace) window. Give at least one field.
+
+```
+PUT http://127.0.0.1:{port}/api/ui/windows/{windowId}/placement
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `top`, `left` | number | no | Screen coordinates within ±20000 pixels. |
+| `width`, `height` | number | no | 100–20000 pixels. |
+| `state` | string | no | `normal`, `minimized` or `maximized`. |
+| `pinOnTop` | boolean | no | Always on top. |
+
+**Response `200 OK`** (the window shape): `{ windowId, windowType, top, left, width, height, state, pinOnTop }`. No field → `400`; a value out of range → `400` with `field` (and `allowed` for `state`); a window that is not an open workspace window → `404`.
+
+#### Duplicate a Window
+
+«Duplicate window». No request body.
+
+```
+POST http://127.0.0.1:{port}/api/ui/windows/{windowId}/duplicate
+```
+
+**Response `200 OK`:** `{ sourceWindowId, window }` with the new window's shape. An unknown window → `404`; a window that cannot be duplicated → `400`.
+
+#### Float, Dock or Move a Document
+
+```
+POST http://127.0.0.1:{port}/api/ui/documents/{externalId}/dock
+```
+
+```json
+{ "action": "move", "tabId": 345 }
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `action` | string | yes | `float` (out of its tab, which is shown first), `dock` (back into it) or `move` (into another tab, beside what is there; a move that does not arrive leaves the document where it was). |
+| `tabId` | integer | with `move` | The tab the document goes into; taken only by `move`. |
+
+**Response `200 OK`:** `{ externalId, action, windowId, tabId, floating, changed }` (`changed: false` when it already was so). A non-GUID `externalId` → `400`; a missing / unknown `action`, a missing or extra `tabId` → `400` with `field`; a document not open in a workspace tab → `404`; an action the document cannot do → `400`.
+
+#### Open Settings on a Page
+
+Settings is not modal: it opens (or comes to the front) on the page.
+
+```
+POST http://127.0.0.1:{port}/api/ui/settings-window
+```
+
+```json
+{ "page": "proxy" }
+```
+
+`page` is optional: `connections` (default), `hotkeys`, `proxy`, `display`, `displayGeneral`, `themes`, `windowBar`, `general`, `recording`. **Response `200 OK`:** `{ opened: true, page }`. An unknown page → `400` with `field: "page"` and `allowed`.
+
+#### What's New
+
+```
+GET http://127.0.0.1:{port}/api/app/whats-new
+POST http://127.0.0.1:{port}/api/app/whats-new/open
+```
+
+`GET` answers `{ available, installedVersion, offeredVersion, entries: [ { version, key, title, text, where } ] }`. `POST …/open` (no body) opens the «What's new» window: `{ opened: true }`; with nothing to show → `400` (the control panel hides its button then).
+
+---
+
+### Connection Control and Proxies
+
+A connection card's buttons and non-secret settings, and Settings → Proxy (MC-1264). API keys, passwords, a proxy's login and password and the view-only / demo modes are never read or written here. [`GET /api/connections`](#list-connections) lists the configured connections that are not open too, with `State: 0` (Disconnected).
+
+#### Connect, Disconnect, Stop Connecting
+
+The card's buttons. No request body.
+
+```
+POST http://127.0.0.1:{port}/api/connections/{connectionId}/connect
+POST http://127.0.0.1:{port}/api/connections/{connectionId}/disconnect
+POST http://127.0.0.1:{port}/api/connections/{connectionId}/cancel
+```
+
+**Response `200 OK`:** the connection (the `GET /api/connections` row) with its state now. `connect` takes a Disconnected connection and waits up to 20 seconds for the venue; `State: 1` (Connecting) = the connect goes on. `disconnect` takes a connected (reconnecting, resetting) one; `cancel` a connecting one.
+
+| Condition | HTTP Status | Error message |
+|-----------|-------------|---------------|
+| Non-numeric id | `400` | `Invalid connection ID` |
+| Unknown connection | `404` | `Connection {connectionId} not found` |
+| Not in the state the action takes | `400` | e.g. `Connection {id} is Connected; connect takes a disconnected one.` (with `state`); disconnecting a connecting one names `POST /api/connections/{id}/cancel` |
+
+#### Connect All (View Only)
+
+Settings → Connections «Connect all (view only)»: a view-only connection to every exchange market.
+
+```
+POST http://127.0.0.1:{port}/api/connections/connect-all-read-only
+```
+
+```json
+{ "excludedMarketIds": [3, 7] }
+```
+
+`excludedMarketIds` is optional: the markets left unchecked in the page's exchange filter (a connection's `marketId` is in its settings); it is saved as that filter (omitted = keep the saved one, `[]` = none left out). **Response `200 OK`:** `{ created: [connectionId…], excludedMarketIds: […] }`, sent when the connects end, or after 20 seconds at most while the connections are still connecting. An id ≤ 0 → `400` with `field: "excludedMarketIds"`.
+
+#### Connection Settings
+
+The non-secret settings of a connection card, open or not.
+
+```
+GET http://127.0.0.1:{port}/api/connections/{connectionId}/settings
+PUT http://127.0.0.1:{port}/api/connections/{connectionId}/settings
+```
+
+`GET` answers `{ id, name, marketId, color, order, autoConnect, depthType, proxyId, proxyName, useProxyForMarketData, syncOrderBookAndTape, state }` (`state` as a name). `PUT` takes any of these fields, at least one, and answers the same shape; open windows follow at once:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | Not blank. |
+| `color` | string | `"#RRGGBB"`, or `""` for no colour. |
+| `order` | integer | The 1-based place in the connection list. |
+| `autoConnect` | boolean | Connect at start. |
+| `depthType` | string | One of the depths the connection's card offers for its venue and market (a `ConnectionDepthType` name; another one is a `400` with `allowed`). |
+| `proxyId` | integer | A proxy id from `GET /api/proxies`; `0` = no proxy. A built-in proxy turns `useProxyForMarketData` off. |
+| `useProxyForMarketData` | boolean | Use the proxy for market data too (not with a built-in proxy). |
+| `syncOrderBookAndTape` | boolean | Binance USDⓈ-M futures only. |
+
+**Errors:** no field → `400`; a bad value, an unknown `depthType` (with `allowed`), an unknown `proxyId`, a field the market does not have → `400` with `field`; an unknown connection → `404`.
+
+#### Proxies
+
+Settings → Proxy. A built-in proxy (`isDefault: true`) is listed without its address and is not edited or deleted.
+
+```
+GET    http://127.0.0.1:{port}/api/proxies
+POST   http://127.0.0.1:{port}/api/proxies
+PUT    http://127.0.0.1:{port}/api/proxies/{proxyId}
+DELETE http://127.0.0.1:{port}/api/proxies/{proxyId}
+```
+
+`GET` answers `{ proxies: [ { id, name, ip, port, isDefault } ] }`. `POST` takes `{ "name": "Office", "ip": "10.0.0.1", "port": "8080" }` (all required; `port` 1–65535) and answers the added proxy; a login and a password are entered on the page. `PUT` takes any of `name`, `ip`, `port` (at least one; the login and password stay) and answers the proxy. `DELETE` answers `{ id, deleted: true }`; connections that used the proxy go without one.
+
+**Errors:** a missing / blank / bad field → `400` with `field`; a non-numeric id → `400 Invalid proxy ID`; an unknown proxy → `404`; a built-in proxy → `400`.
+
+#### Proxy Latency
+
+The card's proxy-list latency to the connection's venue, without a proxy and through each proxy, probed in parallel (up to 15 seconds).
+
+```
+GET http://127.0.0.1:{port}/api/connections/{connectionId}/proxy-latency
+```
+
+**Response `200 OK`:** `{ connectionId, measurable, results: [ { proxyId, name, milliseconds, failure } ] }` — `proxyId: null` is «no proxy»; `measurable: false` (empty `results`) when the venue cannot be probed. An unknown connection → `404`.
+
+---
+
+### Window Bar, Background, Title Bar, Update
+
+#### Window Bar
+
+Settings → Display «Window bar».
+
+```
+GET http://127.0.0.1:{port}/api/settings/window-bar
+PUT http://127.0.0.1:{port}/api/settings/window-bar
+```
+
+`GET` answers `{ isDefault, topMenu, plusMenu, titleBarIcons, knownIds }`: a list is `null` while it is the default; an item is `{ id, visible, name?, display? }` (`display`: `Icon`, `Text`, `IconText`), a top-menu group adds `items`. `PUT` takes any of `topMenu`, `plusMenu`, `titleBarIcons` (each list replaces the saved one), or `{ "reset": true }` alone for the default bar; every window follows at once. Nothing given, `reset` with a list, an entry without `id`, an unknown item id (with `known`), a bad `display`, an id listed twice, or a bar that leaves the «+» menu with no shown item → `400` with `field`.
+
+#### Background Picture
+
+```
+GET    http://127.0.0.1:{port}/api/settings/background
+PUT    http://127.0.0.1:{port}/api/settings/background
+DELETE http://127.0.0.1:{port}/api/settings/background/image
+```
+
+`GET` answers `{ imageSet, transparency }` (0–100, default 50). `PUT` takes `{ "transparency": 40 }` (required, 0–100, the Display page's slider; else `400` with `field`). `DELETE …/image` is the page's «Reset»: `{ removed, imageSet, transparency }`. Choosing a picture takes a file path and is not exposed.
+
+#### Title Bar
+
+```
+GET http://127.0.0.1:{port}/api/settings/title-bar
+PUT http://127.0.0.1:{port}/api/settings/title-bar
+```
+
+`{ windowActivationSync, displayTimeZone, newYearSnow }` — window activation sync, the clock's UTC offset in hours (−12 to 12), the New Year snow. `PUT` takes any of them, at least one; no field or an out-of-range `displayTimeZone` → `400`.
+
+#### Update Status
+
+```
+GET http://127.0.0.1:{port}/api/app/update
+```
+
+**Response `200 OK`:** `{ installedVersion, offeredVersion, status, progress }` — `status` an `UpdateStatus` name; `progress` the download percent while `Downloading`, else `null`. Read only.
 
 ---
 
