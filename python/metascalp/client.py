@@ -115,7 +115,12 @@ class MetaScalpClient:
     # ---- Market Data Queries ----
 
     async def get_tickers(self, connection_id: int, refresh: bool = False) -> dict:
-        """List available tickers on a connection. Set refresh=True to fetch fresh data from exchange."""
+        """List available tickers on a connection. Set refresh=True to fetch fresh data from exchange.
+
+        Each row (PascalCase keys): Name, BaseAsset, QuoteAsset, IsTradingAllowed, PriceIncrement, SizeIncrement,
+        MinSize, MaxSize and (MC-1262) Description, MarketType, StepPrice, LotVolume, IsShortAllowed,
+        UpperPriceLimit, LowerPriceLimit, ExpiryDate, ListingDate (known for listings of the last 30 days).
+        """
         qs = "?Refresh=true" if refresh else ""
         return await self._get(f"/api/connections/{connection_id}/tickers{qs}")
 
@@ -318,6 +323,43 @@ class MetaScalpClient:
         if connection_id is not None:
             body["connectionId"] = connection_id
         return await self._put(f"/api/ui/documents/{external_id}/ticker", body)
+
+    # ---- One open chart (MC-1262) ----
+
+    async def set_document_time_frame(self, external_id: str, time_frame: str) -> dict:
+        """Switch ONE open chart (``externalId`` from GET /api/ui/state) to a timeframe (S1 ... D1).
+
+        Returns {"status", "chart"}. 409 when the chart is not open on screen.
+        """
+        return await self._put(
+            f"/api/ui/documents/{quote(external_id, safe='')}/timeframe", {"timeFrame": time_frame}
+        )
+
+    async def get_document_chart(self, external_id: str) -> dict:
+        """One open chart: engine, connectionId, ticker, timeFrame, autoLevels, showTrades, showOrders,
+        showSignalUserLevels, showSideToolbar, showOpenInterest, levels (swingHighs, swingLows, dayHigh, dayLow).
+
+        409 when the chart is not open on screen.
+        """
+        return await self._get(f"/api/ui/documents/{quote(external_id, safe='')}/chart")
+
+    async def update_document_chart(self, external_id: str, **switches) -> dict:
+        """Turn switches of one open chart on or off; give at least one of autoLevels, showTrades, showOrders,
+        showSignalUserLevels, showSideToolbar, showOpenInterest, e.g.
+        ``update_document_chart(external_id, autoLevels=True)``.
+
+        autoLevels and showOpenInterest belong to this chart; the others to its instrument, so other charts of it
+        follow. 400 (nothing changed) for a switch the chart does not have; 409 when the chart is not open.
+        Returns {"status", "chart"}.
+        """
+        return await self._put(f"/api/ui/documents/{quote(external_id, safe='')}/chart", switches)
+
+    async def get_tradingview_objects(self, external_id: str) -> dict:
+        """The drawings and indicators of TradingView's own tools on one TradingView chart (read only).
+
+        Returns {"externalId", "drawings", "indicators"}. 400 for a SciChart chart; 409 when not open.
+        """
+        return await self._get(f"/api/ui/documents/{quote(external_id, safe='')}/chart/tradingview-objects")
 
     # ---- Quick layout, combo chart, order book replay ----
 
@@ -1017,7 +1059,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/general", rows)
 
     async def get_combo_settings(self) -> dict:
-        """Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection and the exchange list (exchanges: [{ marketId, included }]).
+        """Settings -> General -> Combo: where a combo opens, its chart, sizes, order books per combo window, headers, linking, venue selection, the combo chart's four slot timeframes (chartTimeFrames, MC-1262) and the exchange list (exchanges: [{ marketId, included }]).
 
         Rows as the page shows them plus "allowed".
         """
@@ -1309,3 +1351,47 @@ class MetaScalpClient:
         return await self._get(
             f"/api/connections/{connection_id}/open-interest/candles?{'&'.join(qs)}"
         )
+
+    # ---- Candles, 24h values, mark price (MC-1262) ----
+
+    async def get_candles(
+        self,
+        connection_id: int,
+        ticker: str,
+        time_frame: str,
+        from_time: int | str | None = None,
+        to_time: int | str | None = None,
+        limit: int | None = None,
+    ) -> dict:
+        """Price candles (OHLCV) of any ticker and timeframe (S1 ... D1), the history the chart loads.
+
+        from_time / to_time are Unix milliseconds or an ISO 8601 time (UTC when it names no zone). Without them
+        the newest 100 candles; with from_time up to 1000 by default (limit 1-5000).
+
+        Returns a dict with keys: connectionId, ticker, timeFrame, count, truncated, reason, candles (each: time,
+        open, high, low, close, volume), oldest first. time is the candle's START; volume is in the quote currency.
+        """
+        qs = [f"Ticker={quote(ticker, safe='')}", f"TimeFrame={quote(time_frame, safe='')}"]
+        if from_time is not None:
+            qs.append(f"From={quote(str(from_time), safe='')}")
+        if to_time is not None:
+            qs.append(f"To={quote(str(to_time), safe='')}")
+        if limit is not None:
+            qs.append(f"Limit={limit}")
+        return await self._get(f"/api/connections/{connection_id}/candles?{'&'.join(qs)}")
+
+    async def get_ticker_stats(self, connection_id: int, ticker: str) -> dict:
+        """The 24h price change in percent and the 24h volume in USDT, the values the watchlist shows.
+
+        Returns a dict with keys: connectionId, ticker, priceChangePercent24h, volumeUsdt24h, reason
+        (both values None, with a reason, when the venue sent none in time).
+        """
+        return await self._get(f"/api/connections/{connection_id}/ticker-stats?Ticker={quote(ticker, safe='')}")
+
+    async def get_mark_price(self, connection_id: int, ticker: str) -> dict:
+        """Mark price, index price, funding rate and funding time now (may take about 10 s when the venue sends none).
+
+        Returns a dict with keys: connectionId, ticker, markPrice, indexPrice, fundingRate, fundingTime, reason.
+        A value the venue did not send is None (a spot market has none).
+        """
+        return await self._get(f"/api/connections/{connection_id}/mark-price?Ticker={quote(ticker, safe='')}")

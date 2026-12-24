@@ -30,6 +30,21 @@ export interface Ticker {
   sizeIncrement: number;
   minSize: number;
   maxSize: number | null;
+  // MC-1262. The REST client returns ticker rows as the server sends them, with PascalCase keys, so the fields below
+  // are declared under their wire names.
+  Description?: string | null;
+  /** Market type name, e.g. `Spot`, `UsdtPerpetual`, `Bond`; the connection's market where the venue sets none. */
+  MarketType?: string;
+  StepPrice?: number | null;
+  LotVolume?: number | null;
+  IsShortAllowed?: boolean;
+  /** The venue's daily price band; null where it publishes none. */
+  UpperPriceLimit?: number | null;
+  LowerPriceLimit?: number | null;
+  /** Expiry / maturity date, `yyyy-MM-dd`; null where the venue gives none. */
+  ExpiryDate?: string | null;
+  /** ISO 8601; known for instruments listed within the last 30 days, null otherwise. */
+  ListingDate?: string | null;
 }
 
 export interface TickersResponse {
@@ -500,6 +515,150 @@ export interface OpenInterestCandlesResponse {
   reason: string | null;
   /** Oldest first. A candle the service does not have is absent (a gap). */
   candles: OpenInterestCandle[];
+}
+
+// ---- Candles, 24h values, mark price (MC-1262) ----
+
+/** One price candle. `time` is the candle's START (ISO 8601, UTC); `volume` is in the quote currency. */
+export interface Candle {
+  time: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+}
+
+export interface GetCandlesOptions {
+  /** Start of the range: Unix milliseconds or an ISO 8601 time (UTC when it names no zone). */
+  from?: number | string;
+  /** End of the range, same format; default now. */
+  to?: number | string;
+  /** 1-5000 newest candles; default 100, or 1000 with `from`. */
+  limit?: number;
+}
+
+/** Response from `MetaScalpClient.getCandles`. */
+export interface CandlesResponse {
+  connectionId: number;
+  ticker: string;
+  timeFrame: string;
+  count: number;
+  /** The range from `from` holds more candles than the limit: the newest ones are returned. */
+  truncated: boolean;
+  /** Set when there are no candles. */
+  reason: string | null;
+  /** Oldest first. */
+  candles: Candle[];
+}
+
+/** `candle_update`: the subscribed candle as it is now. */
+export interface CandleUpdateData extends Candle {
+  connectionId: number;
+  ticker: string;
+  timeFrame: string;
+  /** true on a candle whose time is over (sent again when the next one starts, or when the venue corrects it). */
+  closed: boolean;
+}
+
+/** Response from `MetaScalpClient.getTickerStats`; both values null (with `reason`) when the venue sent none in time. */
+export interface TickerStatsResponse {
+  connectionId: number;
+  ticker: string;
+  priceChangePercent24h: number | null;
+  volumeUsdt24h: number | null;
+  reason: string | null;
+}
+
+export interface TickerStatsUpdateData {
+  connectionId: number;
+  ticker: string;
+  priceChangePercent24h: number;
+  volumeUsdt24h: number;
+}
+
+/** Response from `MetaScalpClient.getMarkPrice`; a value the venue did not send is null (a spot market has none). */
+export interface MarkPriceResponse {
+  connectionId: number;
+  ticker: string;
+  markPrice: number | null;
+  indexPrice: number | null;
+  fundingRate: number | null;
+  fundingTime: string | null;
+  reason: string | null;
+}
+
+// ---- One open chart (MC-1262) ----
+
+export interface ChartLevel {
+  /** Venue price. */
+  price: number;
+  /** ISO 8601, UTC. */
+  time: string;
+}
+
+export interface ChartLevels {
+  swingHighs: ChartLevel[];
+  swingLows: ChartLevel[];
+  dayHigh: number | null;
+  dayLow: number | null;
+}
+
+export interface DocumentChart {
+  engine: 'Regular' | 'TradingView';
+  connectionId: number;
+  ticker: string;
+  timeFrame: string;
+  autoLevels: boolean;
+  showTrades: boolean;
+  showOrders: boolean;
+  /** null on a SciChart (`Regular`) chart. */
+  showSignalUserLevels: boolean | null;
+  /** null on a SciChart (`Regular`) chart. */
+  showSideToolbar: boolean | null;
+  /** null when the chart has no open-interest pane, or a TradingView page did not answer. */
+  showOpenInterest: boolean | null;
+  /** The levels auto levels draws now; null when they are off or a TradingView page did not answer. */
+  levels: ChartLevels | null;
+}
+
+/** PUT /api/ui/documents/{externalId}/chart: at least one field; only the fields given are applied. */
+export interface UpdateDocumentChartRequest {
+  autoLevels?: boolean;
+  showTrades?: boolean;
+  showOrders?: boolean;
+  /** TradingView charts only. */
+  showSignalUserLevels?: boolean;
+  /** TradingView charts only. */
+  showSideToolbar?: boolean;
+  showOpenInterest?: boolean;
+}
+
+export interface DocumentChartResponse {
+  status: string;
+  chart: DocumentChart;
+}
+
+export interface ChartDrawing {
+  id: string;
+  /** TradingView's tool name: `trend_line`, `fib_retracement`, `rectangle`, `text` ... */
+  type: string;
+  points: ChartLevel[];
+  text: string | null;
+}
+
+export interface ChartIndicator {
+  id: string;
+  name: string;
+  visible: boolean;
+  /** Keyed by the study's own input ids. */
+  inputs: Record<string, unknown>;
+}
+
+export interface TradingViewObjectsResponse {
+  externalId: string;
+  drawings: ChartDrawing[];
+  indicators: ChartIndicator[];
 }
 
 export interface SignalLevel {
@@ -1213,6 +1372,12 @@ export interface SocketEventMap {
   open_interest_update: OpenInterestUpdateData;
   open_interest_subscribed: { connectionId: number; ticker: string };
   open_interest_unsubscribed: { connectionId: number; ticker: string };
+  candle_update: CandleUpdateData;
+  candle_subscribed: { connectionId: number; ticker: string; timeFrame: string };
+  candle_unsubscribed: { connectionId: number; ticker: string; timeFrame: string };
+  ticker_stats_update: TickerStatsUpdateData;
+  ticker_stats_subscribed: { connectionId: number; ticker: string };
+  ticker_stats_unsubscribed: { connectionId: number; ticker: string };
   subscribed: { connectionId: number };
   unsubscribed: { connectionId: number };
   trade_subscribed: { connectionId: number; ticker: string };

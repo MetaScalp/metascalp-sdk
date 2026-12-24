@@ -221,6 +221,30 @@ class MetaScalpSocket:
         """Unsubscribe from open interest for a specific ticker."""
         self._send("open_interest_unsubscribe", {"connectionId": connection_id, "ticker": ticker})
 
+    def subscribe_candles(self, connection_id: int, ticker: str, time_frame: str) -> None:
+        """Subscribe to the forming price candle of one ticker and timeframe (S1 ... D1).
+
+        The current candle arrives once the history is read, then the candle on every change.
+
+        Event: 'candle_update' (connectionId, ticker, timeFrame, time, open, high, low, close, volume, closed)
+        """
+        self._send("candle_subscribe", {"connectionId": connection_id, "ticker": ticker, "timeFrame": time_frame})
+
+    def unsubscribe_candles(self, connection_id: int, ticker: str, time_frame: str) -> None:
+        """Unsubscribe from the candle of a ticker and timeframe."""
+        self._send("candle_unsubscribe", {"connectionId": connection_id, "ticker": ticker, "timeFrame": time_frame})
+
+    def subscribe_ticker_stats(self, connection_id: int, ticker: str) -> None:
+        """Subscribe to the 24h price change % and volume of a ticker (its name as get_tickers gives it).
+
+        Event: 'ticker_stats_update' (connectionId, ticker, priceChangePercent24h, volumeUsdt24h)
+        """
+        self._send("ticker_stats_subscribe", {"connectionId": connection_id, "ticker": ticker})
+
+    def unsubscribe_ticker_stats(self, connection_id: int, ticker: str) -> None:
+        """Unsubscribe from the 24h values of a ticker."""
+        self._send("ticker_stats_unsubscribe", {"connectionId": connection_id, "ticker": ticker})
+
     # ---- Notification subscriptions ----
     # App-wide notifications (trades, signal levels, large amounts, screener).
     # Independent from subscribe() — no connectionId required.

@@ -38,6 +38,20 @@ public class TickerDto
     public decimal SizeIncrement { get; set; }
     public decimal MinSize { get; set; }
     public decimal? MaxSize { get; set; }
+    /// <summary>The venue's description of the instrument (MC-1262); null where it gives none.</summary>
+    public string? Description { get; set; }
+    /// <summary>Market type name, e.g. Spot, UsdtPerpetual, Bond; the connection's market where the venue sets none.</summary>
+    public string MarketType { get; set; } = "";
+    public decimal? StepPrice { get; set; }
+    public decimal? LotVolume { get; set; }
+    public bool IsShortAllowed { get; set; }
+    /// <summary>The venue's daily price band; null where it publishes none.</summary>
+    public decimal? UpperPriceLimit { get; set; }
+    public decimal? LowerPriceLimit { get; set; }
+    /// <summary>Expiry / maturity date; null where the venue gives none.</summary>
+    public DateOnly? ExpiryDate { get; set; }
+    /// <summary>Known for instruments listed within the last 30 days; null otherwise.</summary>
+    public DateTimeOffset? ListingDate { get; set; }
 }
 
 public class TickersResponse
@@ -717,6 +731,160 @@ public class OpenInterestCandlesResponse
     public bool CandlesAvailable { get; set; }
     public string? Reason { get; set; }
     public List<OpenInterestCandle> Candles { get; set; } = new();
+}
+
+// ---- Candles, 24h values, mark price (MC-1262) ----
+
+/// <summary>One price candle. Time is the candle's START (UTC); Volume is in the quote currency.</summary>
+public class Candle
+{
+    public DateTimeOffset Time { get; set; }
+    public decimal Open { get; set; }
+    public decimal High { get; set; }
+    public decimal Low { get; set; }
+    public decimal Close { get; set; }
+    public decimal Volume { get; set; }
+}
+
+/// <summary>Response of <c>GetCandlesAsync</c>. <see cref="Candles"/> is oldest first.</summary>
+public class CandlesResponse
+{
+    public long ConnectionId { get; set; }
+    public string Ticker { get; set; } = "";
+    public string TimeFrame { get; set; } = "";
+    public int Count { get; set; }
+    /// <summary>The range holds more candles than the limit: the newest ones are returned.</summary>
+    public bool Truncated { get; set; }
+    /// <summary>Set when there are no candles.</summary>
+    public string? Reason { get; set; }
+    public List<Candle> Candles { get; set; } = new();
+}
+
+/// <summary>candle_update: the subscribed candle as it is now.</summary>
+public class CandleUpdateData : Candle
+{
+    public long ConnectionId { get; set; }
+    public string Ticker { get; set; } = "";
+    public string TimeFrame { get; set; } = "";
+    /// <summary>true on a candle whose time is over.</summary>
+    public bool Closed { get; set; }
+}
+
+/// <summary>Response of <c>GetTickerStatsAsync</c>; both values null (with Reason) when the venue sent none in time.</summary>
+public class TickerStatsResponse
+{
+    public long ConnectionId { get; set; }
+    public string Ticker { get; set; } = "";
+    public decimal? PriceChangePercent24h { get; set; }
+    public double? VolumeUsdt24h { get; set; }
+    public string? Reason { get; set; }
+}
+
+public class TickerStatsUpdateData
+{
+    public long ConnectionId { get; set; }
+    public string Ticker { get; set; } = "";
+    public decimal PriceChangePercent24h { get; set; }
+    public double VolumeUsdt24h { get; set; }
+}
+
+/// <summary>Response of <c>GetMarkPriceAsync</c>; a value the venue did not send is null (a spot market has none).</summary>
+public class MarkPriceResponse
+{
+    public long ConnectionId { get; set; }
+    public string Ticker { get; set; } = "";
+    public decimal? MarkPrice { get; set; }
+    public decimal? IndexPrice { get; set; }
+    public decimal? FundingRate { get; set; }
+    public DateTimeOffset? FundingTime { get; set; }
+    public string? Reason { get; set; }
+}
+
+// ---- One open chart (MC-1262) ----
+
+public class ChartLevel
+{
+    /// <summary>Venue price.</summary>
+    public decimal Price { get; set; }
+    public DateTimeOffset Time { get; set; }
+}
+
+public class ChartLevels
+{
+    public List<ChartLevel> SwingHighs { get; set; } = new();
+    public List<ChartLevel> SwingLows { get; set; } = new();
+    public decimal? DayHigh { get; set; }
+    public decimal? DayLow { get; set; }
+}
+
+public class DocumentChart
+{
+    /// <summary>Regular (SciChart) or TradingView.</summary>
+    public string Engine { get; set; } = "";
+    public long ConnectionId { get; set; }
+    public string Ticker { get; set; } = "";
+    public string TimeFrame { get; set; } = "";
+    public bool AutoLevels { get; set; }
+    public bool ShowTrades { get; set; }
+    public bool ShowOrders { get; set; }
+    /// <summary>null on a SciChart chart.</summary>
+    public bool? ShowSignalUserLevels { get; set; }
+    /// <summary>null on a SciChart chart.</summary>
+    public bool? ShowSideToolbar { get; set; }
+    /// <summary>null when the chart has no open-interest pane, or a TradingView page did not answer.</summary>
+    public bool? ShowOpenInterest { get; set; }
+    /// <summary>The levels auto levels draws now; null when they are off or a TradingView page did not answer.</summary>
+    public ChartLevels? Levels { get; set; }
+}
+
+/// <summary>PUT /api/ui/documents/{externalId}/chart: at least one field; null fields are not sent.</summary>
+public class UpdateDocumentChartRequest
+{
+    [JsonProperty("autoLevels", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? AutoLevels { get; set; }
+    [JsonProperty("showTrades", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ShowTrades { get; set; }
+    [JsonProperty("showOrders", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ShowOrders { get; set; }
+    /// <summary>TradingView charts only.</summary>
+    [JsonProperty("showSignalUserLevels", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ShowSignalUserLevels { get; set; }
+    /// <summary>TradingView charts only.</summary>
+    [JsonProperty("showSideToolbar", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ShowSideToolbar { get; set; }
+    [JsonProperty("showOpenInterest", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ShowOpenInterest { get; set; }
+}
+
+public class DocumentChartResponse
+{
+    public string Status { get; set; } = "";
+    public DocumentChart Chart { get; set; } = new();
+}
+
+public class ChartDrawing
+{
+    public string Id { get; set; } = "";
+    /// <summary>TradingView's tool name: trend_line, fib_retracement, rectangle, text ...</summary>
+    public string Type { get; set; } = "";
+    public List<ChartLevel> Points { get; set; } = new();
+    public string? Text { get; set; }
+}
+
+public class ChartIndicator
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool Visible { get; set; }
+    /// <summary>Keyed by the study's own input ids.</summary>
+    public Dictionary<string, object?> Inputs { get; set; } = new();
+}
+
+public class TradingViewObjectsResponse
+{
+    public string ExternalId { get; set; } = "";
+    public List<ChartDrawing> Drawings { get; set; } = new();
+    public List<ChartIndicator> Indicators { get; set; } = new();
 }
 
 public class NotificationDto
