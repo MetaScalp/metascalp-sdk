@@ -4181,8 +4181,10 @@
           <tr><td><code>linkNumber</code></td><td>integer</td><td>yes</td><td>Binding-group id: <code>1</code> = active window, <code>2</code>&ndash;<code>500</code> = a user link, <code>9999</code> = cancel link. Must be positive. The screen shows one less for a user link: <code>5</code> is &laquo;Link 004&raquo;.</td></tr>
         </table>
         <p>An open order book or chart takes the number through its own link menu (since MET-2848): it shows the number and
-        follows its group at once, and, as after a pick in that menu, switches to the ticker the group is on. A document that
-        has not loaded yet gets the link when it loads. Changes the link of <strong>only</strong> the addressed document.</p>
+        follows its group at once. As after a pick in that menu, it takes the ticker of the group's order book that was created
+        first (the first chart, when the group has no order book). The document itself counts too: when it is the first one, it
+        keeps its own ticker, and the group moves together from the next ticker change. A document that has not loaded yet gets
+        the link when it loads. Changes the link of <strong>only</strong> the addressed document.</p>
         <p><strong>Aggregated order book (MC-1128).</strong> An open aggregated book (<code>kind: "aggregatedOrderBook"</code>)
         takes the number through its own link menu, so it follows its group at once (a ticker change of another member moves
         it). It used to answer <code>404</code>. <code>PUT /api/ui/documents/{externalId}/ticker</code> works on it the same

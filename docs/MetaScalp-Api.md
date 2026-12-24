@@ -1988,7 +1988,7 @@ Content-Type: application/json
 |-------|------|----------|-------------|
 | `linkNumber` | integer | yes | Binding-group id: `1` = active window, `2`–`500` = a user link, `9999` = cancel link. Must be positive. The screen shows one less for a user link: `5` is «Link 004». |
 
-An open order book or chart takes the number through its own link menu (since MET-2848): it shows the number and follows its group at once, and, as after a pick in that menu, switches to the ticker the group is on. A document that has not loaded yet gets the link when it loads. Changes the link of only the addressed document.
+An open order book or chart takes the number through its own link menu (since MET-2848): it shows the number and follows its group at once. As after a pick in that menu, it takes the ticker of the group's order book that was created first (the first chart, when the group has no order book). The document itself counts too: when it is the first one, it keeps its own ticker, and the group moves together from the next ticker change. A document that has not loaded yet gets the link when it loads. Changes the link of only the addressed document.
 
 **Response `200 OK`:**
 ```json
