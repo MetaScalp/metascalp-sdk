@@ -976,7 +976,7 @@ public class OrderBookSettingsDto
     public decimal? LargeAmountDetectionMaxValue { get; set; }
     public string? ShowRuler { get; set; }
     public string? ZoomType { get; set; }
-    /// <summary>Linear | Logarithmic — how one wheel notch moves the compression. Null on a row saved before the field existed (treated as Linear).</summary>
+    /// <summary>Linear | Logarithmic (rungs 1, 2, 3 … 9, 10, 20 …) | Logarithmic125 (rungs 1, 2, 5, 10, 20, 50 …) — how one wheel notch moves the compression. A row saved without the field reads Logarithmic.</summary>
     public string? ZoomStepMode { get; set; }
     public bool? AutoZoom { get; set; }
     public decimal? ZoomPercent { get; set; }

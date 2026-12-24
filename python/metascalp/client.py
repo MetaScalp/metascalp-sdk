@@ -917,9 +917,10 @@ class MetaScalpClient:
         ZoomType="Absolute" | "Percentage", SizeType="Coin" | "Usd",
         TicksDisplayMode="Standard" | "Smooth" | "Animated" (Animated: the standard tape glides smoothly to its
         new place on each new trade) and
-        ZoomStepMode="Linear" | "Logarithmic" (Linear moves the compression by one unit
-        per wheel notch, Logarithmic by one rung of the 1, 2, 5, 10, 20, 50 ... ladder;
-        a row saved before the field existed reads back null and behaves as Linear).
+        ZoomStepMode="Linear" | "Logarithmic" | "Logarithmic125" (per wheel notch Linear
+        moves by the price-step multiplier, Logarithmic by one rung of 1, 2, 3 ... 9, 10,
+        20 ..., Logarithmic125 by one rung of 1, 2, 5, 10, 20, 50 ...; a row saved without
+        the field reads back "Logarithmic").
 
         Any settings key is passed straight through, e.g.
         ``ExecutedOrdersDisplayMode="RemainingTrades"`` draws only the entries still open in the position (also
