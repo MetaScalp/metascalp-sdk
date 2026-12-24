@@ -356,6 +356,18 @@ export class MetaScalpSocket {
   }
 
   /**
+   * The cluster rows the Liquidations window shows; omitted options = the window's saved settings.
+   * Event: `liquidation_rows` (the whole table).
+   */
+  subscribeLiquidationRows(options: Record<string, unknown> = {}): void {
+    this.send('liquidation_rows_subscribe', options);
+  }
+
+  unsubscribeLiquidationRows(): void {
+    this.send('liquidation_rows_unsubscribe', {});
+  }
+
+  /**
    * Subscribe to the MetaBroker cross-exchange liquidations stream (futures only).
    * No MetaBroker login is needed: the upstream is the screener-v2 hub signed with the shared
    * service key. `exchanges` is required and must be non-empty. Re-subscribing

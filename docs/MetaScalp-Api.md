@@ -4826,3 +4826,75 @@ async def listen_updates(connection_id, ticker="BTCUSDT"):
 
 asyncio.run(listen_updates(connection_id=1, ticker="BTCUSDT"))
 ```
+
+## Windows, recording, templates, notes and ticker bundles (MC-1263)
+
+PUT /api/ui/documents/{externalId}/link-number also takes a watchlist, screener, density map, large trades, liquidations, arbitrage / TWAP screener, Time and Sales or notifications window (externalId from GET /api/ui/state: watchlists, screeners, timeAndSalesWindows, densityMap, liquidations, largeTrades, arbitrageScreener, twapScreener, lineNotifications): a ticker clicked there then moves the linked books. PUT /api/ui/documents/{externalId}/ticker switches an open Time and Sales tape.
+
+density_map_subscribe and large_trades_subscribe also take coinOverrides (manual base size in USD per coin key) and hiddenTickers, giving the rows the window gives with the same individual configuration. liquidations_subscribe refuses sizeClass, clustersOnly and sortMode: they belong to the cluster rows.
+
+GET / PUT /api/settings/recording carry instantReplayEnabled (the recording menu's Instant replay row).
+
+| Route | What it does |
+|---|---|
+| `GET /api/density-map/settings` | Density map settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}. |
+| `PUT /api/density-map/settings` | Change density map settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides (manual base size in USD per coin key "BTCUSDT_BINANCE_F") and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market. A density exchangeMarkets entry takes exchange, market and isEnabled only: the base size is automatic, so bdsMode / bdsValue are refused and not answered (set a coin's manual base in coinOverrides). |
+| `GET /api/large-trades/settings` | Large trades settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}. |
+| `PUT /api/large-trades/settings` | Change large trades settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market; aggregationMs 0-60000. |
+| `GET /api/liquidations/settings` | Liquidations settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}. |
+| `PUT /api/liquidations/settings` | Change liquidations settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. sortMode 0 time / 1 amount / 2 significance; sizeClass 0 all / 1 significant / 2 large / 3 whales; minImpactBps 0 clears it. |
+| `GET /api/line-notifications/settings` | Notifications window settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}. |
+| `PUT /api/line-notifications/settings` | Change notifications window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. soundSettings and visualSettings hold one switch per event kind (8 kinds). |
+| `GET /api/finres/settings` | Finres window settings. The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}. |
+| `PUT /api/finres/settings` | Change finres window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. |
+| `PUT /api/arbitrage-screener/settings` | Change arbitrage screener settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. rows 1-100; tradeSizeUsd 0 clears it; lists are replaced whole. |
+| `PUT /api/twap-screener/settings` | Change TWAP screener settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. market all/perp/spot; side all/buy/sell. |
+| `GET /api/time-and-sales/{windowId}/settings` | Time and Sales tape settings. Answers {windowId, open, settings}. |
+| `PUT /api/time-and-sales/{windowId}/settings` | Change Time and Sales tape settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. filters is the list of the three filter slots; columnOrder is refused. windowId = timeAndSalesWindows[].id of GET /api/ui/state. |
+| `GET /api/watchlists/{windowId}/settings` | Watchlist settings. Answers {windowId, open, settings}. |
+| `PUT /api/watchlists/{windowId}/settings` | Change Watchlist settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. name, sortBy "Symbol" (the change % column) or "Volume", sortDirection Asc/Desc, autoReSorting. |
+| `GET /api/grid-windows/{windowId}/settings` | Positions / Orders / Trades window settings. Answers {windowId, open, settings}. |
+| `PUT /api/grid-windows/{windowId}/settings` | Change Positions / Orders / Trades window settings. Body: any part of `settings`; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. columnSettings[{column, isHidden, isMasked}] merged by column; to clear a filter send filterConnectionId 0, filterTicker "" or filterDirection -1; filterClosePeriod 0-3; pageSize 15/30/50/100; statsChartOpen, statsChartLines (Profit, NetProfit, Fee). |
+| `POST /api/arbitrage-screener/actions` | Arbitrage screener action. action: favorite, unfavorite, hidePair, unhidePair (pair = pairId), hideCoin, unhideCoin (coin), sort (column, descending), filter (column, min, max; both omitted removes it). Body: `{ action, pair, coin, column, descending, min, max }`. |
+| `POST /api/twap-screener/actions` | TWAP screener action. action: favorite, unfavorite, hideCoin, unhideCoin (coin = "BTC" for both markets or "BTC\|perp"), sort, filter. Body: `{ action, pair, coin, column, descending, min, max }`. |
+| `GET /api/line-notifications/unread` | Unread notifications. Answers {unread}: the unread team alerts. |
+| `POST /api/line-notifications/clear` | Clear the notification feed. The window's Clear button. |
+| `GET /api/watchlists` | Watchlists with their tickers. Answers {watchlists: [{windowId, externalId, name, open, sortBy, sortDirection, autoReSorting, tickers: [{connectionId, ticker, isFavorite}]}]} in the order shown. |
+| `POST /api/watchlists/{windowId}/tickers` | Add a ticker to a watchlist. Answers {added, ticker}; 400 for a ticker the connection does not list. Body: `{ connectionId, ticker }`. |
+| `DELETE /api/watchlists/{windowId}/tickers` | Remove a ticker from a watchlist. Query: connectionId, ticker. 404 when the list does not have it. |
+| `PUT /api/watchlists/{windowId}/tickers/favorite` | Star a watchlist ticker. Favorites stay on top. Body: `{ connectionId, ticker, isFavorite }`. |
+| `GET /api/screener/windows/{windowId}` | Screener window. Answers {windowId, externalId, name, open, checkedTemplateIds, historyMode, templates}. |
+| `PUT /api/screener/windows/{windowId}` | Change a screener window. checkedTemplateIds (first = main template) and/or historyMode (open window only, else 409). Body: `{ checkedTemplateIds, historyMode }`. |
+| `GET /api/screener/windows/{windowId}/alerts` | Screener alert history. The open window's history, newest first; 409 when it is not open. |
+| `GET /api/time-and-sales/{windowId}/rows` | Time and Sales rows. The rows as the open tape shows them (aggregated, filtered); query limit 1-1000 (100). |
+| `GET /api/liquidations/rows` | Liquidation cluster rows. The rows the Liquidations window shows. Optional query overrides of its saved settings: exchanges (comma separated), minNotionalUsd, minImpactBps, assetClass, side, coin, window, sizeClass (all, significant, large, whales), clustersOnly, sortMode (time, amount, significance), limit. Streamed by liquidation_rows_subscribe. |
+| `PUT /api/ui/documents/{externalId}/pin-market-type` | Pin an order book's market type. Order book or aggregated book. Body: `{ pinMarketType }`. |
+| `GET /api/recordings` | Running recordings. Answers {available, recordings: [{recordingId, windowId, state, elapsedSeconds, autoStarted}]}. |
+| `POST /api/recordings` | Start a screen recording. target window (default), monitor or region (x, y, width, height in physical screen pixels); windowId = a workspace window, default the main one. The recording folder and microphone are never chosen over the API. Body: `{ target, windowId, x, y, width, height }`. |
+| `POST /api/recordings/{recordingId}/pause` | Pause a recording. Pauses it. |
+| `POST /api/recordings/{recordingId}/resume` | Resume a recording. Continues into the same file. |
+| `POST /api/recordings/{recordingId}/stop` | Stop a recording. Answers {recordingId, state, path}. |
+| `POST /api/recordings/replay` | Save the instant replay. Answers {path}; 409 when instant replay is off (PUT /api/settings/recording instantReplayEnabled). Body: `{ windowId }`. |
+| `GET /api/orderbook-settings/templates` | Order book settings templates. Answers {templates: [{id, name}]}. |
+| `POST /api/connections/{connectionId}/orderbook-settings/template` | Apply a settings template. templateId omitted = the base settings; scope book (default), tab (tabId; every book of the tab and its aggregated book) or connection. Body: `{ ticker, templateId, scope, tabId }`. |
+| `POST /api/connections/{connectionId}/orderbook-settings/default` | Save as the base settings. The book's settings become the base for new books. Body: `{ ticker }`. |
+| `POST /api/connections/{connectionId}/orderbook-settings/connection-defaults` | Apply the connection settings to a book. The book's "apply connection settings". Body: `{ ticker }`. |
+| `POST /api/connections/{connectionId}/orderbook-settings/apply` | Apply a book's settings to others. scope tab (tabId), connection or everywhere; settings = names as GET orderbook-settings returns them, omitted = all (not for everywhere). Body: `{ ticker, scope, settings, tabId }`. |
+| `GET /api/connections/{connectionId}/default-orderbook-settings` | Connection default book settings. The connection's defaults for new order books. |
+| `PUT /api/connections/{connectionId}/default-orderbook-settings` | Change connection default book settings. Any part of `settings`. Trailing stop, multi orders and auto smart leverage are refused. Open books keep their values. |
+| `GET /api/coin-notes` | Coin note. Query coin (base asset). Answers {coin, note}. |
+| `PUT /api/coin-notes` | Write a coin note. At most 1000 characters; an empty note removes it. Shown on every book of the coin. Body: `{ coin, note }`. |
+| `GET /api/combo/bundles` | Ticker bundles. Answers {bundles: [{bundleId, instruments: [{marketId, market, symbol}]}]}; bundleId is the position in the list. |
+| `POST /api/combo/bundles` | Add a ticker bundle. instruments: two or more of {connectionId or marketId, symbol}. One instrument belongs to at most one bundle. Body: `{ instruments }`. |
+| `PUT /api/combo/bundles/{bundleId}` | Change a ticker bundle. Replaces its instruments. Body: `{ instruments }`. |
+| `DELETE /api/combo/bundles/{bundleId}` | Delete a ticker bundle. Later bundle ids shift down by one. |
+
+### Liquidation cluster rows stream
+
+| Type | Data |
+|---|---|
+| `liquidation_rows_subscribe` | The cluster rows the Liquidations window shows: optional exchanges, minNotionalUsd, minImpactBps, assetClass, side, coin, window, sizeClass, clustersOnly, sortMode (omitted = the window's saved settings) |
+| `liquidation_rows_unsubscribe` | Stop the stream: — |
+| `liquidation_rows_subscribed` | Subscribe acknowledged: — |
+| `liquidation_rows_unsubscribed` | Unsubscribe acknowledged: — |
+| `liquidation_rows` | The whole table, at most twice a second: count, rows[] with id, coin, side, assetClass, totalUsd, events, exchanges, startTime, lastTime, isClosed, impactBps |

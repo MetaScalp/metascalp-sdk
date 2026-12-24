@@ -3760,6 +3760,743 @@
   </div>
 
   <!-- MC-1129: quick layout, combo chart, order book replay -->
+  <div class="section-label">Windows, recording, templates, notes and ticker bundles (MC-1263)</div>
+
+  <div style="margin:0 0 12px;font-size:13px;">
+    <p>PUT /api/ui/documents/{externalId}/link-number also takes a watchlist, screener, density map, large trades, liquidations, arbitrage / TWAP screener, Time and Sales or notifications window (externalId from GET /api/ui/state: watchlists, screeners, timeAndSalesWindows, densityMap, liquidations, largeTrades, arbitrageScreener, twapScreener, lineNotifications): a ticker clicked there then moves the linked books. PUT /api/ui/documents/{externalId}/ticker switches an open Time and Sales tape.</p>
+    <p>density_map_subscribe and large_trades_subscribe also take coinOverrides (manual base size in USD per coin key) and hiddenTickers, giving the rows the window gives with the same individual configuration. liquidations_subscribe refuses sizeClass, clustersOnly and sortMode: they belong to the cluster rows.</p>
+    <p>GET / PUT /api/settings/recording carry instantReplayEnabled (the recording menu's Instant replay row).</p>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-density-map-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-density-map-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/density-map/settings</span>
+      <span class="endpoint-desc">Density map settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-density-map-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-density-map-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/density-map/settings</span>
+      <span class="endpoint-desc">Change density map settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides (manual base size in USD per coin key "BTCUSDT_BINANCE_F") and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market. A density exchangeMarkets entry takes exchange, market and isEnabled only: the base size is automatic, so bdsMode / bdsValue are refused and not answered (set a coin's manual base in coinOverrides).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-large-trades-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-large-trades-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/large-trades/settings</span>
+      <span class="endpoint-desc">Large trades settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-large-trades-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-large-trades-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/large-trades/settings</span>
+      <span class="endpoint-desc">Change large trades settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. coinOverrides and hiddenTickers are replaced whole; exchangeMarkets is merged by exchange + market; aggregationMs 0-60000.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-liquidations-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-liquidations-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/liquidations/settings</span>
+      <span class="endpoint-desc">Liquidations settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-liquidations-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-liquidations-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/liquidations/settings</span>
+      <span class="endpoint-desc">Change liquidations settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. sortMode 0 time / 1 amount / 2 significance; sizeClass 0 all / 1 significant / 2 large / 3 whales; minImpactBps 0 clears it.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-line-notifications-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-line-notifications-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/line-notifications/settings</span>
+      <span class="endpoint-desc">Notifications window settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-line-notifications-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-line-notifications-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/line-notifications/settings</span>
+      <span class="endpoint-desc">Change notifications window settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. soundSettings and visualSettings hold one switch per event kind (8 kinds).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-finres-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-finres-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/finres/settings</span>
+      <span class="endpoint-desc">Finres window settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The window's saved settings (its own defaults when never saved). Answers {windowId, open, settings}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-finres-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-finres-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/finres/settings</span>
+      <span class="endpoint-desc">Change finres window settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-arbitrage-screener-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-arbitrage-screener-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/arbitrage-screener/settings</span>
+      <span class="endpoint-desc">Change arbitrage screener settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. rows 1-100; tradeSizeUsd 0 clears it; lists are replaced whole.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-twap-screener-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-twap-screener-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/twap-screener/settings</span>
+      <span class="endpoint-desc">Change TWAP screener settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. market all/perp/spot; side all/buy/sell.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-time-and-sales-windowid-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-time-and-sales-windowid-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/time-and-sales/{windowId}/settings</span>
+      <span class="endpoint-desc">Time and Sales tape settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {windowId, open, settings}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-time-and-sales-windowid-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-time-and-sales-windowid-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/time-and-sales/{windowId}/settings</span>
+      <span class="endpoint-desc">Change Time and Sales tape settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. filters is the list of the three filter slots; columnOrder is refused. windowId = timeAndSalesWindows[].id of GET /api/ui/state.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-watchlists-windowid-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-watchlists-windowid-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/watchlists/{windowId}/settings</span>
+      <span class="endpoint-desc">Watchlist settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {windowId, open, settings}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-watchlists-windowid-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-watchlists-windowid-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/watchlists/{windowId}/settings</span>
+      <span class="endpoint-desc">Change Watchlist settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. name, sortBy "Symbol" (the change % column) or "Volume", sortDirection Asc/Desc, autoReSorting.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-grid-windows-windowid-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-grid-windows-windowid-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/grid-windows/{windowId}/settings</span>
+      <span class="endpoint-desc">Positions / Orders / Trades window settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {windowId, open, settings}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-grid-windows-windowid-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-grid-windows-windowid-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/grid-windows/{windowId}/settings</span>
+      <span class="endpoint-desc">Change Positions / Orders / Trades window settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Body: any part of <code>settings</code>; only non-null fields are applied. An open window shows the change at once and it survives a restart. 400 names the wrong field and the allowed values and writes nothing. Column widths and order are refused. columnSettings[{column, isHidden, isMasked}] merged by column; to clear a filter send filterConnectionId 0, filterTicker "" or filterDirection -1; filterClosePeriod 0-3; pageSize 15/30/50/100; statsChartOpen, statsChartLines (Profit, NetProfit, Fee).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-arbitrage-screener-actions">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-arbitrage-screener-actions')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/arbitrage-screener/actions</span>
+      <span class="endpoint-desc">Arbitrage screener action</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>action: favorite, unfavorite, hidePair, unhidePair (pair = pairId), hideCoin, unhideCoin (coin), sort (column, descending), filter (column, min, max; both omitted removes it).</p>
+        <p>Body: <code>{ action, pair, coin, column, descending, min, max }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-twap-screener-actions">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-twap-screener-actions')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/twap-screener/actions</span>
+      <span class="endpoint-desc">TWAP screener action</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>action: favorite, unfavorite, hideCoin, unhideCoin (coin = "BTC" for both markets or "BTC|perp"), sort, filter.</p>
+        <p>Body: <code>{ action, pair, coin, column, descending, min, max }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-line-notifications-unread">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-line-notifications-unread')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/line-notifications/unread</span>
+      <span class="endpoint-desc">Unread notifications</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {unread}: the unread team alerts.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-line-notifications-clear">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-line-notifications-clear')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/line-notifications/clear</span>
+      <span class="endpoint-desc">Clear the notification feed</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The window's Clear button.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-watchlists">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-watchlists')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/watchlists</span>
+      <span class="endpoint-desc">Watchlists with their tickers</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {watchlists: [{windowId, externalId, name, open, sortBy, sortDirection, autoReSorting, tickers: [{connectionId, ticker, isFavorite}]}]} in the order shown.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-watchlists-windowid-tickers">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-watchlists-windowid-tickers')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/watchlists/{windowId}/tickers</span>
+      <span class="endpoint-desc">Add a ticker to a watchlist</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {added, ticker}; 400 for a ticker the connection does not list.</p>
+        <p>Body: <code>{ connectionId, ticker }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-delete-api-watchlists-windowid-tickers">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-delete-api-watchlists-windowid-tickers')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/watchlists/{windowId}/tickers</span>
+      <span class="endpoint-desc">Remove a ticker from a watchlist</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Query: connectionId, ticker. 404 when the list does not have it.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-watchlists-windowid-tickers-favorite">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-watchlists-windowid-tickers-favorite')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/watchlists/{windowId}/tickers/favorite</span>
+      <span class="endpoint-desc">Star a watchlist ticker</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Favorites stay on top.</p>
+        <p>Body: <code>{ connectionId, ticker, isFavorite }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-screener-windows-windowid">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-screener-windows-windowid')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/screener/windows/{windowId}</span>
+      <span class="endpoint-desc">Screener window</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {windowId, externalId, name, open, checkedTemplateIds, historyMode, templates}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-screener-windows-windowid">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-screener-windows-windowid')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/screener/windows/{windowId}</span>
+      <span class="endpoint-desc">Change a screener window</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>checkedTemplateIds (first = main template) and/or historyMode (open window only, else 409).</p>
+        <p>Body: <code>{ checkedTemplateIds, historyMode }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-screener-windows-windowid-alerts">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-screener-windows-windowid-alerts')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/screener/windows/{windowId}/alerts</span>
+      <span class="endpoint-desc">Screener alert history</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The open window's history, newest first; 409 when it is not open.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-time-and-sales-windowid-rows">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-time-and-sales-windowid-rows')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/time-and-sales/{windowId}/rows</span>
+      <span class="endpoint-desc">Time and Sales rows</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The rows as the open tape shows them (aggregated, filtered); query limit 1-1000 (100).</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-liquidations-rows">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-liquidations-rows')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/liquidations/rows</span>
+      <span class="endpoint-desc">Liquidation cluster rows</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The rows the Liquidations window shows. Optional query overrides of its saved settings: exchanges (comma separated), minNotionalUsd, minImpactBps, assetClass, side, coin, window, sizeClass (all, significant, large, whales), clustersOnly, sortMode (time, amount, significance), limit. Streamed by liquidation_rows_subscribe.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-ui-documents-externalid-pin-market-type">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-ui-documents-externalid-pin-market-type')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/ui/documents/{externalId}/pin-market-type</span>
+      <span class="endpoint-desc">Pin an order book&#x27;s market type</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Order book or aggregated book.</p>
+        <p>Body: <code>{ pinMarketType }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-recordings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-recordings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/recordings</span>
+      <span class="endpoint-desc">Running recordings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {available, recordings: [{recordingId, windowId, state, elapsedSeconds, autoStarted}]}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-recordings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-recordings')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/recordings</span>
+      <span class="endpoint-desc">Start a screen recording</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>target window (default), monitor or region (x, y, width, height in physical screen pixels); windowId = a workspace window, default the main one. The recording folder and microphone are never chosen over the API.</p>
+        <p>Body: <code>{ target, windowId, x, y, width, height }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-recordings-recordingid-pause">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-recordings-recordingid-pause')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/recordings/{recordingId}/pause</span>
+      <span class="endpoint-desc">Pause a recording</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Pauses it.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-recordings-recordingid-resume">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-recordings-recordingid-resume')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/recordings/{recordingId}/resume</span>
+      <span class="endpoint-desc">Resume a recording</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Continues into the same file.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-recordings-recordingid-stop">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-recordings-recordingid-stop')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/recordings/{recordingId}/stop</span>
+      <span class="endpoint-desc">Stop a recording</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {recordingId, state, path}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-recordings-replay">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-recordings-replay')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/recordings/replay</span>
+      <span class="endpoint-desc">Save the instant replay</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {path}; 409 when instant replay is off (PUT /api/settings/recording instantReplayEnabled).</p>
+        <p>Body: <code>{ windowId }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-orderbook-settings-templates">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-orderbook-settings-templates')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/orderbook-settings/templates</span>
+      <span class="endpoint-desc">Order book settings templates</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {templates: [{id, name}]}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-connections-connectionid-orderbook-settings-template">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-connections-connectionid-orderbook-settings-template')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/orderbook-settings/template</span>
+      <span class="endpoint-desc">Apply a settings template</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>templateId omitted = the base settings; scope book (default), tab (tabId; every book of the tab and its aggregated book) or connection.</p>
+        <p>Body: <code>{ ticker, templateId, scope, tabId }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-connections-connectionid-orderbook-settings-default">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-connections-connectionid-orderbook-settings-default')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/orderbook-settings/default</span>
+      <span class="endpoint-desc">Save as the base settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The book's settings become the base for new books.</p>
+        <p>Body: <code>{ ticker }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-connections-connectionid-orderbook-settings-connection-defaults">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-connections-connectionid-orderbook-settings-connection-defaults')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/orderbook-settings/connection-defaults</span>
+      <span class="endpoint-desc">Apply the connection settings to a book</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The book's "apply connection settings".</p>
+        <p>Body: <code>{ ticker }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-connections-connectionid-orderbook-settings-apply">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-connections-connectionid-orderbook-settings-apply')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/orderbook-settings/apply</span>
+      <span class="endpoint-desc">Apply a book&#x27;s settings to others</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>scope tab (tabId), connection or everywhere; settings = names as GET orderbook-settings returns them, omitted = all (not for everywhere).</p>
+        <p>Body: <code>{ ticker, scope, settings, tabId }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-connections-connectionid-default-orderbook-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-connections-connectionid-default-orderbook-settings')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/default-orderbook-settings</span>
+      <span class="endpoint-desc">Connection default book settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The connection's defaults for new order books.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-connections-connectionid-default-orderbook-settings">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-connections-connectionid-default-orderbook-settings')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/default-orderbook-settings</span>
+      <span class="endpoint-desc">Change connection default book settings</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Any part of <code>settings</code>. Trailing stop, multi orders and auto smart leverage are refused. Open books keep their values.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-coin-notes">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-coin-notes')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/coin-notes</span>
+      <span class="endpoint-desc">Coin note</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Query coin (base asset). Answers {coin, note}.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-coin-notes">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-coin-notes')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/coin-notes</span>
+      <span class="endpoint-desc">Write a coin note</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>At most 1000 characters; an empty note removes it. Shown on every book of the coin.</p>
+        <p>Body: <code>{ coin, note }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-get-api-combo-bundles">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-get-api-combo-bundles')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/combo/bundles</span>
+      <span class="endpoint-desc">Ticker bundles</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Answers {bundles: [{bundleId, instruments: [{marketId, market, symbol}]}]}; bundleId is the position in the list.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-post-api-combo-bundles">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-post-api-combo-bundles')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/combo/bundles</span>
+      <span class="endpoint-desc">Add a ticker bundle</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>instruments: two or more of {connectionId or marketId, symbol}. One instrument belongs to at most one bundle.</p>
+        <p>Body: <code>{ instruments }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-put-api-combo-bundles-bundleid">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-put-api-combo-bundles-bundleid')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/combo/bundles/{bundleId}</span>
+      <span class="endpoint-desc">Change a ticker bundle</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Replaces its instruments.</p>
+        <p>Body: <code>{ instruments }</code></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="endpoint" id="ep-mc1263-delete-api-combo-bundles-bundleid">
+    <div class="endpoint-header" onclick="toggle('ep-mc1263-delete-api-combo-bundles-bundleid')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/combo/bundles/{bundleId}</span>
+      <span class="endpoint-desc">Delete a ticker bundle</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Later bundle ids shift down by one.</p>
+      </div>
+    </div>
+  </div>
+
   <div class="section-label">Quick layout, combo chart, replay</div>
 
   <div class="docs" style="margin:8px 0 16px;">
@@ -5004,6 +5741,16 @@
           <tr><td><code>user_level_updated</code></td><td>server &rarr; client</td><td>A level was modified in place (identity preserved)</td><td>Same shape as <code>user_level_placed</code></td></tr>
           <tr><td><code>user_level_removed</code></td><td>server &rarr; client</td><td>One or more levels were deleted (covers <code>DELETE {id}</code> and <code>DELETE ?Ticker=</code>) &mdash; removal is a batch, so ids are carried as an array</td><td><code>ids[]</code></td></tr>
           <tr><td><code>user_levels_removed_all</code></td><td>server &rarr; client</td><td>All levels (globally) were cleared</td><td>&mdash;</td></tr>
+        </table>
+
+        <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Liquidation cluster rows</strong> (MC-1263).</p>
+        <table>
+          <tr><th>Type</th><th>Direction</th><th>When</th><th>Data fields</th></tr>
+          <tr><td><code>liquidation_rows_subscribe</code></td><td>client &rarr; server</td><td>The cluster rows the Liquidations window shows</td><td>optional exchanges, minNotionalUsd, minImpactBps, assetClass, side, coin, window, sizeClass, clustersOnly, sortMode (omitted = the window's saved settings)</td></tr>
+          <tr><td><code>liquidation_rows_unsubscribe</code></td><td>client &rarr; server</td><td>Stop the stream</td><td>&mdash;</td></tr>
+          <tr><td><code>liquidation_rows_subscribed</code></td><td>server &rarr; client</td><td>Subscribe acknowledged</td><td>&mdash;</td></tr>
+          <tr><td><code>liquidation_rows_unsubscribed</code></td><td>server &rarr; client</td><td>Unsubscribe acknowledged</td><td>&mdash;</td></tr>
+          <tr><td><code>liquidation_rows</code></td><td>server &rarr; client</td><td>The whole table, at most twice a second</td><td>count, rows[] with id, coin, side, assetClass, totalUsd, events, exchanges, startTime, lastTime, isClosed, impactBps</td></tr>
         </table>
 
         <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Notifications</strong> &mdash; subscribe (globally, no data payload) to receive the notification feed (the &laquo;Line notifications&raquo; window). On subscribe the server acknowledges with <code>notification_subscribed</code> and pushes a one-shot <code>notification_snapshot</code> of the recent feed (inside the 200-row cap); after that every new row &mdash; native <em>or</em> injected via <code>POST /api/notifications</code> &mdash; is delivered live as <code>notification_update</code>. Without this subscribe a client never receives the <code>notification_update</code> the Notifications section documents:</p>

@@ -286,6 +286,8 @@ class MetaScalpSocket:
         small_lifetime_minutes: int | None = None,
         included_quote_assets: list[str] | None = None,
         asset_classes: list[str] | None = None,
+        coin_overrides: dict | None = None,
+        hidden_tickers: list[str] | None = None,
     ) -> None:
         """Subscribe to the MetaBroker density map notifications stream.
 
@@ -323,6 +325,10 @@ class MetaScalpSocket:
             data["includedQuoteAssets"] = included_quote_assets
         if asset_classes is not None:
             data["assetClasses"] = asset_classes
+        if coin_overrides is not None:
+            data["coinOverrides"] = coin_overrides
+        if hidden_tickers is not None:
+            data["hiddenTickers"] = hidden_tickers
         self._send("density_map_subscribe", data)
 
     def unsubscribe_density_map(self) -> None:
@@ -339,6 +345,8 @@ class MetaScalpSocket:
         small_coefficient: float | None = None,
         included_quote_assets: list[str] | None = None,
         asset_classes: list[str] | None = None,
+        coin_overrides: dict | None = None,
+        hidden_tickers: list[str] | None = None,
     ) -> None:
         """Subscribe to the MetaBroker large trades stream.
 
@@ -369,11 +377,22 @@ class MetaScalpSocket:
             data["includedQuoteAssets"] = included_quote_assets
         if asset_classes is not None:
             data["assetClasses"] = asset_classes
+        if coin_overrides is not None:
+            data["coinOverrides"] = coin_overrides
+        if hidden_tickers is not None:
+            data["hiddenTickers"] = hidden_tickers
         self._send("large_trades_subscribe", data)
 
     def unsubscribe_large_trades(self) -> None:
         """Stop the large trades stream."""
         self._send("large_trades_unsubscribe", {})
+
+    def subscribe_liquidation_rows(self, **options) -> None:
+        """The cluster rows the Liquidations window shows (event liquidation_rows); omitted = its saved settings."""
+        self._send("liquidation_rows_subscribe", options)
+
+    def unsubscribe_liquidation_rows(self) -> None:
+        self._send("liquidation_rows_unsubscribe", {})
 
     def subscribe_liquidations(
         self,
