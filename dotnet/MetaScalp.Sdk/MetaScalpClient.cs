@@ -490,6 +490,58 @@ public class MetaScalpClient : IDisposable
         CancellationToken ct = default)
         => PutAsync<AggregatedOrderBookResponse>($"/api/ui/aggregated-order-books/{Uri.EscapeDataString(externalId)}/sources", request, ct);
 
+    // ---- Density eat tasks (MC-1261) ----
+
+    /// <summary>The «Density tasks» window's list, optionally narrowed to a connection and / or a ticker.</summary>
+    public Task<DensityTasksResponse> GetDensityTasksAsync(long? connectionId = null, string? ticker = null, CancellationToken ct = default)
+    {
+        var query = new List<string>();
+        if (connectionId != null) query.Add("connectionId=" + connectionId);
+        if (!string.IsNullOrEmpty(ticker)) query.Add("ticker=" + Uri.EscapeDataString(ticker));
+        return GetAsync<DensityTasksResponse>(query.Count == 0 ? "/api/density-tasks" : "/api/density-tasks?" + string.Join("&", query), ct);
+    }
+
+    /// <summary>
+    /// Creates a density eat task as the order-book dialog does. REAL MONEY: the task places an order by itself when the
+    /// density is eaten (or pulled, with FireWhenPulled). 400 with the dialog's text in "error" and an English "reason";
+    /// 404 for an unknown connection.
+    /// </summary>
+    public Task<DensityTaskResponse> CreateDensityTaskAsync(long connectionId, CreateDensityTaskRequest request, CancellationToken ct = default)
+        => PostAsync<DensityTaskResponse>($"/api/connections/{connectionId}/density-tasks", request, ct);
+
+    /// <summary>Pauses a Waiting task (any other status -&gt; 400; unknown id -&gt; 404).</summary>
+    public Task<DensityTaskResponse> PauseDensityTaskAsync(long taskId, CancellationToken ct = default)
+        => PostAsync<DensityTaskResponse>($"/api/density-tasks/{taskId}/pause", new { }, ct);
+
+    /// <summary>Resumes a Paused task with a fresh baseline (any other status -&gt; 400). REAL MONEY: the task is armed again.</summary>
+    public Task<DensityTaskResponse> ResumeDensityTaskAsync(long taskId, CancellationToken ct = default)
+        => PostAsync<DensityTaskResponse>($"/api/density-tasks/{taskId}/resume", new { }, ct);
+
+    /// <summary>Deletes one task (Task is null in the answer); unknown id -&gt; 404.</summary>
+    public Task<DensityTaskResponse> DeleteDensityTaskAsync(long taskId, CancellationToken ct = default)
+        => DeleteAsync<DensityTaskResponse>($"/api/density-tasks/{taskId}", ct);
+
+    /// <summary>Deletes every task, or with <paramref name="inactiveOnly"/> only the Fired, Cancelled (pulled) and Failed ones.</summary>
+    public Task<DeleteDensityTasksResponse> DeleteDensityTasksAsync(bool inactiveOnly = false, CancellationToken ct = default)
+        => DeleteAsync<DeleteDensityTasksResponse>(inactiveOnly ? "/api/density-tasks?inactiveOnly=true" : "/api/density-tasks", ct);
+
+    /// <summary>The «Density task settings» templates; «Default» (id -1) is virtual and read only.</summary>
+    public Task<DensityTaskTemplatesResponse> GetDensityTaskTemplatesAsync(CancellationToken ct = default)
+        => GetAsync<DensityTaskTemplatesResponse>("/api/density-task-templates", ct);
+
+    /// <summary>Creates a template (Name required). The hotkey is read only. 400 with the window's text on a bad value.</summary>
+    public Task<DensityTaskTemplateResponse> CreateDensityTaskTemplateAsync(DensityTaskTemplateRequest request, CancellationToken ct = default)
+        => PostAsync<DensityTaskTemplateResponse>("/api/density-task-templates", request, ct);
+
+    /// <summary>Changes only the non-null fields of a template. -1 (Default) -&gt; 400; unknown id -&gt; 404.</summary>
+    public Task<DensityTaskTemplateResponse> UpdateDensityTaskTemplateAsync(long templateId, DensityTaskTemplateRequest request,
+        CancellationToken ct = default)
+        => PutAsync<DensityTaskTemplateResponse>($"/api/density-task-templates/{templateId}", request, ct);
+
+    /// <summary>Deletes a template. -1 (Default) -&gt; 400; unknown id -&gt; 404.</summary>
+    public Task DeleteDensityTaskTemplateAsync(long templateId, CancellationToken ct = default)
+        => DeleteAsync<object>($"/api/density-task-templates/{templateId}", ct);
+
     // ---- HTTP Helpers ----
 
     private async Task<T> GetAsync<T>(string path, CancellationToken ct)

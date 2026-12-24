@@ -1563,3 +1563,194 @@ public class AggregatedOrderBookResponse
     /// <summary>Set when the book was added but a later step did not land in time.</summary>
     [JsonProperty("warning")] public string? Warning { get; set; }
 }
+
+// ============ Density eat tasks (MC-1261) ============
+
+/// <summary>
+/// One row of the «Density tasks» window: a task that places an order by itself (REAL MONEY) when the density at
+/// DensityPrice is eaten by ThresholdPercent (or pulled, with FireWhenPulled). Enum values travel as names.
+/// </summary>
+public class DensityTaskInfo
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("connectionId")] public long ConnectionId { get; set; }
+    [JsonProperty("ticker")] public string Ticker { get; set; } = "";
+
+    /// <summary>Buy = a bid density, Sell = an ask density.</summary>
+    [JsonProperty("densitySide")] public string DensitySide { get; set; } = "";
+    [JsonProperty("priceFrom")] public decimal PriceFrom { get; set; }
+    [JsonProperty("priceTo")] public decimal PriceTo { get; set; }
+    [JsonProperty("densityPrice")] public decimal DensityPrice { get; set; }
+    [JsonProperty("thresholdPercent")] public int ThresholdPercent { get; set; }
+    [JsonProperty("fireWhenPulled")] public bool FireWhenPulled { get; set; }
+
+    /// <summary>Enter | Close | Reverse.</summary>
+    [JsonProperty("action")] public string Action { get; set; } = "";
+
+    /// <summary>None | Buy | Sell.</summary>
+    [JsonProperty("direction")] public string Direction { get; set; } = "";
+    [JsonProperty("sizeUsdt")] public decimal SizeUsdt { get; set; }
+
+    /// <summary>null = no limit.</summary>
+    [JsonProperty("maxSlippagePercent")] public decimal? MaxSlippagePercent { get; set; }
+    [JsonProperty("baselineUsd")] public decimal BaselineUsd { get; set; }
+    [JsonProperty("eatenPercent")] public int EatenPercent { get; set; }
+
+    /// <summary>Waiting | Paused | Fired | Cancelled | Failed.</summary>
+    [JsonProperty("status")] public string Status { get; set; } = "";
+
+    /// <summary>None | Manual | Restart | FeedInterrupted | Pulled | LevelGone | OrderRejected | NoPosition.</summary>
+    [JsonProperty("reason")] public string Reason { get; set; } = "";
+    [JsonProperty("failureText")] public string? FailureText { get; set; }
+    [JsonProperty("createDate")] public DateTimeOffset CreateDate { get; set; }
+}
+
+/// <summary>GET /api/density-tasks, and the data of density_tasks_snapshot / density_tasks_update (the whole list).</summary>
+public class DensityTasksResponse
+{
+    [JsonProperty("count")] public int Count { get; set; }
+    [JsonProperty("tasks")] public List<DensityTaskInfo> Tasks { get; set; } = new();
+}
+
+/// <summary>POST /api/connections/{connectionId}/density-tasks. Unknown body fields -> 400.</summary>
+public class CreateDensityTaskRequest
+{
+    [JsonProperty("ticker")] public string Ticker { get; set; } = "";
+
+    /// <summary>&gt; 0; the price level must have live volume on its side now.</summary>
+    [JsonProperty("densityPrice")] public decimal DensityPrice { get; set; }
+
+    /// <summary>Buy = bid density, Sell = ask density; null = from the best prices.</summary>
+    [JsonProperty("densitySide", NullValueHandling = NullValueHandling.Ignore)]
+    public string? DensitySide { get; set; }
+
+    /// <summary>The row; null = the density price only.</summary>
+    [JsonProperty("priceFrom", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? PriceFrom { get; set; }
+
+    [JsonProperty("priceTo", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? PriceTo { get; set; }
+
+    /// <summary>1..100, null = 70.</summary>
+    [JsonProperty("thresholdPercent", NullValueHandling = NullValueHandling.Ignore)]
+    public int? ThresholdPercent { get; set; }
+
+    /// <summary>Enter (null = Enter) | Close | Reverse.</summary>
+    [JsonProperty("action", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Action { get; set; }
+
+    /// <summary>Buy | Sell; Enter only.</summary>
+    [JsonProperty("direction", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Direction { get; set; }
+
+    /// <summary>Enter only, &gt; 0.</summary>
+    [JsonProperty("sizeUsdt", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? SizeUsdt { get; set; }
+
+    /// <summary>0..100, null = no limit; not for Close.</summary>
+    [JsonProperty("maxSlippagePercent", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? MaxSlippagePercent { get; set; }
+
+    /// <summary>Fire when the density is pulled instead of eaten; null = false.</summary>
+    [JsonProperty("fireWhenPulled", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? FireWhenPulled { get; set; }
+}
+
+public class DensityTaskResponse
+{
+    [JsonProperty("status")] public string Status { get; set; } = "";
+
+    /// <summary>null after a delete.</summary>
+    [JsonProperty("task")] public DensityTaskInfo? Task { get; set; }
+}
+
+public class DeleteDensityTasksResponse
+{
+    [JsonProperty("status")] public string Status { get; set; } = "";
+    [JsonProperty("deleted")] public int Deleted { get; set; }
+}
+
+/// <summary>A template of the «Density task settings» window; «Default» (Id -1, IsDefault) is virtual and read only.</summary>
+public class DensityTaskTemplateInfo
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("name")] public string Name { get; set; } = "";
+    [JsonProperty("isDefault")] public bool IsDefault { get; set; }
+    [JsonProperty("wholeRow")] public bool WholeRow { get; set; }
+    [JsonProperty("thresholdPercent")] public int ThresholdPercent { get; set; }
+
+    /// <summary>Enter | Close | Reverse.</summary>
+    [JsonProperty("action")] public string Action { get; set; } = "";
+
+    /// <summary>None | Buy | Sell.</summary>
+    [JsonProperty("direction")] public string Direction { get; set; } = "";
+
+    /// <summary>WorkingVolume | Fixed.</summary>
+    [JsonProperty("sizeMode")] public string SizeMode { get; set; } = "";
+    [JsonProperty("sizeUsdt")] public decimal SizeUsdt { get; set; }
+
+    /// <summary>null = no limit.</summary>
+    [JsonProperty("maxSlippagePercent")] public decimal? MaxSlippagePercent { get; set; }
+    [JsonProperty("fireWhenPulled")] public bool FireWhenPulled { get; set; }
+
+    /// <summary>Read only over the API.</summary>
+    [JsonProperty("hotkey")] public string? Hotkey { get; set; }
+
+    /// <summary>Read only over the API.</summary>
+    [JsonProperty("hotkeyEnabled")] public bool HotkeyEnabled { get; set; }
+}
+
+public class DensityTaskTemplatesResponse
+{
+    [JsonProperty("count")] public int Count { get; set; }
+    [JsonProperty("templates")] public List<DensityTaskTemplateInfo> Templates { get; set; } = new();
+}
+
+/// <summary>
+/// POST / PUT /api/density-task-templates: Name is required on create; a PUT changes only the non-null fields. The hotkey
+/// is read only (no field here; a body naming hotkey / hotkeyEnabled is refused with 400).
+/// </summary>
+public class DensityTaskTemplateRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Name { get; set; }
+
+    [JsonProperty("wholeRow", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? WholeRow { get; set; }
+
+    /// <summary>1..100.</summary>
+    [JsonProperty("thresholdPercent", NullValueHandling = NullValueHandling.Ignore)]
+    public int? ThresholdPercent { get; set; }
+
+    /// <summary>Enter | Close | Reverse.</summary>
+    [JsonProperty("action", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Action { get; set; }
+
+    /// <summary>None | Buy | Sell.</summary>
+    [JsonProperty("direction", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Direction { get; set; }
+
+    /// <summary>WorkingVolume | Fixed (Fixed needs SizeUsdt &gt; 0).</summary>
+    [JsonProperty("sizeMode", NullValueHandling = NullValueHandling.Ignore)]
+    public string? SizeMode { get; set; }
+
+    [JsonProperty("sizeUsdt", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? SizeUsdt { get; set; }
+
+    /// <summary>0..100.</summary>
+    [JsonProperty("maxSlippagePercent", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? MaxSlippagePercent { get; set; }
+
+    /// <summary>true = remove the slippage limit; not together with MaxSlippagePercent.</summary>
+    [JsonProperty("clearMaxSlippage", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ClearMaxSlippage { get; set; }
+
+    [JsonProperty("fireWhenPulled", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? FireWhenPulled { get; set; }
+}
+
+public class DensityTaskTemplateResponse
+{
+    [JsonProperty("status")] public string Status { get; set; } = "";
+    [JsonProperty("template")] public DensityTaskTemplateInfo Template { get; set; } = new();
+}

@@ -1922,6 +1922,396 @@
     </div>
   </div>
 
+  <!-- Density tasks (MC-1261) -->
+  <div class="section-label">Density tasks</div>
+
+  <div class="docs" style="margin:8px 0 16px;">
+    <p>A <strong>density eat task</strong> (the &laquo;Density tasks&raquo; window) watches one order-book density &mdash; the
+    volume resting at <code>densityPrice</code> (or a row <code>priceFrom</code>..<code>priceTo</code>) on one side &mdash; and
+    <strong>places an order by itself</strong> when that volume is eaten by <code>thresholdPercent</code> (or, with
+    <code>fireWhenPulled</code>, when it is pulled). <strong>&#9888; Real money:</strong> creating or resuming a task arms a live
+    order on the connection. A task created via the API is the same task the order-book dialog creates: it shows in the
+    window and is pushed to <code>density_tasks_subscribe</code> subscribers. Templates are the &laquo;Density task
+    settings&raquo; window&#39;s; the virtual &laquo;Default&raquo; (<code>id</code> <code>-1</code>) is read only.
+    Responses are camelCase; enum values travel as names. Each task is returned as <code>id</code>, <code>connectionId</code>, <code>ticker</code>, <code>densitySide</code> (<code>Buy</code> = bid density | <code>Sell</code> = ask density), <code>priceFrom</code>, <code>priceTo</code>, <code>densityPrice</code>, <code>thresholdPercent</code>, <code>fireWhenPulled</code>, <code>action</code> (<code>Enter</code> | <code>Close</code> | <code>Reverse</code>), <code>direction</code> (<code>None</code> | <code>Buy</code> | <code>Sell</code>), <code>sizeUsdt</code>, <code>maxSlippagePercent</code> (<code>null</code> = no limit), <code>baselineUsd</code>, <code>eatenPercent</code> (int), <code>status</code> (<code>Waiting</code> | <code>Paused</code> | <code>Fired</code> | <code>Cancelled</code> | <code>Failed</code>), <code>reason</code> (<code>None</code> | <code>Manual</code> | <code>Restart</code> | <code>FeedInterrupted</code> | <code>Pulled</code> | <code>LevelGone</code> | <code>OrderRejected</code> | <code>NoPosition</code>), <code>failureText</code> (string | <code>null</code>), <code>createDate</code> (ISO-8601).</p>
+  </div>
+
+  <!-- GET /api/density-tasks?connectionId=...&amp;ticker=... -->
+  <div class="endpoint" id="ep-dt-get">
+    <div class="endpoint-header" onclick="toggle('ep-dt-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/density-tasks?connectionId=...&amp;ticker=...</span>
+      <span class="endpoint-desc">Get density tasks</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>{ count, tasks }</code>: every task of the &laquo;Density tasks&raquo; window, optionally narrowed by
+        <code>connectionId</code> and / or <code>ticker</code> (case-insensitive; both optional). Each task has the fields
+        described above. A non-numeric <code>connectionId</code> &rarr; <code>400 Invalid connection ID</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Connection ID <span class="optional">(optional)</span></label>
+          <input type="number" id="f-dt-get-conn" value="" placeholder="(all)" min="1">
+        </div>
+        <div class="form-group">
+          <label>Ticker <span class="optional">(optional)</span></label>
+          <input type="text" id="f-dt-get-ticker" value="" placeholder="(all)">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendGetDensityTasks()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dt-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dt-get-status"></span>
+          <span class="response-time" id="resp-dt-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-dt-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POST /api/connections/{connectionId}/density-tasks -->
+  <div class="endpoint" id="ep-dt-create">
+    <div class="endpoint-header" onclick="toggle('ep-dt-create')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/connections/{connectionId}/density-tasks</span>
+      <span class="endpoint-desc">Create a density task</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p><strong>&#9888; Real money.</strong> Creates a density eat task as the order-book dialog does; once
+        <code>Waiting</code> it places an order by itself when the density is eaten (or pulled). Returns
+        <code>{ status: "ok", task }</code>.</p>
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>ticker</code></td><td>string</td><td>yes</td><td>Trading pair symbol</td></tr>
+          <tr><td><code>densityPrice</code></td><td>decimal</td><td>yes</td><td>The density&#39;s price (&gt; 0); it must have live volume on its side now</td></tr>
+          <tr><td><code>densitySide</code></td><td>string</td><td>no</td><td><code>Buy</code> (bid density) / <code>Sell</code> (ask density). Omitted &rarr; from the best prices</td></tr>
+          <tr><td><code>priceFrom</code>, <code>priceTo</code></td><td>decimal</td><td>no</td><td>The row (&gt; 0). Omitted &rarr; the density price only</td></tr>
+          <tr><td><code>thresholdPercent</code></td><td>int</td><td>no</td><td>1&ndash;100, default <code>70</code></td></tr>
+          <tr><td><code>action</code></td><td>string</td><td>no</td><td><code>Enter</code> (default) / <code>Close</code> / <code>Reverse</code></td></tr>
+          <tr><td><code>direction</code></td><td>string</td><td>Enter</td><td><code>Buy</code> / <code>Sell</code>; Enter only</td></tr>
+          <tr><td><code>sizeUsdt</code></td><td>decimal</td><td>Enter</td><td>Entry size in USDT (&gt; 0); Enter only</td></tr>
+          <tr><td><code>maxSlippagePercent</code></td><td>decimal</td><td>no</td><td>0&ndash;100; omitted = no limit; not for Close</td></tr>
+          <tr><td><code>fireWhenPulled</code></td><td>boolean</td><td>no</td><td>Fire when the density is pulled instead of eaten. Default <code>false</code></td></tr>
+        </table>
+        <p><strong>Errors:</strong> missing <code>ticker</code> / <code>densityPrice</code> &le; 0 &rarr; <code>400 Invalid request body.
+        'ticker' and 'densityPrice' (greater than zero) are required.</code>; <code>priceFrom</code> / <code>priceTo</code> &le; 0
+        &rarr; <code>400</code>; an unknown <code>densitySide</code> / <code>action</code> / <code>direction</code> &rarr;
+        <code>400 Invalid '{field}'. Allowed values: ...</code>; unknown body fields &rarr; <code>400</code>. The dialog&#39;s own
+        checks answer <code>400</code> with its text in <code>error</code> (UI language) and an English <code>reason</code>:
+        view-only / not connected connection, no direction / size for Enter, slippage outside 0..100, threshold outside 1..100,
+        unknown ticker, no market data (book not open), <code>densityPrice</code> outside <code>priceFrom</code>..<code>priceTo</code>
+        or no volume at <code>densityPrice</code> (the density is gone), size below the instrument minimum. Unknown connection
+        &rarr; <code>404 Connection {id} not found</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Connection ID</label>
+          <input type="number" id="f-dt-create-conn" value="1" min="1">
+        </div>
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Body (JSON)</label>
+          <textarea id="f-dt-create-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"ticker": "BTCUSDT", "densityPrice": 95000, "densitySide": "Buy", "action": "Enter", "direction": "Sell", "sizeUsdt": 100, "thresholdPercent": 70}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendCreateDensityTask()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dt-create">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dt-create-status"></span>
+          <span class="response-time" id="resp-dt-create-time"></span>
+        </div>
+        <div class="response-body" id="resp-dt-create-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POST /api/density-tasks/{taskId}/pause -->
+  <div class="endpoint" id="ep-dt-pause">
+    <div class="endpoint-header" onclick="toggle('ep-dt-pause')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/density-tasks/{taskId}/pause</span>
+      <span class="endpoint-desc">Pause a density task</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Pauses a <code>Waiting</code> task. Returns <code>{ status: "ok", task }</code>. Another status &rarr;
+        <code>400 Density task {id} is {status}: only a Waiting task can pause</code>; unknown id &rarr;
+        <code>404 Density task {id} not found</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Task ID</label>
+          <input type="number" id="f-dt-pause-id" value="" placeholder="Task ID">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendPauseDensityTask()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dt-pause">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dt-pause-status"></span>
+          <span class="response-time" id="resp-dt-pause-time"></span>
+        </div>
+        <div class="response-body" id="resp-dt-pause-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POST /api/density-tasks/{taskId}/resume -->
+  <div class="endpoint" id="ep-dt-resume">
+    <div class="endpoint-header" onclick="toggle('ep-dt-resume')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/density-tasks/{taskId}/resume</span>
+      <span class="endpoint-desc">Resume a density task</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p><strong>&#9888; Real money:</strong> the task is armed again. Resumes a <code>Paused</code> task; it re-arms with a
+        fresh baseline. Returns <code>{ status: "ok", task }</code>. Another status &rarr; <code>400 Density task {id} is
+        {status}: only a Paused task can resume</code>; unknown id &rarr; <code>404</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Task ID</label>
+          <input type="number" id="f-dt-resume-id" value="" placeholder="Task ID">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendResumeDensityTask()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dt-resume">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dt-resume-status"></span>
+          <span class="response-time" id="resp-dt-resume-time"></span>
+        </div>
+        <div class="response-body" id="resp-dt-resume-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE /api/density-tasks/{taskId} -->
+  <div class="endpoint" id="ep-dt-delete">
+    <div class="endpoint-header" onclick="toggle('ep-dt-delete')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/density-tasks/{taskId}</span>
+      <span class="endpoint-desc">Delete a density task</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Deletes one task. Returns <code>{ status: "ok", task: null }</code>; unknown id &rarr;
+        <code>404 Density task {id} not found</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Task ID</label>
+          <input type="number" id="f-dt-delete-id" value="" placeholder="Task ID">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendDeleteDensityTask()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dt-delete">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dt-delete-status"></span>
+          <span class="response-time" id="resp-dt-delete-time"></span>
+        </div>
+        <div class="response-body" id="resp-dt-delete-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE /api/density-tasks?inactiveOnly=true -->
+  <div class="endpoint" id="ep-dt-delete-all">
+    <div class="endpoint-header" onclick="toggle('ep-dt-delete-all')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/density-tasks?inactiveOnly=true</span>
+      <span class="endpoint-desc">Delete all / inactive density tasks</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>The window&#39;s &laquo;Delete all&raquo; / &laquo;Delete inactive&raquo;. With <code>inactiveOnly=true</code> only the
+        <code>Fired</code>, <code>Cancelled</code> (pulled) and <code>Failed</code> tasks are deleted; without it every task.
+        Returns <code>{ status: "ok", deleted: n }</code>. A value other than <code>true</code> / <code>false</code> &rarr;
+        <code>400</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Which tasks</label>
+          <select id="f-dt-delete-all-inactive">
+            <option value="true" selected>inactiveOnly=true (Fired, Cancelled, Failed)</option>
+            <option value="">all tasks</option>
+          </select>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendDeleteDensityTasks()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dt-delete-all">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dt-delete-all-status"></span>
+          <span class="response-time" id="resp-dt-delete-all-time"></span>
+        </div>
+        <div class="response-body" id="resp-dt-delete-all-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GET /api/density-task-templates -->
+  <div class="endpoint" id="ep-dtt-get">
+    <div class="endpoint-header" onclick="toggle('ep-dtt-get')">
+      <span class="method method-get">GET</span>
+      <span class="endpoint-path">/api/density-task-templates</span>
+      <span class="endpoint-desc">Get density task templates</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Returns <code>{ count, templates }</code>: the templates of the &laquo;Density task settings&raquo; window, each with
+        <code>id</code>, <code>name</code>, <code>isDefault</code>, <code>wholeRow</code>, <code>thresholdPercent</code>, <code>action</code>, <code>direction</code>, <code>sizeMode</code> (<code>WorkingVolume</code> | <code>Fixed</code>), <code>sizeUsdt</code>, <code>maxSlippagePercent</code> (<code>null</code> = no limit), <code>fireWhenPulled</code>, <code>hotkey</code> (string | <code>null</code>, read only), <code>hotkeyEnabled</code> (read only). The virtual &laquo;Default&raquo; (<code>id</code> <code>-1</code>,
+        <code>isDefault: true</code>) is read only.</p>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendGetDensityTaskTemplates()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dtt-get">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dtt-get-status"></span>
+          <span class="response-time" id="resp-dtt-get-time"></span>
+        </div>
+        <div class="response-body" id="resp-dtt-get-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POST /api/density-task-templates -->
+  <div class="endpoint" id="ep-dtt-create">
+    <div class="endpoint-header" onclick="toggle('ep-dtt-create')">
+      <span class="method method-post">POST</span>
+      <span class="endpoint-path">/api/density-task-templates</span>
+      <span class="endpoint-desc">Create a density task template</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Creates a template. Returns <code>{ status: "ok", template }</code>. Missing <code>name</code> &rarr;
+        <code>400 Invalid request body. 'name' is required.</code></p>
+        <table>
+          <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
+          <tr><td><code>name</code></td><td>string</td><td>POST: yes</td><td>Template name (not empty, unique)</td></tr>
+          <tr><td><code>wholeRow</code></td><td>boolean</td><td>no</td><td>Watch the whole row, not only the density price</td></tr>
+          <tr><td><code>thresholdPercent</code></td><td>int</td><td>no</td><td>1&ndash;100</td></tr>
+          <tr><td><code>action</code></td><td>string</td><td>no</td><td><code>Enter</code> / <code>Close</code> / <code>Reverse</code></td></tr>
+          <tr><td><code>direction</code></td><td>string</td><td>no</td><td><code>None</code> / <code>Buy</code> / <code>Sell</code></td></tr>
+          <tr><td><code>sizeMode</code></td><td>string</td><td>no</td><td><code>WorkingVolume</code> (the book&#39;s selected working volume) / <code>Fixed</code> (<code>sizeUsdt</code>)</td></tr>
+          <tr><td><code>sizeUsdt</code></td><td>decimal</td><td>no</td><td>Fixed size in USDT (&gt; 0 with <code>Fixed</code>)</td></tr>
+          <tr><td><code>maxSlippagePercent</code></td><td>decimal</td><td>no</td><td>0&ndash;100</td></tr>
+          <tr><td><code>clearMaxSlippage</code></td><td>boolean</td><td>no</td><td><code>true</code> = remove the slippage limit; not together with <code>maxSlippagePercent</code></td></tr>
+          <tr><td><code>fireWhenPulled</code></td><td>boolean</td><td>no</td><td>Fire when the density is pulled instead of eaten</td></tr>
+        </table>
+        <p><strong>The hotkey is read only:</strong> a body with <code>hotkey</code> or <code>hotkeyEnabled</code> is refused with <code>400</code> (hotkeys ship unassigned; a remote binding would arm a live-trading key).</p>
+        <p><strong>Errors:</strong> the template editor&#39;s checks answer <code>400</code> with the window&#39;s text &mdash; empty name, duplicate name, <code>Fixed</code> size mode with <code>sizeUsdt</code> &le; 0, slippage outside 0..100, threshold outside 1..100; an unknown <code>action</code> / <code>direction</code> / <code>sizeMode</code> &rarr; <code>400 Invalid '{field}'. Allowed values: ...</code>; <code>maxSlippagePercent</code> together with <code>clearMaxSlippage: true</code> &rarr; <code>400</code>; unknown body fields &rarr; <code>400</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Body (JSON)</label>
+          <textarea id="f-dtt-create-body" rows="4" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"name": "Scalp 50%", "thresholdPercent": 50, "action": "Enter", "direction": "Sell", "sizeMode": "Fixed", "sizeUsdt": 100}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendCreateDensityTaskTemplate()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dtt-create">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dtt-create-status"></span>
+          <span class="response-time" id="resp-dtt-create-time"></span>
+        </div>
+        <div class="response-body" id="resp-dtt-create-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PUT /api/density-task-templates/{templateId} -->
+  <div class="endpoint" id="ep-dtt-update">
+    <div class="endpoint-header" onclick="toggle('ep-dtt-update')">
+      <span class="method method-put">PUT</span>
+      <span class="endpoint-path">/api/density-task-templates/{templateId}</span>
+      <span class="endpoint-desc">Update a density task template (partial)</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Changes only the fields the body names (same fields as on create, all optional). Returns
+        <code>{ status: "ok", template }</code>. <code>-1</code> (Default) &rarr; <code>400 The Default template is read
+        only</code>; unknown id &rarr; <code>404 Density task template {id} not found</code>. The hotkey is read only (a body
+        with <code>hotkey</code> / <code>hotkeyEnabled</code> &rarr; <code>400</code>).</p>
+        <p><strong>Errors:</strong> the template editor&#39;s checks answer <code>400</code> with the window&#39;s text &mdash; empty name, duplicate name, <code>Fixed</code> size mode with <code>sizeUsdt</code> &le; 0, slippage outside 0..100, threshold outside 1..100; an unknown <code>action</code> / <code>direction</code> / <code>sizeMode</code> &rarr; <code>400 Invalid '{field}'. Allowed values: ...</code>; <code>maxSlippagePercent</code> together with <code>clearMaxSlippage: true</code> &rarr; <code>400</code>; unknown body fields &rarr; <code>400</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Template ID</label>
+          <input type="number" id="f-dtt-update-id" value="" placeholder="Template ID">
+        </div>
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Body (JSON)</label>
+          <textarea id="f-dtt-update-body" rows="3" style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:8px 12px;color:var(--text);font-size:13px;font-family:'SF Mono','Fira Code','Consolas',monospace;resize:vertical;">{"thresholdPercent": 60, "clearMaxSlippage": true}</textarea>
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendUpdateDensityTaskTemplate()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dtt-update">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dtt-update-status"></span>
+          <span class="response-time" id="resp-dtt-update-time"></span>
+        </div>
+        <div class="response-body" id="resp-dtt-update-body"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE /api/density-task-templates/{templateId} -->
+  <div class="endpoint" id="ep-dtt-delete">
+    <div class="endpoint-header" onclick="toggle('ep-dtt-delete')">
+      <span class="method method-delete">DELETE</span>
+      <span class="endpoint-path">/api/density-task-templates/{templateId}</span>
+      <span class="endpoint-desc">Delete a density task template</span>
+      <span class="chevron">&#9656;</span>
+    </div>
+    <div class="endpoint-body">
+      <div class="docs">
+        <p>Deletes a template. Returns <code>{ status: "ok" }</code>. <code>-1</code> (Default) &rarr; <code>400 The Default
+        template is read only</code>; unknown id &rarr; <code>404 Density task template {id} not found</code>.</p>
+      </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Template ID</label>
+          <input type="number" id="f-dtt-delete-id" value="" placeholder="Template ID">
+        </div>
+      </div>
+      <div class="actions-row">
+        <button class="btn btn-primary" onclick="sendDeleteDensityTaskTemplate()">Send Request</button>
+      </div>
+      <div class="response-panel" id="resp-dtt-delete">
+        <div class="response-bar">
+          <span class="status-badge" id="resp-dtt-delete-status"></span>
+          <span class="response-time" id="resp-dtt-delete-time"></span>
+        </div>
+        <div class="response-body" id="resp-dtt-delete-body"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Order Book Settings -->
   <div class="section-label">Order Book Settings</div>
 
@@ -4810,6 +5200,8 @@
           <button class="btn btn-secondary" onclick="wsSendNotification('notification_unsubscribe')" id="ws-notif-unsub-btn" disabled>Unsubscribe Notifications</button>
           <button class="btn btn-primary" onclick="wsSendNotification('signal_level_subscribe')" id="ws-sl-sub-btn" disabled>Subscribe Signal Levels</button>
           <button class="btn btn-secondary" onclick="wsSendNotification('signal_level_unsubscribe')" id="ws-sl-unsub-btn" disabled>Unsubscribe Signal Levels</button>
+          <button class="btn btn-primary" onclick="wsSendNotification('density_tasks_subscribe')" id="ws-dt-sub-btn" disabled>Subscribe Density Tasks</button>
+          <button class="btn btn-secondary" onclick="wsSendNotification('density_tasks_unsubscribe')" id="ws-dt-unsub-btn" disabled>Unsubscribe Density Tasks</button>
         </div>
 
         <div class="form-grid" style="margin-top:12px;">
@@ -4990,6 +5382,17 @@
           <tr><td><code>signal_level_removed</code></td><td>server &rarr; client</td><td>A level was deleted</td><td><code>id</code></td></tr>
           <tr><td><code>signal_levels_removed_all</code></td><td>server &rarr; client</td><td>All levels (for a ticker or globally) were deleted</td><td>&mdash;</td></tr>
           <tr><td><code>signal_levels_removed_triggered</code></td><td>server &rarr; client</td><td>All triggered levels were cleared</td><td>&mdash;</td></tr>
+        </table>
+
+        <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Density tasks</strong> (MC-1261) &mdash; subscribe (globally; <code>data</code> must be present and may be empty) to receive the whole density eat task list after each change:</p>
+        <table>
+          <tr><th>Type</th><th>Direction</th><th>When</th><th>Data fields</th></tr>
+          <tr><td><code>density_tasks_subscribe</code></td><td>client &rarr; server</td><td>Start receiving the task list</td><td><code>{}</code></td></tr>
+          <tr><td><code>density_tasks_unsubscribe</code></td><td>client &rarr; server</td><td>Stop receiving it</td><td><code>{}</code></td></tr>
+          <tr><td><code>density_tasks_subscribed</code></td><td>server &rarr; client</td><td>Subscribe acknowledged (a <code>density_tasks_snapshot</code> follows immediately)</td><td>&mdash;</td></tr>
+          <tr><td><code>density_tasks_unsubscribed</code></td><td>server &rarr; client</td><td>Unsubscribe acknowledged</td><td>&mdash;</td></tr>
+          <tr><td><code>density_tasks_snapshot</code></td><td>server &rarr; client</td><td>Current tasks on subscribe</td><td><code>count</code>, <code>tasks[]</code> &mdash; each with the fields of <code>GET /api/density-tasks</code></td></tr>
+          <tr><td><code>density_tasks_update</code></td><td>server &rarr; client</td><td>The <strong>whole</strong> list after each change (created, paused, resumed, progress of the eaten %, fired, pulled, failed, deleted &mdash; from the API, the window or the task itself); changes within ~250 ms are coalesced into one update</td><td>Same shape as <code>density_tasks_snapshot</code></td></tr>
         </table>
 
         <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>User levels</strong> &mdash; subscribe (globally, no data payload) to receive user-level lifecycle events. <code>date</code> is a nullable ISO-8601 timestamp:</p>
@@ -5406,6 +5809,18 @@
       <tr><td><code>PUT .../signal-levels/{signalLevelId}</code></td><td>Invalid signal level ID</td><td>400</td><td><code>Invalid signal level ID</code></td></tr>
       <tr><td><code>PUT .../signal-levels/{signalLevelId}</code></td><td>Empty body / all fields null</td><td>400</td><td><code>Request body must set at least one of 'price' or 'triggerRule'.</code></td></tr>
       <tr><td><code>PUT .../signal-levels/{signalLevelId}</code></td><td>Level not found</td><td>404</td><td><code>Signal level {id} not found</code></td></tr>
+      <tr><td><code>POST /api/connections/{id}/density-tasks</code></td><td>Missing ticker / densityPrice &le; 0</td><td>400</td><td><code>Invalid request body. 'ticker' and 'densityPrice' (greater than zero) are required.</code></td></tr>
+      <tr><td><code>POST /api/connections/{id}/density-tasks</code></td><td>Unknown densitySide / action / direction</td><td>400</td><td><code>Invalid '{field}'. Allowed values: ...</code></td></tr>
+      <tr><td><code>POST /api/connections/{id}/density-tasks</code></td><td>The dialog refuses (view-only / not connected connection, no direction / size for Enter, slippage outside 0..100, threshold outside 1..100, unknown ticker, no market data, density gone, size below the minimum)</td><td>400</td><td>The dialog&#39;s text in <code>error</code> (UI language) + English <code>reason</code></td></tr>
+      <tr><td><code>POST /api/connections/{id}/density-tasks</code></td><td>Unknown connection</td><td>404</td><td><code>Connection {id} not found</code></td></tr>
+      <tr><td><code>POST /api/density-tasks/{taskId}/pause|resume</code></td><td>Task not Waiting (pause) / not Paused (resume)</td><td>400</td><td><code>Density task {id} is {status}: only a Waiting|Paused task can pause|resume</code></td></tr>
+      <tr><td><code>POST/DELETE /api/density-tasks/{taskId}...</code></td><td>Unknown task</td><td>404</td><td><code>Density task {id} not found</code></td></tr>
+      <tr><td><code>DELETE /api/density-tasks</code></td><td>inactiveOnly not true / false</td><td>400</td><td><code>Invalid 'inactiveOnly'. Allowed values: true, false.</code></td></tr>
+      <tr><td><code>POST /api/density-task-templates</code></td><td>Missing name</td><td>400</td><td><code>Invalid request body. 'name' is required.</code></td></tr>
+      <tr><td><code>POST/PUT /api/density-task-templates</code></td><td>Empty / duplicate name, Fixed size with sizeUsdt &le; 0, slippage outside 0..100, threshold outside 1..100</td><td>400</td><td>The template window&#39;s text</td></tr>
+      <tr><td><code>POST/PUT /api/density-task-templates</code></td><td>Body names <code>hotkey</code> / <code>hotkeyEnabled</code> (read only)</td><td>400</td><td>Unknown field</td></tr>
+      <tr><td><code>PUT/DELETE /api/density-task-templates/-1</code></td><td>The Default template</td><td>400</td><td><code>The Default template is read only</code></td></tr>
+      <tr><td><code>PUT/DELETE /api/density-task-templates/{templateId}</code></td><td>Unknown template</td><td>404</td><td><code>Density task template {id} not found</code></td></tr>
       <tr><td><code>POST /api/connections/{id}/user-levels</code></td><td>Missing ticker/price</td><td>400</td><td><code>Invalid request body. 'ticker' and 'price' are required.</code></td></tr>
       <tr><td><code>POST/PUT .../user-levels</code></td><td>Price &lt;= 0</td><td>400</td><td><code>Price must be greater than zero</code></td></tr>
       <tr><td><code>PUT/DELETE .../user-levels/{userLevelId}</code></td><td>Invalid user level ID</td><td>400</td><td><code>Invalid user level ID</code></td></tr>
@@ -5444,6 +5859,7 @@
       <tr><td>Trade/orderbook subscribe with invalid connection</td><td><code>Connection {id} not found or not active</code></td></tr>
       <tr><td>Mark price / funding subscribe with missing ticker</td><td><code>Ticker is required for mark price subscription</code> / <code>Ticker is required for funding subscription</code></td></tr>
       <tr><td>Mark price / funding subscribe with invalid connection</td><td><code>Connection {id} not found or not active</code></td></tr>
+      <tr><td>Density task subscribe failed</td><td><code>Failed to subscribe to density tasks</code></td></tr>
       <tr><td>Unknown message type</td><td><code>Unknown message type: {type}</code></td></tr>
       <tr><td>Invalid JSON</td><td><code>Invalid message format</code></td></tr>
     </table>
@@ -5487,6 +5903,8 @@
         <tr><td><code>GET /api/connections/{connectionId}/cluster-snapshot</code></td><td>Remote cluster (footprint) snapshot for a ticker at a timeframe (optional <code>ZoomIndex</code>, <code>Columns</code> = history depth up to 100)</td></tr>
         <tr><td><code>GET/POST/PUT/DELETE /api/connections/{id}/signal-levels</code></td><td>Read, create, modify (in place) and delete signal levels for a ticker</td></tr>
         <tr><td><code>DELETE /api/signal-levels/triggered</code></td><td>Remove all <em>triggered</em> signal levels (across every connection)</td></tr>
+        <tr><td><code>GET/DELETE /api/density-tasks</code>, <code>POST /api/connections/{id}/density-tasks</code>, <code>POST /api/density-tasks/{taskId}/pause|resume</code>, <code>DELETE /api/density-tasks/{taskId}</code></td><td>Density eat tasks of the &laquo;Density tasks&raquo; window: list, create (<strong>real money</strong> &mdash; the task places an order by itself), pause, resume, delete one / all / inactive</td></tr>
+        <tr><td><code>GET/POST /api/density-task-templates</code>, <code>PUT/DELETE /api/density-task-templates/{templateId}</code></td><td>Density task templates (&laquo;Default&raquo;, id <code>-1</code>, and the hotkey are read only)</td></tr>
         <tr><td><code>GET/POST/PUT/DELETE /api/connections/{id}/user-levels</code></td><td>Read, create, modify (in place) and delete user (plain) levels for a ticker</td></tr>
         <tr><td><code>GET/PUT/POST/DELETE /api/connections/{id}/annotations</code></td><td>Read all three chart-annotation lists, replace a list (PUT), append one (POST) or delete by index / clear all &mdash; addressed by zero-based list index</td></tr>
         <tr><td><code>GET/PUT /api/chart-settings</code></td><td>Read, and partially update, the rows of Settings &rarr; Chart &mdash; the open-interest pane (<code>openInterestDisplayMode</code>), timeframes, volume, levels, trades and orders on charts, magnet, automatic levels</td></tr>
@@ -5585,6 +6003,8 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
         <tr><td><code>large_trades_unsubscribe</code></td><td><code>{}</code></td><td>Stop the large trades stream.</td></tr>
         <tr><td><code>liquidations_subscribe</code></td><td><code>{ "exchanges": ["binance", "bybit", "okx"], "minNotionalUsd": 1000, "window": "h1", "backfill": 200 }</code></td><td>Start the MetaBroker cross-exchange liquidations stream (futures only). No MetaBroker login is needed. Re-subscribing replaces the filters and replays a snapshot.</td></tr>
         <tr><td><code>liquidations_unsubscribe</code></td><td><code>{}</code></td><td>Stop the liquidations stream.</td></tr>
+        <tr><td><code>density_tasks_subscribe</code></td><td><code>{}</code></td><td>Start receiving the density eat task list: a <code>density_tasks_snapshot</code>, then a <code>density_tasks_update</code> (the whole list) after each change.</td></tr>
+        <tr><td><code>density_tasks_unsubscribe</code></td><td><code>{}</code></td><td>Stop it.</td></tr>
       </table>
 
       <h3>Messages you receive</h3>
@@ -5619,6 +6039,9 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
         <tr><td><code>user_level_updated</code></td><td>Same shape as <code>user_level_placed</code> (level modified in place)</td></tr>
         <tr><td><code>user_level_removed</code></td><td><code>ids[]</code> (batch removal)</td></tr>
         <tr><td><code>user_levels_removed_all</code></td><td>&mdash;</td></tr>
+        <tr><td><code>density_tasks_subscribed</code> / <code>density_tasks_unsubscribed</code></td><td>&mdash; (a <code>density_tasks_snapshot</code> follows the subscribe ack)</td></tr>
+        <tr><td><code>density_tasks_snapshot</code></td><td><code>count</code>, <code>tasks[]</code>: <code>id</code>, <code>connectionId</code>, <code>ticker</code>, <code>densitySide</code>, <code>priceFrom</code>, <code>priceTo</code>, <code>densityPrice</code>, <code>thresholdPercent</code>, <code>fireWhenPulled</code>, <code>action</code>, <code>direction</code>, <code>sizeUsdt</code>, <code>maxSlippagePercent</code>, <code>baselineUsd</code>, <code>eatenPercent</code>, <code>status</code>, <code>reason</code>, <code>failureText</code>, <code>createDate</code></td></tr>
+        <tr><td><code>density_tasks_update</code></td><td>Same shape as <code>density_tasks_snapshot</code> &mdash; the whole list after each change (coalesced ~250 ms)</td></tr>
         <tr><td><code>annotation_subscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
         <tr><td><code>annotation_unsubscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
         <tr><td><code>annotations_snapshot</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>lineAnnotations[]</code>: <code>index</code>, <code>x1</code>, <code>x2</code>, <code>y1</code>, <code>y2</code>; <code>horizontalLineAnnotations[]</code>: <code>index</code>, <code>y</code>; <code>horizontalRayAnnotations[]</code>: <code>index</code>, <code>y</code>, <code>x1</code> &mdash; <code>y</code>/<code>y1</code>/<code>y2</code> are <strong>venue prices</strong> (same as GET; unresolvable ticker &rarr; <code>error</code> frame) (no <code>annotations_updated</code> &mdash; snapshot is one-shot)</td></tr>
@@ -6021,6 +6444,115 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
       showResponse('sl-remove-triggered', status, statusClass(status), data, ms);
     } catch (e) {
       showResponse('sl-remove-triggered', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  // --- Density tasks (MC-1261) ---
+  async function sendGetDensityTasks() {
+    const conn = document.getElementById('f-dt-get-conn').value.trim();
+    const ticker = document.getElementById('f-dt-get-ticker').value.trim();
+    const qs = [];
+    if (conn !== '') qs.push(`connectionId=${encodeURIComponent(conn)}`);
+    if (ticker !== '') qs.push(`ticker=${encodeURIComponent(ticker)}`);
+    try {
+      const { status, data, ms } = await apiCall('GET', `/api/density-tasks${qs.length ? '?' + qs.join('&') : ''}`);
+      showResponse('dt-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dt-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendCreateDensityTask() {
+    const id = document.getElementById('f-dt-create-conn').value;
+    const bodyText = document.getElementById('f-dt-create-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('POST', `/api/connections/${id}/density-tasks`, body);
+      showResponse('dt-create', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dt-create', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendPauseDensityTask() {
+    const id = document.getElementById('f-dt-pause-id').value;
+    try {
+      const { status, data, ms } = await apiCall('POST', `/api/density-tasks/${id}/pause`, {});
+      showResponse('dt-pause', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dt-pause', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendResumeDensityTask() {
+    const id = document.getElementById('f-dt-resume-id').value;
+    try {
+      const { status, data, ms } = await apiCall('POST', `/api/density-tasks/${id}/resume`, {});
+      showResponse('dt-resume', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dt-resume', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendDeleteDensityTask() {
+    const id = document.getElementById('f-dt-delete-id').value;
+    try {
+      const { status, data, ms } = await apiCall('DELETE', `/api/density-tasks/${id}`);
+      showResponse('dt-delete', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dt-delete', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendDeleteDensityTasks() {
+    const inactive = document.getElementById('f-dt-delete-all-inactive').value;
+    try {
+      const { status, data, ms } = await apiCall('DELETE', inactive ? '/api/density-tasks?inactiveOnly=true' : '/api/density-tasks');
+      showResponse('dt-delete-all', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dt-delete-all', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendGetDensityTaskTemplates() {
+    try {
+      const { status, data, ms } = await apiCall('GET', '/api/density-task-templates');
+      showResponse('dtt-get', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dtt-get', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendCreateDensityTaskTemplate() {
+    const bodyText = document.getElementById('f-dtt-create-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('POST', '/api/density-task-templates', body);
+      showResponse('dtt-create', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dtt-create', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendUpdateDensityTaskTemplate() {
+    const id = document.getElementById('f-dtt-update-id').value;
+    const bodyText = document.getElementById('f-dtt-update-body').value.trim();
+    try {
+      const body = JSON.parse(bodyText);
+      const { status, data, ms } = await apiCall('PUT', `/api/density-task-templates/${id}`, body);
+      showResponse('dtt-update', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dtt-update', 'ERR', 'status-net', e.message, 0);
+    }
+  }
+
+  async function sendDeleteDensityTaskTemplate() {
+    const id = document.getElementById('f-dtt-delete-id').value;
+    try {
+      const { status, data, ms } = await apiCall('DELETE', `/api/density-task-templates/${id}`);
+      showResponse('dtt-delete', status, statusClass(status), data, ms);
+    } catch (e) {
+      showResponse('dtt-delete', 'ERR', 'status-net', e.message, 0);
     }
   }
 
@@ -6768,7 +7300,7 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
       slSubBtn.disabled = true;
       slUnsubBtn.disabled = true;
     }
-    for (const id of ['ws-dm-sub-btn', 'ws-dm-unsub-btn', 'ws-lt-sub-btn', 'ws-lt-unsub-btn', 'ws-liq-sub-btn', 'ws-liq-unsub-btn']) {
+    for (const id of ['ws-dm-sub-btn', 'ws-dm-unsub-btn', 'ws-lt-sub-btn', 'ws-lt-unsub-btn', 'ws-liq-sub-btn', 'ws-liq-unsub-btn', 'ws-dt-sub-btn', 'ws-dt-unsub-btn']) {
       document.getElementById(id).disabled = !connected;
     }
   }
