@@ -4178,11 +4178,11 @@
         <pre style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:12px 14px;font-size:13px;margin:8px 0;overflow-x:auto;"><code>{ "linkNumber": 3 }</code></pre>
         <table>
           <tr><th>Field</th><th>Type</th><th>Required</th><th>Description</th></tr>
-          <tr><td><code>linkNumber</code></td><td>integer</td><td>yes</td><td>Binding-group id: <code>1</code> = active window, <code>2</code>&ndash;<code>500</code> = a user link, <code>9999</code> = cancel link. Must be positive.</td></tr>
+          <tr><td><code>linkNumber</code></td><td>integer</td><td>yes</td><td>Binding-group id: <code>1</code> = active window, <code>2</code>&ndash;<code>500</code> = a user link, <code>9999</code> = cancel link. Must be positive. The screen shows one less for a user link: <code>5</code> is &laquo;Link 004&raquo;.</td></tr>
         </table>
-        <p>Persisted immediately via the binding bus (a DB-backed write &mdash; <strong>no UI thread</strong> is
-        used). The stored link changes at once; a panel already on screen may not fully re-wire its live
-        link until it is reloaded. Affects <strong>only</strong> the addressed document.</p>
+        <p>An open order book or chart takes the number through its own link menu (since MET-2848): it shows the number and
+        follows its group at once, and, as after a pick in that menu, switches to the ticker the group is on. A document that
+        has not loaded yet gets the link when it loads. Changes the link of <strong>only</strong> the addressed document.</p>
         <p><strong>Aggregated order book (MC-1128).</strong> An open aggregated book (<code>kind: "aggregatedOrderBook"</code>)
         takes the number through its own link menu, so it follows its group at once (a ticker change of another member moves
         it). It used to answer <code>404</code>. <code>PUT /api/ui/documents/{externalId}/ticker</code> works on it the same
@@ -4190,7 +4190,8 @@
         <p><strong>Asynchronous w.r.t. the UI thread.</strong> Success &rarr; <code>200 { "status": "ok" }</code>.</p>
         <p><strong>Errors:</strong> a non-GUID <code>externalId</code> &rarr; <code>400 Invalid document ID</code>;
         a missing/omitted <code>linkNumber</code> &rarr; <code>400</code>; a non-positive value &rarr;
-        <code>400</code>; an unknown document &rarr; <code>404 Document {externalId} not found</code>
+        <code>400</code>; an unknown document &rarr; <code>404 Document {externalId} not found</code>;
+        an open document that did not take the number &rarr; <code>400</code>, it keeps its link
         (nothing is written).</p>
       </div>
       <div class="form-grid">
@@ -5421,6 +5422,7 @@
       <tr><td><code>PUT /api/ui/documents/{externalId}/link-number</code></td><td>Missing linkNumber</td><td>400</td><td><code>Request body must set 'linkNumber'.</code></td></tr>
       <tr><td><code>PUT /api/ui/documents/{externalId}/link-number</code></td><td>linkNumber outside 1-500 and not 9999 (9999 removes the document's link, as the link menu's cancel item does)</td><td>400</td><td><code>linkNumber must be a binding-group id 1-500, or 9999 to cancel the link.</code></td></tr>
       <tr><td><code>PUT /api/ui/documents/{externalId}/link-number</code></td><td>Unknown document</td><td>404</td><td><code>Document {externalId} not found</code></td></tr>
+      <tr><td><code>PUT /api/ui/documents/{externalId}/link-number</code></td><td>The open document did not take the number (it keeps its link)</td><td>400</td><td><code>Document {externalId} did not take link number {linkNumber}; it keeps its link</code></td></tr>
       <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>Non-GUID document id</td><td>400</td><td><code>Invalid document ID</code></td></tr>
       <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>Missing ticker</td><td>400</td><td><code>Request body must set 'ticker'.</code></td></tr>
       <tr><td><code>PUT /api/ui/documents/{externalId}/ticker</code></td><td>No connection to inherit</td><td>400</td><td><code>connectionId is required: the document has no current connection to inherit.</code></td></tr>
