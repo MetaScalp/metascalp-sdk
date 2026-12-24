@@ -84,6 +84,14 @@ public class MetaScalpSocket : IDisposable
     public event Action<UserLevelRemovedData>? OnUserLevelRemoved;
     public event Action? OnUserLevelsRemovedAll;
 
+    // Density eat task events (MC-1261) — fired after calling SubscribeDensityTasks(). App-wide; each carries the WHOLE
+    // task list (changes within ~250 ms are coalesced into one update).
+
+    /// <summary>Fired once after SubscribeDensityTasks() with the current task list.</summary>
+    public event Action<DensityTasksResponse>? OnDensityTasksSnapshot;
+    /// <summary>Fired with the whole task list after each change (created, paused, resumed, eaten % progress, fired, pulled, failed, deleted).</summary>
+    public event Action<DensityTasksResponse>? OnDensityTasksUpdate;
+
     // MetaBroker analytics events — fired after calling SubscribeDensityMap(),
     // SubscribeLargeTrades() or SubscribeLiquidations(). App-wide (not scoped to a connection).
 
@@ -359,6 +367,18 @@ public class MetaScalpSocket : IDisposable
     public void UnsubscribeUserLevels()
         => Send("user_level_unsubscribe", new { });
 
+    // ---- Density eat task subscriptions (MC-1261) ----
+
+    /// <summary>
+    /// Subscribe to the density eat tasks: <c>density_tasks_subscribed</c>, then a <c>density_tasks_snapshot</c>
+    /// (OnDensityTasksSnapshot), then a <c>density_tasks_update</c> with the whole list after each change (OnDensityTasksUpdate).
+    /// </summary>
+    public void SubscribeDensityTasks()
+        => Send("density_tasks_subscribe", new { });
+
+    public void UnsubscribeDensityTasks()
+        => Send("density_tasks_unsubscribe", new { });
+
     private static Dictionary<string, object> LevelFilter(long? connectionId, string? ticker)
     {
         var data = new Dictionary<string, object>();
@@ -557,6 +577,12 @@ public class MetaScalpSocket : IDisposable
                     break;
                 case "user_levels_removed_all":
                     OnUserLevelsRemovedAll?.Invoke();
+                    break;
+                case "density_tasks_snapshot":
+                    OnDensityTasksSnapshot?.Invoke(data.ToObject<DensityTasksResponse>()!);
+                    break;
+                case "density_tasks_update":
+                    OnDensityTasksUpdate?.Invoke(data.ToObject<DensityTasksResponse>()!);
                     break;
                 case "density_map_snapshot":
                     OnDensityMapSnapshot?.Invoke(data.ToObject<DensityMapSnapshotData>()!);

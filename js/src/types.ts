@@ -967,6 +967,10 @@ export interface ChartSettings {
   showVolume: boolean;
   /** Volume pane height: 15 (small), 25 (medium) or 30 (large). */
   volumeHeight: number;
+  /** «Отображение объёмов»: None (no volume pane, the same as `showVolume` = false), Histogram (default), BuySell (buys up and sells down from zero) or HistogramAndBuySell (both as two panes). */
+  volumeDisplayMode: string;
+  /** «Объёмы в»: Currency (money, default) or Lots (the instrument's own size: MOEX lots, coins or contracts on crypto). */
+  volumeUnit: string;
   /** Time left until the candle closes. */
   showTimeFrameCountdown: boolean;
   /** Candle parameters (open, high, low, close) on hover. */
@@ -1013,6 +1017,8 @@ export interface ChartSettingsAllowed {
   openInterestDisplayMode: string[];
   timeFrames: string[];
   volumeHeight: number[];
+  volumeDisplayMode: string[];
+  volumeUnit: string[];
   magnetMode: string[];
   openChartFromOrderBook: string[];
   chartOrderManagement: string[];
@@ -1413,6 +1419,10 @@ export interface SocketEventMap {
   liquidations_snapshot: LiquidationsSnapshotData;
   liquidations_update: LiquidationsUpdateData;
   liquidations_metadata: LiquidationsMetadataData;
+  density_tasks_subscribed: Record<string, never>;
+  density_tasks_unsubscribed: Record<string, never>;
+  density_tasks_snapshot: DensityTasksResponse;
+  density_tasks_update: DensityTasksResponse;
   error: { error: string };
   connected: void;
   disconnected: void;
@@ -1478,4 +1488,385 @@ export interface AggregatedOrderBookResponse {
   sourceConnectionIds: number[];
   /** Set when the book was added but a later step did not land in time. */
   warning?: string;
+}
+
+// ---- Density eat tasks (MC-1261) ----
+
+/**
+ * One row of the «Density tasks» window: a task that places an order by itself (REAL MONEY) when the density at
+ * `densityPrice` is eaten by `thresholdPercent` (or pulled, with `fireWhenPulled`).
+ */
+export interface DensityTaskInfo {
+  id: number;
+  connectionId: number;
+  ticker: string;
+  /** Buy = a bid density, Sell = an ask density. */
+  densitySide: 'Buy' | 'Sell';
+  priceFrom: number;
+  priceTo: number;
+  densityPrice: number;
+  thresholdPercent: number;
+  fireWhenPulled: boolean;
+  action: 'Enter' | 'Close' | 'Reverse';
+  direction: 'None' | 'Buy' | 'Sell';
+  sizeUsdt: number;
+  /** null = no limit. */
+  maxSlippagePercent: number | null;
+  baselineUsd: number;
+  eatenPercent: number;
+  status: 'Waiting' | 'Paused' | 'Fired' | 'Cancelled' | 'Failed';
+  reason: 'None' | 'Manual' | 'Restart' | 'FeedInterrupted' | 'Pulled' | 'LevelGone' | 'OrderRejected' | 'NoPosition';
+  failureText: string | null;
+  /** ISO-8601. */
+  createDate: string;
+}
+
+/** GET /api/density-tasks, and the data of the density_tasks_snapshot / density_tasks_update WebSocket messages (the whole list). */
+export interface DensityTasksResponse {
+  count: number;
+  tasks: DensityTaskInfo[];
+}
+
+export interface GetDensityTasksOptions {
+  connectionId?: number;
+  ticker?: string;
+}
+
+/** POST /api/connections/{connectionId}/density-tasks. Unknown fields -> 400. */
+export interface CreateDensityTaskRequest {
+  ticker: string;
+  /** > 0; the price level must have live volume on its side now. */
+  densityPrice: number;
+  /** Buy = bid density, Sell = ask density; omitted = from the best prices. */
+  densitySide?: 'Buy' | 'Sell';
+  /** The row; omitted = the density price only. */
+  priceFrom?: number;
+  priceTo?: number;
+  /** 1..100, default 70. */
+  thresholdPercent?: number;
+  /** Default Enter. */
+  action?: 'Enter' | 'Close' | 'Reverse';
+  /** Enter only (required for Enter). */
+  direction?: 'Buy' | 'Sell';
+  /** Enter only (required for Enter), > 0. */
+  sizeUsdt?: number;
+  /** 0..100, omitted = no limit; not for Close. */
+  maxSlippagePercent?: number;
+  /** Fire when the density is pulled instead of eaten. Default false. */
+  fireWhenPulled?: boolean;
+}
+
+export interface DensityTaskResponse {
+  status: string;
+  /** null after a delete. */
+  task: DensityTaskInfo | null;
+}
+
+export interface DeleteDensityTasksResponse {
+  status: string;
+  deleted: number;
+}
+
+/** A template of the «Density task settings» window; «Default» (id -1, isDefault) is virtual and read only. */
+export interface DensityTaskTemplateInfo {
+  id: number;
+  name: string;
+  isDefault: boolean;
+  wholeRow: boolean;
+  thresholdPercent: number;
+  action: 'Enter' | 'Close' | 'Reverse';
+  direction: 'None' | 'Buy' | 'Sell';
+  sizeMode: 'WorkingVolume' | 'Fixed';
+  sizeUsdt: number;
+  /** null = no limit. */
+  maxSlippagePercent: number | null;
+  fireWhenPulled: boolean;
+  /** Read only over the API. */
+  hotkey: string | null;
+  /** Read only over the API. */
+  hotkeyEnabled: boolean;
+}
+
+export interface DensityTaskTemplatesResponse {
+  count: number;
+  templates: DensityTaskTemplateInfo[];
+}
+
+/**
+ * POST / PUT /api/density-task-templates: `name` is required on create; a PUT changes only the given fields.
+ * The hotkey is read only: there is no hotkey field (a body naming `hotkey` / `hotkeyEnabled` is refused with 400).
+ */
+export interface DensityTaskTemplateRequest {
+  name?: string;
+  wholeRow?: boolean;
+  /** 1..100. */
+  thresholdPercent?: number;
+  action?: 'Enter' | 'Close' | 'Reverse';
+  direction?: 'None' | 'Buy' | 'Sell';
+  sizeMode?: 'WorkingVolume' | 'Fixed';
+  /** > 0 with sizeMode Fixed. */
+  sizeUsdt?: number;
+  /** 0..100. */
+  maxSlippagePercent?: number;
+  /** true = remove the slippage limit; not together with maxSlippagePercent. */
+  clearMaxSlippage?: boolean;
+  fireWhenPulled?: boolean;
+}
+
+export interface DensityTaskTemplateResponse {
+  status: string;
+  template: DensityTaskTemplateInfo;
+}
+
+// ---- MC-1264: workspace layouts, tabs, windows, docking, connections, proxies, app settings ----
+
+export interface WorkspaceLayout {
+  id: number;
+  name: string;
+  savedAt: string;
+}
+
+export interface WorkspaceLayoutsResponse {
+  layouts: WorkspaceLayout[];
+}
+
+export interface SaveWorkspaceLayoutRequest {
+  /** 1-100 characters, as the page's name box takes. */
+  name: string;
+  /** true = replace a layout of the same name (case-insensitive); otherwise such a name answers 409 with `existingId`. */
+  overwrite?: boolean;
+}
+
+export interface SaveWorkspaceLayoutResponse extends WorkspaceLayout {
+  overwritten: boolean;
+}
+
+export interface ApplyWorkspaceLayoutResponse {
+  id: number;
+  name: string;
+  applied: true;
+  /** null, or the reason the layout opened only in part. */
+  incomplete: string | null;
+  /** The books whose connection or ticker was not found. */
+  unmatched: { exchange: string; marketType: string; ticker: string }[];
+  unboundLinkGroups: number;
+}
+
+export interface DeleteWorkspaceLayoutResponse {
+  id: number;
+  name: string;
+  deleted: true;
+}
+
+/** The tab shape answered by addTab, addToTab and updateTab. */
+export interface TabControlResponse {
+  windowId: number;
+  tabId: number;
+  tabName: string | null;
+  color: string | null;
+  position: number;
+  /** The tab's document externalIds. */
+  documents: string[];
+}
+
+export interface AddTabContentRequest {
+  kind: 'orderBook' | 'chart' | 'tradingViewChart' | 'orderBookWithChart';
+  /** orderBookWithChart only; default below. */
+  chartPosition?: 'above' | 'below';
+  /** orderBookWithChart only; default chart. */
+  chartType?: 'chart' | 'tradingViewChart';
+  /** orderBookWithChart only: 1 or 2; default 1. */
+  orderBooks?: 1 | 2;
+}
+
+export interface UpdateTabRequest {
+  /** 1-100 characters, not blank. */
+  name?: string;
+  /** "#RRGGBB", or "" to remove the colour. */
+  color?: string;
+  /** The 0-based place among the window's tabs. */
+  position?: number;
+}
+
+export interface DuplicateTabResponse {
+  sourceTabId: number;
+  windowId: number;
+  tabId: number;
+  tabName: string | null;
+}
+
+export interface UpdateWindowPlacementRequest {
+  /** Screen coordinates within ±20000 pixels. */
+  top?: number;
+  left?: number;
+  /** 100-20000 pixels. */
+  width?: number;
+  height?: number;
+  state?: 'normal' | 'minimized' | 'maximized';
+  pinOnTop?: boolean;
+}
+
+export interface WorkspaceWindowResponse {
+  windowId: number;
+  windowType: string;
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+  state: string;
+  pinOnTop: boolean;
+}
+
+export interface DuplicateWindowResponse {
+  sourceWindowId: number;
+  window: WorkspaceWindowResponse;
+}
+
+export interface DockDocumentRequest {
+  action: 'float' | 'dock' | 'move';
+  /** With action move only: the tab the document goes into. */
+  tabId?: number;
+}
+
+export interface DockDocumentResponse {
+  externalId: string;
+  action: string;
+  windowId: number | null;
+  tabId: number | null;
+  floating: boolean;
+  /** false when the document already was so. */
+  changed: boolean;
+}
+
+export type SettingsWindowPage =
+  | 'connections'
+  | 'hotkeys'
+  | 'proxy'
+  | 'display'
+  | 'displayGeneral'
+  | 'themes'
+  | 'windowBar'
+  | 'general'
+  | 'recording';
+
+export interface WhatsNewResponse {
+  available: boolean;
+  installedVersion: string | null;
+  offeredVersion: string | null;
+  entries: { version: string; key: string; title: string; text: string; where: string | null }[];
+}
+
+export interface ConnectAllReadOnlyResponse {
+  /** The new connection ids. */
+  created: number[];
+  excludedMarketIds: number[];
+}
+
+export interface ConnectionSettings {
+  id: number;
+  name: string;
+  marketId: number;
+  color: string | null;
+  order: number;
+  autoConnect: boolean;
+  depthType: string;
+  proxyId: number | null;
+  proxyName: string | null;
+  useProxyForMarketData: boolean;
+  syncOrderBookAndTape: boolean;
+  /** The state as a name, e.g. Disconnected. */
+  state: string;
+}
+
+export interface UpdateConnectionSettingsRequest {
+  name?: string;
+  /** "#RRGGBB", or "" for no colour. */
+  color?: string;
+  /** The 1-based place in the connection list. */
+  order?: number;
+  autoConnect?: boolean;
+  /** A ConnectionDepthType name; Combined is HyperLiquid's only. */
+  depthType?: string;
+  /** A proxy id from getProxies; 0 = no proxy. */
+  proxyId?: number;
+  useProxyForMarketData?: boolean;
+  /** Binance USDⓈ-M futures only. */
+  syncOrderBookAndTape?: boolean;
+}
+
+export interface ProxyServer {
+  id: number;
+  name: string;
+  /** null for a built-in proxy. */
+  ip: string | null;
+  port: string | null;
+  isDefault: boolean;
+}
+
+export interface ProxiesResponse {
+  proxies: ProxyServer[];
+}
+
+/** Never a login or a password: those are entered on the page. */
+export interface ProxyRequest {
+  name?: string;
+  ip?: string;
+  /** 1-65535. */
+  port?: string;
+}
+
+export interface ProxyLatencyResponse {
+  connectionId: number;
+  measurable: boolean;
+  /** proxyId null = no proxy. */
+  results: { proxyId: number | null; name: string; milliseconds: number | null; failure: string | null }[];
+}
+
+export interface WindowBarItem {
+  id: string;
+  visible: boolean;
+  name?: string | null;
+  display?: 'Icon' | 'Text' | 'IconText' | null;
+}
+
+export interface WindowBarTopEntry extends WindowBarItem {
+  /** A group's items; absent on a button. */
+  items?: WindowBarItem[] | null;
+}
+
+export interface WindowBarSettings {
+  isDefault: boolean;
+  topMenu: WindowBarTopEntry[] | null;
+  plusMenu: WindowBarTopEntry[] | null;
+  titleBarIcons: WindowBarItem[] | null;
+  knownIds: string[];
+}
+
+/** Each list given replaces the saved one; reset: true alone restores the default bar. */
+export interface UpdateWindowBarRequest {
+  topMenu?: WindowBarTopEntry[];
+  plusMenu?: WindowBarTopEntry[];
+  titleBarIcons?: WindowBarItem[];
+  reset?: boolean;
+}
+
+export interface BackgroundSettings {
+  imageSet: boolean;
+  /** 0-100. */
+  transparency: number;
+}
+
+export interface TitleBarSettings {
+  windowActivationSync: boolean;
+  /** The clock's UTC offset in hours, -12 to 12. */
+  displayTimeZone: number;
+  newYearSnow: boolean;
+}
+
+export interface UpdateStatusResponse {
+  installedVersion: string;
+  offeredVersion: string | null;
+  status: string;
+  /** The download percent while Downloading, else null. */
+  progress: number | null;
 }

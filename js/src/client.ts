@@ -59,6 +59,34 @@ import type {
   ControlReplayRequest,
   ReplayState,
   StopReplayResponse,
+  WorkspaceLayoutsResponse,
+  SaveWorkspaceLayoutRequest,
+  SaveWorkspaceLayoutResponse,
+  ApplyWorkspaceLayoutResponse,
+  DeleteWorkspaceLayoutResponse,
+  TabControlResponse,
+  AddTabContentRequest,
+  UpdateTabRequest,
+  DuplicateTabResponse,
+  UpdateWindowPlacementRequest,
+  WorkspaceWindowResponse,
+  DuplicateWindowResponse,
+  DockDocumentRequest,
+  DockDocumentResponse,
+  SettingsWindowPage,
+  WhatsNewResponse,
+  ConnectAllReadOnlyResponse,
+  ConnectionSettings,
+  UpdateConnectionSettingsRequest,
+  ProxyServer,
+  ProxiesResponse,
+  ProxyRequest,
+  ProxyLatencyResponse,
+  WindowBarSettings,
+  UpdateWindowBarRequest,
+  BackgroundSettings,
+  TitleBarSettings,
+  UpdateStatusResponse,
   TradesQuery,
   TradesResponse,
   TradeOrdersResponse,
@@ -66,6 +94,14 @@ import type {
   OpenAggregatedOrderBookRequest,
   AggregatedOrderBookSourcesRequest,
   AggregatedOrderBookResponse,
+  DensityTasksResponse,
+  GetDensityTasksOptions,
+  CreateDensityTaskRequest,
+  DensityTaskResponse,
+  DeleteDensityTasksResponse,
+  DensityTaskTemplatesResponse,
+  DensityTaskTemplateRequest,
+  DensityTaskTemplateResponse,
 } from './types';
 
 const HTTP_PORT_START = 17845;
@@ -296,6 +332,165 @@ export class MetaScalpClient {
   /** The player bar's close button: the book is live again. 409 when no replay is running there. */
   async stopReplay(externalId: string): Promise<StopReplayResponse> {
     return this.post(`/api/ui/documents/${encodeURIComponent(externalId)}/replay/stop`, {});
+  }
+
+  // ---- Workspace layouts, tabs, windows, docking (MC-1264) ----
+
+  /** The saved workspace layouts of Settings -> General «Layouts». */
+  async getWorkspaceLayouts(): Promise<WorkspaceLayoutsResponse> {
+    return this.get('/api/workspace-layouts');
+  }
+
+  /**
+   * Saves the current workspace (all windows, tabs, books and charts) under a name. A layout of the same name
+   * (case-insensitive) is replaced only with `overwrite: true`; otherwise 409 with `existingId`.
+   */
+  async saveWorkspaceLayout(request: SaveWorkspaceLayoutRequest): Promise<SaveWorkspaceLayoutResponse> {
+    return this.post('/api/workspace-layouts', request);
+  }
+
+  /** The page's «Apply»: the open windows are replaced by the layout's. 404 for an unknown layout; 409 (busy: true) while another apply runs - one at a time, never queued. */
+  async applyWorkspaceLayout(layoutId: number): Promise<ApplyWorkspaceLayoutResponse> {
+    return this.post(`/api/workspace-layouts/${layoutId}/apply`, {});
+  }
+
+  async deleteWorkspaceLayout(layoutId: number): Promise<DeleteWorkspaceLayoutResponse> {
+    return this.delete(`/api/workspace-layouts/${layoutId}`);
+  }
+
+  /** The «+» menu's new empty tab in a workspace window; `name` omitted = the menu's name (Tab N). */
+  async addTab(windowId: number, name?: string): Promise<TabControlResponse> {
+    return this.post(`/api/ui/windows/${windowId}/tabs`, name === undefined ? {} : { name });
+  }
+
+  /** The tab's «+» menu: an order book, a chart, a TradingView chart, or an order book with a chart. */
+  async addToTab(tabId: number, request: AddTabContentRequest): Promise<TabControlResponse> {
+    return this.post(`/api/ui/tabs/${tabId}/documents`, request);
+  }
+
+  /** Rename, colour (`""` removes it) or move a tab; give at least one field. */
+  async updateTab(tabId: number, request: UpdateTabRequest): Promise<TabControlResponse> {
+    return this.put(`/api/ui/tabs/${tabId}`, request);
+  }
+
+  async duplicateTab(tabId: number): Promise<DuplicateTabResponse> {
+    return this.post(`/api/ui/tabs/${tabId}/duplicate`, {});
+  }
+
+  /** Move, resize, minimize / maximize / restore or pin a workspace window; give at least one field. */
+  async updateWindowPlacement(windowId: number, request: UpdateWindowPlacementRequest): Promise<WorkspaceWindowResponse> {
+    return this.put(`/api/ui/windows/${windowId}/placement`, request);
+  }
+
+  async duplicateWindow(windowId: number): Promise<DuplicateWindowResponse> {
+    return this.post(`/api/ui/windows/${windowId}/duplicate`, {});
+  }
+
+  /** Float a book or chart out of its tab, dock it back, or move it into another tab (`tabId` with `move` only). */
+  async dockDocument(externalId: string, request: DockDocumentRequest): Promise<DockDocumentResponse> {
+    return this.post(`/api/ui/documents/${encodeURIComponent(externalId)}/dock`, request);
+  }
+
+  /** Opens Settings (not modal) on a page; omitted = connections. */
+  async openSettingsWindow(page?: SettingsWindowPage): Promise<{ opened: true; page: string }> {
+    return this.post('/api/ui/settings-window', page === undefined ? {} : { page });
+  }
+
+  async getWhatsNew(): Promise<WhatsNewResponse> {
+    return this.get('/api/app/whats-new');
+  }
+
+  /** Opens the «What's new» window; 400 when there is nothing to show. */
+  async openWhatsNew(): Promise<{ opened: true }> {
+    return this.post('/api/app/whats-new/open', {});
+  }
+
+  // ---- Connection control and proxies (MC-1264) ----
+
+  /** The card's connect button: waits up to 30 s, then resolves to the connection with its state (1 = still connecting). */
+  async connectConnection(connectionId: number): Promise<Connection> {
+    return this.post(`/api/connections/${connectionId}/connect`, {});
+  }
+
+  async disconnectConnection(connectionId: number): Promise<Connection> {
+    return this.post(`/api/connections/${connectionId}/disconnect`, {});
+  }
+
+  /** Stops a connection that is connecting. */
+  async cancelConnecting(connectionId: number): Promise<Connection> {
+    return this.post(`/api/connections/${connectionId}/cancel`, {});
+  }
+
+  /** Settings -> Connections «Connect all (view only)»; `excludedMarketIds` are the markets left out. */
+  async connectAllReadOnly(excludedMarketIds?: number[]): Promise<ConnectAllReadOnlyResponse> {
+    return this.post('/api/connections/connect-all-read-only', excludedMarketIds === undefined ? {} : { excludedMarketIds });
+  }
+
+  async getConnectionSettings(connectionId: number): Promise<ConnectionSettings> {
+    return this.get(`/api/connections/${connectionId}/settings`);
+  }
+
+  /** Changes only the given card settings (no API keys); give at least one field. */
+  async updateConnectionSettings(connectionId: number, request: UpdateConnectionSettingsRequest): Promise<ConnectionSettings> {
+    return this.put(`/api/connections/${connectionId}/settings`, request);
+  }
+
+  async getProxies(): Promise<ProxiesResponse> {
+    return this.get('/api/proxies');
+  }
+
+  /** Adds a proxy; name, ip and port are required. */
+  async addProxy(request: Required<ProxyRequest>): Promise<ProxyServer> {
+    return this.post('/api/proxies', request);
+  }
+
+  /** Changes a user proxy (its login and password stay); 400 for a built-in proxy. */
+  async updateProxy(proxyId: number, request: ProxyRequest): Promise<ProxyServer> {
+    return this.put(`/api/proxies/${proxyId}`, request);
+  }
+
+  async deleteProxy(proxyId: number): Promise<{ id: number; deleted: true }> {
+    return this.delete(`/api/proxies/${proxyId}`);
+  }
+
+  async getProxyLatency(connectionId: number): Promise<ProxyLatencyResponse> {
+    return this.get(`/api/connections/${connectionId}/proxy-latency`);
+  }
+
+  // ---- Window bar, background, title bar, update (MC-1264) ----
+
+  async getWindowBarSettings(): Promise<WindowBarSettings> {
+    return this.get('/api/settings/window-bar');
+  }
+
+  async updateWindowBarSettings(request: UpdateWindowBarRequest): Promise<WindowBarSettings> {
+    return this.put('/api/settings/window-bar', request);
+  }
+
+  async getBackgroundSettings(): Promise<BackgroundSettings> {
+    return this.get('/api/settings/background');
+  }
+
+  /** The Display page's transparency slider, 0-100. */
+  async updateBackgroundSettings(transparency: number): Promise<BackgroundSettings> {
+    return this.put('/api/settings/background', { transparency });
+  }
+
+  /** The Display page's «Reset» of the background picture. */
+  async removeBackgroundImage(): Promise<BackgroundSettings & { removed: boolean }> {
+    return this.delete('/api/settings/background/image');
+  }
+
+  async getTitleBarSettings(): Promise<TitleBarSettings> {
+    return this.get('/api/settings/title-bar');
+  }
+
+  async updateTitleBarSettings(request: Partial<TitleBarSettings>): Promise<TitleBarSettings> {
+    return this.put('/api/settings/title-bar', request);
+  }
+
+  async getUpdateStatus(): Promise<UpdateStatusResponse> {
+    return this.get('/api/app/update');
   }
 
   // ---- Order Book Settings ----
@@ -656,6 +851,66 @@ export class MetaScalpClient {
     request: AggregatedOrderBookSourcesRequest,
   ): Promise<AggregatedOrderBookResponse> {
     return this.put(`/api/ui/aggregated-order-books/${encodeURIComponent(externalId)}/sources`, request);
+  }
+
+  // ---- Density eat tasks (MC-1261) ----
+
+  /** The «Density tasks» window's list, optionally narrowed to a connection and / or a ticker. */
+  async getDensityTasks(options: GetDensityTasksOptions = {}): Promise<DensityTasksResponse> {
+    const params = new URLSearchParams();
+    if (options.connectionId !== undefined) params.set('connectionId', String(options.connectionId));
+    if (options.ticker) params.set('ticker', options.ticker);
+    const qs = params.toString();
+    return this.get(`/api/density-tasks${qs ? `?${qs}` : ''}`);
+  }
+
+  /**
+   * Creates a density eat task as the order-book dialog does. REAL MONEY: the task places an order by itself when the
+   * density is eaten (or pulled, with fireWhenPulled). 400 with the dialog's text in `error` (English in `reason`);
+   * 404 for an unknown connection.
+   */
+  async createDensityTask(connectionId: number, request: CreateDensityTaskRequest): Promise<DensityTaskResponse> {
+    return this.post(`/api/connections/${connectionId}/density-tasks`, request);
+  }
+
+  /** Pauses a Waiting task (any other status -> 400; unknown id -> 404). */
+  async pauseDensityTask(taskId: number): Promise<DensityTaskResponse> {
+    return this.post(`/api/density-tasks/${taskId}/pause`, {});
+  }
+
+  /** Resumes a Paused task with a fresh baseline (any other status -> 400). REAL MONEY: the task is armed again. */
+  async resumeDensityTask(taskId: number): Promise<DensityTaskResponse> {
+    return this.post(`/api/density-tasks/${taskId}/resume`, {});
+  }
+
+  /** Deletes one task (`task` is null in the answer); unknown id -> 404. */
+  async deleteDensityTask(taskId: number): Promise<DensityTaskResponse> {
+    return this.delete(`/api/density-tasks/${taskId}`);
+  }
+
+  /** Deletes every task, or with `inactiveOnly` only the Fired, Cancelled (pulled) and Failed ones. */
+  async deleteDensityTasks(inactiveOnly = false): Promise<DeleteDensityTasksResponse> {
+    return this.delete(inactiveOnly ? '/api/density-tasks?inactiveOnly=true' : '/api/density-tasks');
+  }
+
+  /** The «Density task settings» templates, the virtual read-only «Default» (id -1) first. */
+  async getDensityTaskTemplates(): Promise<DensityTaskTemplatesResponse> {
+    return this.get('/api/density-task-templates');
+  }
+
+  /** Creates a template (`name` required). The hotkey is read only. 400 with the window's text on a bad value. */
+  async createDensityTaskTemplate(request: DensityTaskTemplateRequest & { name: string }): Promise<DensityTaskTemplateResponse> {
+    return this.post('/api/density-task-templates', request);
+  }
+
+  /** Changes only the given fields of a template. -1 (Default) -> 400; unknown id -> 404. */
+  async updateDensityTaskTemplate(templateId: number, request: DensityTaskTemplateRequest): Promise<DensityTaskTemplateResponse> {
+    return this.put(`/api/density-task-templates/${templateId}`, request);
+  }
+
+  /** Deletes a template. -1 (Default) -> 400; unknown id -> 404. */
+  async deleteDensityTaskTemplate(templateId: number): Promise<{ status: string }> {
+    return this.delete(`/api/density-task-templates/${templateId}`);
   }
 
   // ---- HTTP helpers ----

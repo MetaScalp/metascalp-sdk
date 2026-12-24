@@ -1252,6 +1252,13 @@ public class ChartSettings
     /// <summary>Volume pane height: 15 (small), 25 (medium) or 30 (large).</summary>
     public double VolumeHeight { get; set; }
 
+    /// <summary>«Отображение объёмов»: None (no volume pane, the same as <see cref="ShowVolume"/> = false), Histogram (default),
+    /// BuySell (buys up and sells down from zero) or HistogramAndBuySell (both as two panes).</summary>
+    public string VolumeDisplayMode { get; set; } = "";
+
+    /// <summary>«Объёмы в»: Currency (money, default) or Lots (the instrument's own size: MOEX lots, coins or contracts on crypto).</summary>
+    public string VolumeUnit { get; set; } = "";
+
     /// <summary>Time left until the candle closes.</summary>
     public bool ShowTimeFrameCountdown { get; set; }
 
@@ -1321,6 +1328,8 @@ public class ChartSettingsAllowed
     public List<string> OpenInterestDisplayMode { get; set; } = new();
     public List<string> TimeFrames { get; set; } = new();
     public List<double> VolumeHeight { get; set; } = new();
+    public List<string> VolumeDisplayMode { get; set; } = new();
+    public List<string> VolumeUnit { get; set; } = new();
     public List<string> MagnetMode { get; set; } = new();
     public List<string> OpenChartFromOrderBook { get; set; } = new();
     public List<string> ChartOrderManagement { get; set; } = new();
@@ -1351,6 +1360,14 @@ public class ChartSettingsUpdate
     /// <summary>15, 25 or 30.</summary>
     [JsonProperty("volumeHeight", NullValueHandling = NullValueHandling.Ignore)]
     public double? VolumeHeight { get; set; }
+
+    /// <summary>None, Histogram, BuySell or HistogramAndBuySell. None is the same as <see cref="ShowVolume"/> = false.</summary>
+    [JsonProperty("volumeDisplayMode", NullValueHandling = NullValueHandling.Ignore)]
+    public string? VolumeDisplayMode { get; set; }
+
+    /// <summary>Currency or Lots.</summary>
+    [JsonProperty("volumeUnit", NullValueHandling = NullValueHandling.Ignore)]
+    public string? VolumeUnit { get; set; }
 
     [JsonProperty("showTimeFrameCountdown", NullValueHandling = NullValueHandling.Ignore)]
     public bool? ShowTimeFrameCountdown { get; set; }
@@ -1713,4 +1730,376 @@ public class AggregatedOrderBookResponse
 
     /// <summary>Set when the book was added but a later step did not land in time.</summary>
     [JsonProperty("warning")] public string? Warning { get; set; }
+}
+
+// ============ Density eat tasks (MC-1261) ============
+
+/// <summary>
+/// One row of the «Density tasks» window: a task that places an order by itself (REAL MONEY) when the density at
+/// DensityPrice is eaten by ThresholdPercent (or pulled, with FireWhenPulled). Enum values travel as names.
+/// </summary>
+public class DensityTaskInfo
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("connectionId")] public long ConnectionId { get; set; }
+    [JsonProperty("ticker")] public string Ticker { get; set; } = "";
+
+    /// <summary>Buy = a bid density, Sell = an ask density.</summary>
+    [JsonProperty("densitySide")] public string DensitySide { get; set; } = "";
+    [JsonProperty("priceFrom")] public decimal PriceFrom { get; set; }
+    [JsonProperty("priceTo")] public decimal PriceTo { get; set; }
+    [JsonProperty("densityPrice")] public decimal DensityPrice { get; set; }
+    [JsonProperty("thresholdPercent")] public int ThresholdPercent { get; set; }
+    [JsonProperty("fireWhenPulled")] public bool FireWhenPulled { get; set; }
+
+    /// <summary>Enter | Close | Reverse.</summary>
+    [JsonProperty("action")] public string Action { get; set; } = "";
+
+    /// <summary>None | Buy | Sell.</summary>
+    [JsonProperty("direction")] public string Direction { get; set; } = "";
+    [JsonProperty("sizeUsdt")] public decimal SizeUsdt { get; set; }
+
+    /// <summary>null = no limit.</summary>
+    [JsonProperty("maxSlippagePercent")] public decimal? MaxSlippagePercent { get; set; }
+    [JsonProperty("baselineUsd")] public decimal BaselineUsd { get; set; }
+    [JsonProperty("eatenPercent")] public int EatenPercent { get; set; }
+
+    /// <summary>Waiting | Paused | Fired | Cancelled | Failed.</summary>
+    [JsonProperty("status")] public string Status { get; set; } = "";
+
+    /// <summary>None | Manual | Restart | FeedInterrupted | Pulled | LevelGone | OrderRejected | NoPosition.</summary>
+    [JsonProperty("reason")] public string Reason { get; set; } = "";
+    [JsonProperty("failureText")] public string? FailureText { get; set; }
+    [JsonProperty("createDate")] public DateTimeOffset CreateDate { get; set; }
+}
+
+/// <summary>GET /api/density-tasks, and the data of density_tasks_snapshot / density_tasks_update (the whole list).</summary>
+public class DensityTasksResponse
+{
+    [JsonProperty("count")] public int Count { get; set; }
+    [JsonProperty("tasks")] public List<DensityTaskInfo> Tasks { get; set; } = new();
+}
+
+/// <summary>POST /api/connections/{connectionId}/density-tasks. Unknown body fields -> 400.</summary>
+public class CreateDensityTaskRequest
+{
+    [JsonProperty("ticker")] public string Ticker { get; set; } = "";
+
+    /// <summary>&gt; 0; the price level must have live volume on its side now.</summary>
+    [JsonProperty("densityPrice")] public decimal DensityPrice { get; set; }
+
+    /// <summary>Buy = bid density, Sell = ask density; null = from the best prices.</summary>
+    [JsonProperty("densitySide", NullValueHandling = NullValueHandling.Ignore)]
+    public string? DensitySide { get; set; }
+
+    /// <summary>The row; null = the density price only.</summary>
+    [JsonProperty("priceFrom", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? PriceFrom { get; set; }
+
+    [JsonProperty("priceTo", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? PriceTo { get; set; }
+
+    /// <summary>1..100, null = 70.</summary>
+    [JsonProperty("thresholdPercent", NullValueHandling = NullValueHandling.Ignore)]
+    public int? ThresholdPercent { get; set; }
+
+    /// <summary>Enter (null = Enter) | Close | Reverse.</summary>
+    [JsonProperty("action", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Action { get; set; }
+
+    /// <summary>Buy | Sell; Enter only.</summary>
+    [JsonProperty("direction", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Direction { get; set; }
+
+    /// <summary>Enter only, &gt; 0.</summary>
+    [JsonProperty("sizeUsdt", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? SizeUsdt { get; set; }
+
+    /// <summary>0..100, null = no limit; not for Close.</summary>
+    [JsonProperty("maxSlippagePercent", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? MaxSlippagePercent { get; set; }
+
+    /// <summary>Fire when the density is pulled instead of eaten; null = false.</summary>
+    [JsonProperty("fireWhenPulled", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? FireWhenPulled { get; set; }
+}
+
+public class DensityTaskResponse
+{
+    [JsonProperty("status")] public string Status { get; set; } = "";
+
+    /// <summary>null after a delete.</summary>
+    [JsonProperty("task")] public DensityTaskInfo? Task { get; set; }
+}
+
+public class DeleteDensityTasksResponse
+{
+    [JsonProperty("status")] public string Status { get; set; } = "";
+    [JsonProperty("deleted")] public int Deleted { get; set; }
+}
+
+/// <summary>A template of the «Density task settings» window; «Default» (Id -1, IsDefault) is virtual and read only.</summary>
+public class DensityTaskTemplateInfo
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("name")] public string Name { get; set; } = "";
+    [JsonProperty("isDefault")] public bool IsDefault { get; set; }
+    [JsonProperty("wholeRow")] public bool WholeRow { get; set; }
+    [JsonProperty("thresholdPercent")] public int ThresholdPercent { get; set; }
+
+    /// <summary>Enter | Close | Reverse.</summary>
+    [JsonProperty("action")] public string Action { get; set; } = "";
+
+    /// <summary>None | Buy | Sell.</summary>
+    [JsonProperty("direction")] public string Direction { get; set; } = "";
+
+    /// <summary>WorkingVolume | Fixed.</summary>
+    [JsonProperty("sizeMode")] public string SizeMode { get; set; } = "";
+    [JsonProperty("sizeUsdt")] public decimal SizeUsdt { get; set; }
+
+    /// <summary>null = no limit.</summary>
+    [JsonProperty("maxSlippagePercent")] public decimal? MaxSlippagePercent { get; set; }
+    [JsonProperty("fireWhenPulled")] public bool FireWhenPulled { get; set; }
+
+    /// <summary>Read only over the API.</summary>
+    [JsonProperty("hotkey")] public string? Hotkey { get; set; }
+
+    /// <summary>Read only over the API.</summary>
+    [JsonProperty("hotkeyEnabled")] public bool HotkeyEnabled { get; set; }
+}
+
+public class DensityTaskTemplatesResponse
+{
+    [JsonProperty("count")] public int Count { get; set; }
+    [JsonProperty("templates")] public List<DensityTaskTemplateInfo> Templates { get; set; } = new();
+}
+
+/// <summary>
+/// POST / PUT /api/density-task-templates: Name is required on create; a PUT changes only the non-null fields. The hotkey
+/// is read only (no field here; a body naming hotkey / hotkeyEnabled is refused with 400).
+/// </summary>
+public class DensityTaskTemplateRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Name { get; set; }
+
+    [JsonProperty("wholeRow", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? WholeRow { get; set; }
+
+    /// <summary>1..100.</summary>
+    [JsonProperty("thresholdPercent", NullValueHandling = NullValueHandling.Ignore)]
+    public int? ThresholdPercent { get; set; }
+
+    /// <summary>Enter | Close | Reverse.</summary>
+    [JsonProperty("action", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Action { get; set; }
+
+    /// <summary>None | Buy | Sell.</summary>
+    [JsonProperty("direction", NullValueHandling = NullValueHandling.Ignore)]
+    public string? Direction { get; set; }
+
+    /// <summary>WorkingVolume | Fixed (Fixed needs SizeUsdt &gt; 0).</summary>
+    [JsonProperty("sizeMode", NullValueHandling = NullValueHandling.Ignore)]
+    public string? SizeMode { get; set; }
+
+    [JsonProperty("sizeUsdt", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? SizeUsdt { get; set; }
+
+    /// <summary>0..100.</summary>
+    [JsonProperty("maxSlippagePercent", NullValueHandling = NullValueHandling.Ignore)]
+    public decimal? MaxSlippagePercent { get; set; }
+
+    /// <summary>true = remove the slippage limit; not together with MaxSlippagePercent.</summary>
+    [JsonProperty("clearMaxSlippage", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? ClearMaxSlippage { get; set; }
+
+    [JsonProperty("fireWhenPulled", NullValueHandling = NullValueHandling.Ignore)]
+    public bool? FireWhenPulled { get; set; }
+}
+
+public class DensityTaskTemplateResponse
+{
+    [JsonProperty("status")] public string Status { get; set; } = "";
+    [JsonProperty("template")] public DensityTaskTemplateInfo Template { get; set; } = new();
+}
+
+// ============ MC-1264: workspace layouts, tabs, windows, docking, connections, proxies, app settings ============
+
+public class WorkspaceLayoutDto
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("name")] public string Name { get; set; } = "";
+    [JsonProperty("savedAt")] public DateTime SavedAt { get; set; }
+}
+
+public class WorkspaceLayoutsResponse
+{
+    [JsonProperty("layouts")] public List<WorkspaceLayoutDto> Layouts { get; set; } = new();
+}
+
+/// <summary>POST /api/workspace-layouts. Unset fields are not sent.</summary>
+public class SaveWorkspaceLayoutRequest
+{
+    /// <summary>1-100 characters.</summary>
+    [JsonProperty("name")] public string Name { get; set; } = "";
+
+    /// <summary>true = replace a layout of the same name (case-insensitive).</summary>
+    [JsonProperty("overwrite", NullValueHandling = NullValueHandling.Ignore)] public bool? Overwrite { get; set; }
+}
+
+/// <summary>POST /api/ui/windows/{windowId}/tabs. Null name: the menu's name (Tab N).</summary>
+public class AddTabRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string? Name { get; set; }
+}
+
+/// <summary>POST /api/ui/tabs/{tabId}/documents, the tab's «+» menu. Unset fields are not sent.</summary>
+public class AddTabContentRequest
+{
+    /// <summary>orderBook, chart, tradingViewChart or orderBookWithChart.</summary>
+    [JsonProperty("kind")] public string Kind { get; set; } = "orderBook";
+
+    /// <summary>orderBookWithChart only: above or below (default below).</summary>
+    [JsonProperty("chartPosition", NullValueHandling = NullValueHandling.Ignore)] public string? ChartPosition { get; set; }
+
+    /// <summary>orderBookWithChart only: chart or tradingViewChart (default chart).</summary>
+    [JsonProperty("chartType", NullValueHandling = NullValueHandling.Ignore)] public string? ChartType { get; set; }
+
+    /// <summary>orderBookWithChart only: 1 or 2 (default 1).</summary>
+    [JsonProperty("orderBooks", NullValueHandling = NullValueHandling.Ignore)] public int? OrderBooks { get; set; }
+}
+
+/// <summary>PUT /api/ui/tabs/{tabId}. Give at least one; unset fields are not sent.</summary>
+public class UpdateTabRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string? Name { get; set; }
+
+    /// <summary>"#RRGGBB", or "" to remove the colour.</summary>
+    [JsonProperty("color", NullValueHandling = NullValueHandling.Ignore)] public string? Color { get; set; }
+
+    /// <summary>The 0-based place among the window's tabs.</summary>
+    [JsonProperty("position", NullValueHandling = NullValueHandling.Ignore)] public int? Position { get; set; }
+}
+
+/// <summary>PUT /api/ui/windows/{windowId}/placement. Give at least one; unset fields are not sent.</summary>
+public class UpdateWindowPlacementRequest
+{
+    /// <summary>Screen pixels within ±20000.</summary>
+    [JsonProperty("top", NullValueHandling = NullValueHandling.Ignore)] public double? Top { get; set; }
+    [JsonProperty("left", NullValueHandling = NullValueHandling.Ignore)] public double? Left { get; set; }
+
+    /// <summary>100-20000 pixels.</summary>
+    [JsonProperty("width", NullValueHandling = NullValueHandling.Ignore)] public double? Width { get; set; }
+    [JsonProperty("height", NullValueHandling = NullValueHandling.Ignore)] public double? Height { get; set; }
+
+    /// <summary>normal, minimized or maximized.</summary>
+    [JsonProperty("state", NullValueHandling = NullValueHandling.Ignore)] public string? State { get; set; }
+    [JsonProperty("pinOnTop", NullValueHandling = NullValueHandling.Ignore)] public bool? PinOnTop { get; set; }
+}
+
+/// <summary>POST /api/ui/documents/{externalId}/dock.</summary>
+public class DockDocumentRequest
+{
+    /// <summary>float, dock or move.</summary>
+    [JsonProperty("action")] public string Action { get; set; } = "float";
+
+    /// <summary>With action move only: the tab the document goes into.</summary>
+    [JsonProperty("tabId", NullValueHandling = NullValueHandling.Ignore)] public long? TabId { get; set; }
+}
+
+/// <summary>POST /api/ui/settings-window. Null page: connections.</summary>
+public class OpenSettingsWindowRequest
+{
+    [JsonProperty("page", NullValueHandling = NullValueHandling.Ignore)] public string? Page { get; set; }
+}
+
+/// <summary>POST /api/connections/connect-all-read-only.</summary>
+public class ConnectAllReadOnlyRequest
+{
+    [JsonProperty("excludedMarketIds", NullValueHandling = NullValueHandling.Ignore)] public List<long>? ExcludedMarketIds { get; set; }
+}
+
+/// <summary>GET /api/connections/{connectionId}/settings: a connection card's non-secret settings.</summary>
+public class ConnectionSettingsDto
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("name")] public string Name { get; set; } = "";
+    [JsonProperty("marketId")] public long MarketId { get; set; }
+    [JsonProperty("color")] public string? Color { get; set; }
+    [JsonProperty("order")] public int Order { get; set; }
+    [JsonProperty("autoConnect")] public bool AutoConnect { get; set; }
+    [JsonProperty("depthType")] public string DepthType { get; set; } = "";
+    [JsonProperty("proxyId")] public long? ProxyId { get; set; }
+    [JsonProperty("proxyName")] public string? ProxyName { get; set; }
+    [JsonProperty("useProxyForMarketData")] public bool UseProxyForMarketData { get; set; }
+    [JsonProperty("syncOrderBookAndTape")] public bool SyncOrderBookAndTape { get; set; }
+
+    /// <summary>The state as a name, e.g. Disconnected.</summary>
+    [JsonProperty("state")] public string State { get; set; } = "";
+}
+
+/// <summary>PUT /api/connections/{connectionId}/settings. Give at least one; unset fields are not sent.</summary>
+public class UpdateConnectionSettingsRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string? Name { get; set; }
+
+    /// <summary>"#RRGGBB", or "" for no colour.</summary>
+    [JsonProperty("color", NullValueHandling = NullValueHandling.Ignore)] public string? Color { get; set; }
+
+    /// <summary>The 1-based place in the connection list.</summary>
+    [JsonProperty("order", NullValueHandling = NullValueHandling.Ignore)] public int? Order { get; set; }
+    [JsonProperty("autoConnect", NullValueHandling = NullValueHandling.Ignore)] public bool? AutoConnect { get; set; }
+
+    /// <summary>A ConnectionDepthType name; Combined is HyperLiquid's only.</summary>
+    [JsonProperty("depthType", NullValueHandling = NullValueHandling.Ignore)] public string? DepthType { get; set; }
+
+    /// <summary>A proxy id from GetProxiesAsync; 0 = no proxy.</summary>
+    [JsonProperty("proxyId", NullValueHandling = NullValueHandling.Ignore)] public long? ProxyId { get; set; }
+    [JsonProperty("useProxyForMarketData", NullValueHandling = NullValueHandling.Ignore)] public bool? UseProxyForMarketData { get; set; }
+
+    /// <summary>Binance USDⓈ-M futures only.</summary>
+    [JsonProperty("syncOrderBookAndTape", NullValueHandling = NullValueHandling.Ignore)] public bool? SyncOrderBookAndTape { get; set; }
+}
+
+public class ProxyDto
+{
+    [JsonProperty("id")] public long Id { get; set; }
+    [JsonProperty("name")] public string Name { get; set; } = "";
+
+    /// <summary>Null for a built-in proxy.</summary>
+    [JsonProperty("ip")] public string? Ip { get; set; }
+    [JsonProperty("port")] public string? Port { get; set; }
+    [JsonProperty("isDefault")] public bool IsDefault { get; set; }
+}
+
+public class ProxiesResponse
+{
+    [JsonProperty("proxies")] public List<ProxyDto> Proxies { get; set; } = new();
+}
+
+/// <summary>POST /api/proxies, PUT /api/proxies/{proxyId}: never a login or a password. Unset fields are not sent.</summary>
+public class ProxyRequest
+{
+    [JsonProperty("name", NullValueHandling = NullValueHandling.Ignore)] public string? Name { get; set; }
+    [JsonProperty("ip", NullValueHandling = NullValueHandling.Ignore)] public string? Ip { get; set; }
+
+    /// <summary>1-65535.</summary>
+    [JsonProperty("port", NullValueHandling = NullValueHandling.Ignore)] public string? Port { get; set; }
+}
+
+/// <summary>PUT /api/settings/background.</summary>
+public class BackgroundSettingsRequest
+{
+    /// <summary>0-100.</summary>
+    [JsonProperty("transparency")] public int Transparency { get; set; }
+}
+
+/// <summary>PUT /api/settings/title-bar. Give at least one; unset fields are not sent.</summary>
+public class TitleBarSettingsRequest
+{
+    [JsonProperty("windowActivationSync", NullValueHandling = NullValueHandling.Ignore)] public bool? WindowActivationSync { get; set; }
+
+    /// <summary>The clock's UTC offset in hours, -12 to 12.</summary>
+    [JsonProperty("displayTimeZone", NullValueHandling = NullValueHandling.Ignore)] public int? DisplayTimeZone { get; set; }
+    [JsonProperty("newYearSnow", NullValueHandling = NullValueHandling.Ignore)] public bool? NewYearSnow { get; set; }
 }

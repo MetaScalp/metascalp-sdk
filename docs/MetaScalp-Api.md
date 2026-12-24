@@ -71,6 +71,28 @@ Use HTTP to discover connections, query data, and execute trades:
 | `GET /api/ui/documents/{externalId}/replay` | The replay's state, time, speed and period, as its player bar shows them |
 | `POST /api/ui/documents/{externalId}/replay/control` | Play / pause, speed, seek |
 | `POST /api/ui/documents/{externalId}/replay/stop` | Close the replay: the book is live again |
+| `GET /api/workspace-layouts` | List the saved workspace layouts (Settings → General «Layouts») |
+| `POST /api/workspace-layouts` | Save the current workspace as a named layout (`409` on an existing name without `overwrite: true`) |
+| `POST /api/workspace-layouts/{layoutId}/apply` | Apply a saved layout: the open windows are replaced by the layout's |
+| `DELETE /api/workspace-layouts/{layoutId}` | Delete a saved layout |
+| `POST /api/ui/windows/{windowId}/tabs` | Add an empty tab to a workspace window, as its «+» menu does |
+| `POST /api/ui/tabs/{tabId}/documents` | Add an order book, a chart, a TradingView chart or a book with a chart to a tab |
+| `PUT /api/ui/tabs/{tabId}` | Rename, colour or move a tab |
+| `POST /api/ui/tabs/{tabId}/duplicate` | Duplicate a tab |
+| `PUT /api/ui/windows/{windowId}/placement` | Move, resize, minimize / maximize or pin a workspace window |
+| `POST /api/ui/windows/{windowId}/duplicate` | Duplicate a workspace window |
+| `POST /api/ui/documents/{externalId}/dock` | Float a book or chart out of its tab, dock it back, or move it into another tab |
+| `POST /api/ui/settings-window` | Open Settings on a page |
+| `GET /api/app/whats-new`, `POST /api/app/whats-new/open` | The «What's new» catalogue; open its window |
+| `POST /api/connections/{id}/connect`, `.../disconnect`, `.../cancel` | Connect, disconnect, or stop connecting a connection, as its card's button does |
+| `POST /api/connections/connect-all-read-only` | Create a view-only connection to every exchange market (optional `excludedMarketIds`) |
+| `GET/PUT /api/connections/{id}/settings` | A connection card's non-secret settings: name, colour, order, auto-connect, depth type, proxy |
+| `GET /api/connections/{id}/proxy-latency` | Latency to the venue without a proxy and through each proxy |
+| `GET/POST /api/proxies`, `PUT/DELETE /api/proxies/{proxyId}` | Settings → Proxy: list, add, change, delete user proxies (never a login or a password) |
+| `GET/PUT /api/settings/window-bar` | Settings → Display «Window bar»: the top menu, the «+» menu, the title-bar icons |
+| `GET/PUT /api/settings/background`, `DELETE /api/settings/background/image` | The workspace background picture: transparency, remove the picture |
+| `GET/PUT /api/settings/title-bar` | Window activation sync, the clock's time zone, the New Year snow |
+| `GET /api/app/update` | The update status (installed / offered version, status, download progress) |
 | `POST /api/ui/aggregated-order-books` | Open an aggregated order book in a workspace tab (optionally on a coin, with its merged connections in order) |
 | `PUT /api/ui/aggregated-order-books/{externalId}/sources` | Set an open aggregated order book's merged connections (set and order) and its main connection |
 | `GET /api/connections/{id}/orderbook-settings?Ticker=` | Get order book settings for a ticker |
@@ -109,6 +131,11 @@ Use HTTP to discover connections, query data, and execute trades:
 | `GET /api/trades` | Trades history of the Trades window with its filters, paging and the totals of the whole filter (no exchange request) |
 | `GET /api/trades/{tradeId}/orders` | The orders (fills) of one trade, as the Trades window shows them |
 | `GET /api/finres` | PnL snapshot of the Finres window per connection and coin (no exchange request) |
+| `GET /api/density-tasks` | Density eat tasks of the «Density tasks» window (optional `connectionId` / `ticker`) |
+| `POST /api/connections/{id}/density-tasks` | Create a density eat task as the order-book dialog does (**real money**: it places an order by itself) |
+| `POST /api/density-tasks/{taskId}/pause`, `.../resume` | Pause a Waiting task / resume a Paused one (re-armed with a fresh baseline) |
+| `DELETE /api/density-tasks/{taskId}`, `DELETE /api/density-tasks[?inactiveOnly=true]` | Delete one task / all tasks (or only the Fired, Cancelled and Failed ones) |
+| `GET/POST /api/density-task-templates`, `PUT/DELETE .../{templateId}` | Density task templates («Default», id `-1`, read only; the hotkey is read only) |
 
 ### WebSocket streaming
 
@@ -120,6 +147,7 @@ Connect via WebSocket to receive **real-time updates** for your exchange connect
 - **Notification subscriptions:** Send `notification_subscribe` to receive app-wide notification events (no connection ID required)
 - **Signal level subscriptions:** Send `signal_level_subscribe` to receive signal level events (no connection ID required; optional `connectionId` / `ticker` narrow the initial snapshot)
 - **User level subscriptions:** Send `user_level_subscribe` to receive user (plain) level lifecycle events (no connection ID required; optional `connectionId` / `ticker` narrow the initial snapshot)
+- **Density task subscriptions:** Send `density_tasks_subscribe` to receive the whole density eat task list on subscribe and after each change (no connection ID required)
 - **Chart annotation subscriptions:** Send `annotation_subscribe` with a connection ID + ticker to receive a one-shot `annotations_snapshot` of the current shapes
 - **UI change subscriptions:** Send `ui_subscribe` to receive a `ui_snapshot` of the open UI followed by `ui_update` events (no connection ID required)
 - **MetaBroker analytics subscriptions:** Send `density_map_subscribe`, `large_trades_subscribe`, or `liquidations_subscribe` to stream the MetaBroker density map / large trades / liquidations feeds — the same data the terminal's analytics windows show (no connection ID required; no MetaBroker login needed)
@@ -606,6 +634,8 @@ curl -X POST http://127.0.0.1:17845/api/close-last-tab
 #### List Connections
 
 Returns all currently active exchange connections. Use the `Id` from the response to query orders, positions, balances, or to subscribe via WebSocket.
+
+The active connections come first, unchanged (same order, fields and values). After them (MC-1264) come the configured connections that are not open, each with `State: 0` (Disconnected) and `ApiTradingEnabled: false`, so a script can see them and connect one with [`POST /api/connections/{connectionId}/connect`](#connect-disconnect-stop-connecting). A client that wants only the active ones keeps the rows whose `State` is not 0.
 
 ```
 GET http://127.0.0.1:{port}/api/connections
@@ -1536,6 +1566,221 @@ DELETE http://127.0.0.1:{port}/api/signal-levels/triggered
 
 ---
 
+### Density Tasks
+
+A **density eat task** (MC-1261; the «Density tasks» window, MET-2311) watches one order-book density — the volume
+resting at `densityPrice` (or a row `priceFrom`..`priceTo`) on one side — and **places an order by itself** when that
+volume is eaten by `thresholdPercent` (or, with `fireWhenPulled`, when it is pulled). ⚠️ **Real money:** creating or
+resuming a task arms a live order on the connection. A task created over the API is the same task the order-book
+dialog creates: it appears in the «Density tasks» window and is pushed to `density_tasks_subscribe` subscribers.
+
+Responses are camelCase; enum values travel as names (strings). Errors: `400 { "error": "...", "reason"?: "..." }`,
+`404 { "error": "..." }`.
+
+<a name="density-task-info"></a>
+##### Density task fields (`DensityTaskInfo`)
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Task ID |
+| `connectionId` | integer | Connection the task trades on |
+| `ticker` | string | Trading pair symbol |
+| `densitySide` | string | `"Buy"` (a bid density) or `"Sell"` (an ask density) |
+| `priceFrom`, `priceTo` | decimal | The watched row (both equal `densityPrice` when the task watches one price) |
+| `densityPrice` | decimal | The density's price level |
+| `thresholdPercent` | integer | 1–100: the share of the baseline volume that must be eaten |
+| `fireWhenPulled` | boolean | Fire when the density is pulled instead of eaten |
+| `action` | string | `"Enter"`, `"Close"` or `"Reverse"` |
+| `direction` | string | `"None"`, `"Buy"` or `"Sell"` (Enter only) |
+| `sizeUsdt` | decimal | Entry size in USDT (Enter) |
+| `maxSlippagePercent` | decimal? | Max slippage, `null` = no limit |
+| `baselineUsd` | decimal | The density's volume (USD) when the task was armed |
+| `eatenPercent` | integer | How much of the baseline is eaten now |
+| `status` | string | `"Waiting"`, `"Paused"`, `"Fired"`, `"Cancelled"` or `"Failed"` |
+| `reason` | string | `"None"`, `"Manual"`, `"Restart"`, `"FeedInterrupted"`, `"Pulled"`, `"LevelGone"`, `"OrderRejected"` or `"NoPosition"` |
+| `failureText` | string? | The failure text (`null` unless failed) |
+| `createDate` | string (ISO-8601) | When the task was created |
+
+#### Get Density Tasks
+
+```
+GET http://127.0.0.1:{port}/api/density-tasks[?connectionId=1&ticker=BTCUSDT]
+```
+
+| Query Parameter | Type | Required | Description |
+|---|---|---|---|
+| `connectionId` | integer | no | Only this connection's tasks (non-numeric → `400 Invalid connection ID`) |
+| `ticker` | string | no | Only this ticker's tasks (case-insensitive) |
+
+**Response `200 OK`:**
+```json
+{
+  "count": 1,
+  "tasks": [
+    {
+      "id": 12,
+      "connectionId": 1,
+      "ticker": "BTCUSDT",
+      "densitySide": "Buy",
+      "priceFrom": 95000.0,
+      "priceTo": 95000.0,
+      "densityPrice": 95000.0,
+      "thresholdPercent": 70,
+      "fireWhenPulled": false,
+      "action": "Enter",
+      "direction": "Sell",
+      "sizeUsdt": 100.0,
+      "maxSlippagePercent": null,
+      "baselineUsd": 1250000.0,
+      "eatenPercent": 18,
+      "status": "Waiting",
+      "reason": "None",
+      "failureText": null,
+      "createDate": "2026-12-21T10:30:00+00:00"
+    }
+  ]
+}
+```
+
+#### Create Density Task
+
+⚠️ **Real money.** Creates a task as the order-book dialog does; once `Waiting` it places an order by itself.
+
+```
+POST http://127.0.0.1:{port}/api/connections/{ConnectionId}/density-tasks
+Content-Type: application/json
+```
+
+**Request body (`CreateDensityTaskRequest`):**
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `ticker` | string | yes | Trading pair symbol |
+| `densityPrice` | decimal | yes | The density's price (> 0); it must have live volume on its side now |
+| `densitySide` | string | no | `"Buy"` (bid density) or `"Sell"` (ask density). Omitted → from the best prices |
+| `priceFrom`, `priceTo` | decimal | no | The row (> 0). Omitted → the density price only |
+| `thresholdPercent` | integer | no | 1–100, default `70` |
+| `action` | string | no | `"Enter"` (default), `"Close"` or `"Reverse"` |
+| `direction` | string | Enter | `"Buy"` or `"Sell"`; Enter only |
+| `sizeUsdt` | decimal | Enter | Entry size in USDT (> 0); Enter only |
+| `maxSlippagePercent` | decimal | no | 0–100; omitted = no limit; not for Close |
+| `fireWhenPulled` | boolean | no | Default `false` |
+
+Enum names are case-insensitive. Unknown body fields → `400`.
+
+**Response `200 OK`:**
+```json
+{ "status": "ok", "task": { "id": 12, "connectionId": 1, "ticker": "BTCUSDT", "status": "Waiting", "...": "..." } }
+```
+
+**Errors:**
+
+| Condition | HTTP Status | Error message |
+|---|---|---|
+| Missing `ticker` / `densityPrice` ≤ 0 | `400` | `Invalid request body. 'ticker' and 'densityPrice' (greater than zero) are required.` |
+| `priceFrom` / `priceTo` ≤ 0 | `400` | `'priceFrom' and 'priceTo' must be greater than zero` |
+| Unknown `densitySide` / `action` / `direction` | `400` | `Invalid '{field}'. Allowed values: ...` |
+| View-only or not connected connection; no direction / size for Enter; slippage outside 0..100; threshold outside 1..100; unknown ticker; no market data (book not open); `densityPrice` outside `priceFrom..priceTo` or no volume at `densityPrice` (the density is gone); size below the instrument minimum | `400` | The dialog's own text in `error` (UI language) and an English `reason` |
+| Unknown connection | `404` | `Connection {id} not found` |
+
+**Example:**
+```bash
+curl -X POST http://127.0.0.1:17845/api/connections/1/density-tasks \
+  -H "Content-Type: application/json" \
+  -d '{"ticker": "BTCUSDT", "densityPrice": 95000, "densitySide": "Buy", "action": "Enter", "direction": "Sell", "sizeUsdt": 100, "thresholdPercent": 70}'
+```
+
+#### Pause Density Task
+
+```
+POST http://127.0.0.1:{port}/api/density-tasks/{taskId}/pause
+```
+
+Only a `Waiting` task can be paused. **Response `200 OK`:** `{ "status": "ok", "task": { ... } }`.
+Another status → `400 Density task {id} is {status}: only a Waiting task can pause`; unknown id → `404 Density task {id} not found`.
+
+#### Resume Density Task
+
+⚠️ **Real money:** the task is armed again.
+
+```
+POST http://127.0.0.1:{port}/api/density-tasks/{taskId}/resume
+```
+
+Only a `Paused` task can be resumed; it re-arms with a fresh baseline. **Response `200 OK`:** `{ "status": "ok", "task": { ... } }`.
+Another status → `400 Density task {id} is {status}: only a Paused task can resume`; unknown id → `404`.
+
+#### Delete Density Task
+
+```
+DELETE http://127.0.0.1:{port}/api/density-tasks/{taskId}
+```
+
+**Response `200 OK`:** `{ "status": "ok", "task": null }`. Unknown id → `404 Density task {id} not found`.
+
+#### Delete Density Tasks (all / inactive)
+
+```
+DELETE http://127.0.0.1:{port}/api/density-tasks[?inactiveOnly=true]
+```
+
+The window's «Delete all» / «Delete inactive». `inactiveOnly=true` deletes only the `Fired`, `Cancelled` (pulled) and
+`Failed` tasks; without it every task is deleted. A value other than `true` / `false` → `400`.
+
+**Response `200 OK`:**
+```json
+{ "status": "ok", "deleted": 3 }
+```
+
+#### Density Task Templates
+
+The templates of the «Density task settings» window. The **«Default»** template (`id` `-1`, `isDefault: true`) is
+virtual and **read only** (PUT / DELETE → `400 The Default template is read only`).
+
+<a name="density-task-template-info"></a>
+Template fields (`DensityTaskTemplateInfo`):
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Template ID (`-1` = Default) |
+| `name` | string | Template name |
+| `isDefault` | boolean | `true` for the virtual Default |
+| `wholeRow` | boolean | Watch the whole row, not only the density price |
+| `thresholdPercent` | integer | 1–100 |
+| `action` | string | `"Enter"`, `"Close"` or `"Reverse"` |
+| `direction` | string | `"None"`, `"Buy"` or `"Sell"` |
+| `sizeMode` | string | `"WorkingVolume"` (the book's selected working volume) or `"Fixed"` (`sizeUsdt`) |
+| `sizeUsdt` | decimal | Fixed size in USDT |
+| `maxSlippagePercent` | decimal? | `null` = no limit |
+| `fireWhenPulled` | boolean | Fire when pulled instead of eaten |
+| `hotkey` | string? | **Read only** — the template's hotkey (`null` = unassigned) |
+| `hotkeyEnabled` | boolean | **Read only** |
+
+Request body (`DensityTaskTemplateRequest`, POST and PUT): `name` (required on POST), `wholeRow`, `thresholdPercent`,
+`action`, `direction`, `sizeMode`, `sizeUsdt`, `maxSlippagePercent`, `clearMaxSlippage` (`true` = remove the limit; not
+together with `maxSlippagePercent`), `fireWhenPulled` — all optional otherwise. **The hotkey is read only:** a body with
+`hotkey` or `hotkeyEnabled` is refused with `400` (hotkeys ship unassigned; a remote binding would arm a live-trading key).
+
+| Method | Path | Response | Errors |
+|---|---|---|---|
+| `GET` | `/api/density-task-templates` | `{ "count": 2, "templates": [ ... ] }` | — |
+| `POST` | `/api/density-task-templates` | `{ "status": "ok", "template": { ... } }` | missing name → `400 Invalid request body. 'name' is required.` |
+| `PUT` | `/api/density-task-templates/{templateId}` | `{ "status": "ok", "template": { ... } }` (only the given fields change) | `-1` → `400`; unknown → `404 Density task template {id} not found` |
+| `DELETE` | `/api/density-task-templates/{templateId}` | `{ "status": "ok" }` | `-1` → `400`; unknown → `404` |
+
+The template editor's checks answer `400` with the window's text: empty name, duplicate name, `Fixed` size mode with
+`sizeUsdt` ≤ 0, slippage outside 0..100, threshold outside 1..100. An unknown `action` / `direction` / `sizeMode` →
+`400 Invalid '{field}'. Allowed values: ...`.
+
+**Example:**
+```bash
+curl -X POST http://127.0.0.1:17845/api/density-task-templates \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Scalp 50%", "thresholdPercent": 50, "action": "Enter", "direction": "Sell", "sizeMode": "Fixed", "sizeUsdt": 100}'
+```
+
+---
+
 ### User Levels
 
 User levels are the plain price levels a trader draws by hand in the order book and on the chart (a horizontal price line with a text label). They are attached to a `(connectionId, ticker)`. A level created via the API is indistinguishable from one drawn by hand: same table, same label default, same visibility in every window showing that instrument. User level changes are also pushed via WebSocket to `user_level_subscribe` subscribers.
@@ -2076,9 +2321,9 @@ Content-Type: application/json
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `linkNumber` | integer | yes | Binding-group id: `1` = active window, `2`–`500` = a user link, `9999` = cancel link. Must be positive. |
+| `linkNumber` | integer | yes | Binding-group id: `1` = active window, `2`–`500` = a user link, `9999` = cancel link. Must be positive. The screen shows one less for a user link: `5` is «Link 004». |
 
-Persisted immediately via the binding bus (a DB-backed write — no UI thread is used). The stored link changes at once; a panel already on screen may not fully re-wire its live link until it is reloaded. Affects only the addressed document.
+An open order book or chart takes the number through its own link menu (since MET-2848): it shows the number and follows its group at once. As after a pick in that menu, it takes the ticker of the group's order book that was created first (the first chart, when the group has no order book). The document itself counts too: when it is the first one, it keeps its own ticker, and the group moves together from the next ticker change. A document that has not loaded yet gets the link when it loads. Changes the link of only the addressed document.
 
 **Response `200 OK`:**
 ```json
@@ -2093,6 +2338,7 @@ Persisted immediately via the binding bus (a DB-backed write — no UI thread is
 | Missing `linkNumber` | `400` | `Request body must set 'linkNumber'.` |
 | `linkNumber` outside 1-500 and not 9999 (9999 removes the document's link, as the link menu's cancel item does) | `400` | `linkNumber must be a binding-group id 1-500, or 9999 to cancel the link.` |
 | Unknown document | `404` | `Document {externalId} not found` |
+| The open document did not take the number (it keeps its link) | `400` | `Document {externalId} did not take link number {linkNumber}; it keeps its link` |
 
 #### Re-ticker a Panel
 
@@ -2289,8 +2535,8 @@ the id, so there is no addressable per-surface id to return.
 > book that is already open use `PUT /api/ui/documents/{externalId}/ticker`.
 
 **Errors:** malformed body → `400 Malformed request body.`; missing `windowType` → `400` with the
-supported list; an unknown or unsupported-standalone type (e.g. `settings`, which is modal, or the
-full-screen chart, which needs an existing chart) → `400` naming the supported list; an unknown screener
+supported list; an unknown or unsupported-standalone type (e.g. `settings`, which opens on a page through
+`POST /api/ui/settings-window`, or the full-screen chart, which needs an existing chart) → `400` naming the supported list; an unknown screener
 `templateId` → `404 Screener template {templateId} not found`. `connectionId` or `ticker` alone → `400 Give 'connectionId' and 'ticker' together.`; either on a type other than `chart` / `tradingViewChart` → `400` (an order book on a connection opens with `POST /api/combo` and `connections`); a ticker not found on the connection → `400 Ticker '{ticker}' not found on connection {connectionId}`. All validated **before** any window opens.
 
 ```bash
@@ -2599,6 +2845,321 @@ POST http://127.0.0.1:{port}/api/ui/documents/{externalId}/replay/stop
 ```json
 { "stopped": true, "externalId": "5b0c6f0e-…" }
 ```
+
+---
+
+### Workspace Layouts, Tabs, Windows, Docking
+
+The workspace over the API, each route doing what its click does (MC-1264): Settings → General «Layouts» (save, apply, delete a workspace layout), the «+» menu's new tab and add items, tab rename / colour / reorder / duplicate, window placement and duplicate, float / dock / move of a book or chart, Settings opened on a page, and «What's new». The page's confirmations are not asked: the caller asked for the action. Every field is checked before anything changes; an unknown body field is `400`; the client never receives raw exception text. Nothing here places, moves or cancels an order. Window, tab and document ids come from [`GET /api/ui/state`](#get-ui-state). Field names are camelCase, as on the other UI routes.
+
+#### List Workspace Layouts
+
+```
+GET http://127.0.0.1:{port}/api/workspace-layouts
+```
+
+**Response `200 OK`:** `{ "layouts": [ { "id": 3, "name": "Morning", "savedAt": "…" } ] }` — the rows of Settings → General «Layouts».
+
+#### Save a Workspace Layout
+
+Saves the current workspace (all windows, tabs, books and charts) under a name.
+
+```
+POST http://127.0.0.1:{port}/api/workspace-layouts
+```
+
+```json
+{ "name": "Morning", "overwrite": false }
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | yes | 1–100 characters (trimmed), as the page's name box takes. |
+| `overwrite` | boolean | no | `true` = replace a layout of the same name (case-insensitive); the page asks the same. |
+
+**Response `200 OK`:** `{ id, name, savedAt, overwritten }`.
+
+| Condition | HTTP Status | Error message |
+|-----------|-------------|---------------|
+| `name` missing, blank or longer than 100 | `400` | `'name' is required: 1 to 100 characters, as the page's name box takes.` (with `field: "name"`) |
+| A layout of that name exists and `overwrite` is not `true` | `409` | `A layout named '{name}' exists. Send overwrite: true to replace it (the page asks the same).` (with `field: "name"` and `existingId`) |
+
+#### Apply a Workspace Layout
+
+Runs the page's «Apply»: the current windows are replaced by the layout's. No request body.
+
+```
+POST http://127.0.0.1:{port}/api/workspace-layouts/{layoutId}/apply
+```
+
+**Response `200 OK`:** `{ id, name, applied: true, incomplete, unmatched: [ { exchange, marketType, ticker } ], unboundLinkGroups }` — `unmatched` are the books whose connection or ticker was not found; `incomplete` is `null`, or the reason the layout opened only in part.
+
+**Errors:** a non-numeric id → `400 Invalid layout ID`; an unknown id → `404 Layout {layoutId} not found. GET /api/workspace-layouts lists them.`; another apply is still running → `409 { error: "Another workspace layout is being applied. Wait for it to finish, then send the apply again.", busy: true }` (one apply at a time, as the page's; refused, not queued); the apply failed → `500 The layout was not applied; the current workspace stays as it was. See the terminal log.` (also reported to Sentry).
+
+#### Delete a Workspace Layout
+
+```
+DELETE http://127.0.0.1:{port}/api/workspace-layouts/{layoutId}
+```
+
+**Response `200 OK`:** `{ id, name, deleted: true }`. A non-numeric id → `400`; an unknown id → `404`.
+
+#### Add a Tab
+
+The «+» menu's new empty tab in a workspace window.
+
+```
+POST http://127.0.0.1:{port}/api/ui/windows/{windowId}/tabs
+```
+
+```json
+{ "name": "Scalp" }
+```
+
+`name` is optional: 1–100 characters, not blank; omitted → the menu's `Tab N`. **Response `200 OK`** (the tab shape, also of the next two routes): `{ windowId, tabId, tabName, color, position, documents: [externalId…] }`. A bad `name` → `400` with `field`; a window that is not an open workspace window → `404`; a window without tabs → `400`.
+
+#### Add an Order Book or Chart to a Tab
+
+The tab's «+» menu add items.
+
+```
+POST http://127.0.0.1:{port}/api/ui/tabs/{tabId}/documents
+```
+
+```json
+{ "kind": "orderBookWithChart", "chartPosition": "above", "chartType": "tradingViewChart", "orderBooks": 2 }
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `kind` | string | yes | `orderBook`, `chart`, `tradingViewChart` or `orderBookWithChart`. |
+| `chartPosition` | string | no | `orderBookWithChart` only: `above` or `below` (default `below`). |
+| `chartType` | string | no | `orderBookWithChart` only: `chart` or `tradingViewChart` (default `chart`). |
+| `orderBooks` | integer | no | `orderBookWithChart` only: 1 or 2 (default 1). |
+
+**Response `200 OK`:** the tab shape; fill a new book with [`PUT /api/ui/documents/{externalId}/ticker`](#re-ticker-a-panel). A missing / unknown `kind`, a chart option with another kind, or a bad option value → `400` with `field` and `allowed`; an unknown tab → `404`; `orderBookWithChart` in a light workspace → `400`.
+
+#### Update a Tab
+
+Rename, colour or move a tab. Give at least one field.
+
+```
+PUT http://127.0.0.1:{port}/api/ui/tabs/{tabId}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `name` | string | no | 1–100 characters, not blank. |
+| `color` | string | no | `"#RRGGBB"`, or `""` to remove the colour. |
+| `position` | integer | no | The 0-based place among the window's tabs. |
+
+**Response `200 OK`:** the tab shape. No field → `400 Give at least one of 'name', 'color', 'position'.`; a bad field → `400` with `field`; an unknown tab → `404`.
+
+#### Duplicate a Tab
+
+The tab's «Duplicate tab». No request body.
+
+```
+POST http://127.0.0.1:{port}/api/ui/tabs/{tabId}/duplicate
+```
+
+**Response `200 OK`:** `{ sourceTabId, windowId, tabId, tabName }`. An unknown tab → `404`; a tab that cannot be duplicated → `400`.
+
+#### Window Placement
+
+Move, resize, minimize / maximize / restore or pin a workspace (or light workspace) window. Give at least one field.
+
+```
+PUT http://127.0.0.1:{port}/api/ui/windows/{windowId}/placement
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `top`, `left` | number | no | Screen coordinates within ±20000 pixels. |
+| `width`, `height` | number | no | 100–20000 pixels. |
+| `state` | string | no | `normal`, `minimized` or `maximized`. |
+| `pinOnTop` | boolean | no | Always on top. |
+
+**Response `200 OK`** (the window shape): `{ windowId, windowType, top, left, width, height, state, pinOnTop }`. No field → `400`; a value out of range → `400` with `field` (and `allowed` for `state`); a window that is not an open workspace window → `404`.
+
+#### Duplicate a Window
+
+«Duplicate window». No request body.
+
+```
+POST http://127.0.0.1:{port}/api/ui/windows/{windowId}/duplicate
+```
+
+**Response `200 OK`:** `{ sourceWindowId, window }` with the new window's shape. An unknown window → `404`; a window that cannot be duplicated → `400`.
+
+#### Float, Dock or Move a Document
+
+```
+POST http://127.0.0.1:{port}/api/ui/documents/{externalId}/dock
+```
+
+```json
+{ "action": "move", "tabId": 345 }
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `action` | string | yes | `float` (out of its tab, which is shown first), `dock` (back into it) or `move` (into another tab, beside what is there; a move that does not arrive leaves the document where it was). |
+| `tabId` | integer | with `move` | The tab the document goes into; taken only by `move`. |
+
+**Response `200 OK`:** `{ externalId, action, windowId, tabId, floating, changed }` (`changed: false` when it already was so). A non-GUID `externalId` → `400`; a missing / unknown `action`, a missing or extra `tabId` → `400` with `field`; a document not open in a workspace tab → `404`; an action the document cannot do → `400`.
+
+#### Open Settings on a Page
+
+Settings is not modal: it opens (or comes to the front) on the page.
+
+```
+POST http://127.0.0.1:{port}/api/ui/settings-window
+```
+
+```json
+{ "page": "proxy" }
+```
+
+`page` is optional: `connections` (default), `hotkeys`, `proxy`, `display`, `displayGeneral`, `themes`, `windowBar`, `general`, `recording`. **Response `200 OK`:** `{ opened: true, page }`. An unknown page → `400` with `field: "page"` and `allowed`.
+
+#### What's New
+
+```
+GET http://127.0.0.1:{port}/api/app/whats-new
+POST http://127.0.0.1:{port}/api/app/whats-new/open
+```
+
+`GET` answers `{ available, installedVersion, offeredVersion, entries: [ { version, key, title, text, where } ] }`. `POST …/open` (no body) opens the «What's new» window: `{ opened: true }`; with nothing to show → `400` (the control panel hides its button then).
+
+---
+
+### Connection Control and Proxies
+
+A connection card's buttons and non-secret settings, and Settings → Proxy (MC-1264). API keys, passwords, a proxy's login and password and the view-only / demo modes are never read or written here. [`GET /api/connections`](#list-connections) lists the configured connections that are not open too, with `State: 0` (Disconnected).
+
+#### Connect, Disconnect, Stop Connecting
+
+The card's buttons. No request body.
+
+```
+POST http://127.0.0.1:{port}/api/connections/{connectionId}/connect
+POST http://127.0.0.1:{port}/api/connections/{connectionId}/disconnect
+POST http://127.0.0.1:{port}/api/connections/{connectionId}/cancel
+```
+
+**Response `200 OK`:** the connection (the `GET /api/connections` row) with its state now. `connect` takes a Disconnected connection and waits up to 20 seconds for the venue; `State: 1` (Connecting) = the connect goes on. `disconnect` takes a connected (reconnecting, resetting) one; `cancel` a connecting one.
+
+| Condition | HTTP Status | Error message |
+|-----------|-------------|---------------|
+| Non-numeric id | `400` | `Invalid connection ID` |
+| Unknown connection | `404` | `Connection {connectionId} not found` |
+| Not in the state the action takes | `400` | e.g. `Connection {id} is Connected; connect takes a disconnected one.` (with `state`); disconnecting a connecting one names `POST /api/connections/{id}/cancel` |
+
+#### Connect All (View Only)
+
+Settings → Connections «Connect all (view only)»: a view-only connection to every exchange market.
+
+```
+POST http://127.0.0.1:{port}/api/connections/connect-all-read-only
+```
+
+```json
+{ "excludedMarketIds": [3, 7] }
+```
+
+`excludedMarketIds` is optional: the markets left unchecked in the page's exchange filter (a connection's `marketId` is in its settings); it is saved as that filter (omitted = keep the saved one, `[]` = none left out). **Response `200 OK`:** `{ created: [connectionId…], excludedMarketIds: […] }`, sent when the connects end, or after 20 seconds at most while the connections are still connecting. An id ≤ 0 → `400` with `field: "excludedMarketIds"`.
+
+#### Connection Settings
+
+The non-secret settings of a connection card, open or not.
+
+```
+GET http://127.0.0.1:{port}/api/connections/{connectionId}/settings
+PUT http://127.0.0.1:{port}/api/connections/{connectionId}/settings
+```
+
+`GET` answers `{ id, name, marketId, color, order, autoConnect, depthType, proxyId, proxyName, useProxyForMarketData, syncOrderBookAndTape, state }` (`state` as a name). `PUT` takes any of these fields, at least one, and answers the same shape; open windows follow at once:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `name` | string | Not blank. |
+| `color` | string | `"#RRGGBB"`, or `""` for no colour. |
+| `order` | integer | The 1-based place in the connection list. |
+| `autoConnect` | boolean | Connect at start. |
+| `depthType` | string | One of the depths the connection's card offers for its venue and market (a `ConnectionDepthType` name; another one is a `400` with `allowed`). |
+| `proxyId` | integer | A proxy id from `GET /api/proxies`; `0` = no proxy. A built-in proxy turns `useProxyForMarketData` off. |
+| `useProxyForMarketData` | boolean | Use the proxy for market data too (not with a built-in proxy). |
+| `syncOrderBookAndTape` | boolean | Binance USDⓈ-M futures only. |
+
+**Errors:** no field → `400`; a bad value, an unknown `depthType` (with `allowed`), an unknown `proxyId`, a field the market does not have → `400` with `field`; an unknown connection → `404`.
+
+#### Proxies
+
+Settings → Proxy. A built-in proxy (`isDefault: true`) is listed without its address and is not edited or deleted.
+
+```
+GET    http://127.0.0.1:{port}/api/proxies
+POST   http://127.0.0.1:{port}/api/proxies
+PUT    http://127.0.0.1:{port}/api/proxies/{proxyId}
+DELETE http://127.0.0.1:{port}/api/proxies/{proxyId}
+```
+
+`GET` answers `{ proxies: [ { id, name, ip, port, isDefault } ] }`. `POST` takes `{ "name": "Office", "ip": "10.0.0.1", "port": "8080" }` (all required; `port` 1–65535) and answers the added proxy; a login and a password are entered on the page. `PUT` takes any of `name`, `ip`, `port` (at least one; the login and password stay) and answers the proxy. `DELETE` answers `{ id, deleted: true }`; connections that used the proxy go without one.
+
+**Errors:** a missing / blank / bad field → `400` with `field`; a non-numeric id → `400 Invalid proxy ID`; an unknown proxy → `404`; a built-in proxy → `400`.
+
+#### Proxy Latency
+
+The card's proxy-list latency to the connection's venue, without a proxy and through each proxy, probed in parallel (up to 15 seconds).
+
+```
+GET http://127.0.0.1:{port}/api/connections/{connectionId}/proxy-latency
+```
+
+**Response `200 OK`:** `{ connectionId, measurable, results: [ { proxyId, name, milliseconds, failure } ] }` — `proxyId: null` is «no proxy»; `measurable: false` (empty `results`) when the venue cannot be probed. An unknown connection → `404`.
+
+---
+
+### Window Bar, Background, Title Bar, Update
+
+#### Window Bar
+
+Settings → Display «Window bar».
+
+```
+GET http://127.0.0.1:{port}/api/settings/window-bar
+PUT http://127.0.0.1:{port}/api/settings/window-bar
+```
+
+`GET` answers `{ isDefault, topMenu, plusMenu, titleBarIcons, knownIds }`: a list is `null` while it is the default; an item is `{ id, visible, name?, display? }` (`display`: `Icon`, `Text`, `IconText`), a top-menu group adds `items`. `PUT` takes any of `topMenu`, `plusMenu`, `titleBarIcons` (each list replaces the saved one), or `{ "reset": true }` alone for the default bar; every window follows at once. Nothing given, `reset` with a list, an entry without `id`, an unknown item id (with `known`), a bad `display`, an id listed twice, or a bar that leaves the «+» menu with no shown item → `400` with `field`.
+
+#### Background Picture
+
+```
+GET    http://127.0.0.1:{port}/api/settings/background
+PUT    http://127.0.0.1:{port}/api/settings/background
+DELETE http://127.0.0.1:{port}/api/settings/background/image
+```
+
+`GET` answers `{ imageSet, transparency }` (0–100, default 50). `PUT` takes `{ "transparency": 40 }` (required, 0–100, the Display page's slider; else `400` with `field`). `DELETE …/image` is the page's «Reset»: `{ removed, imageSet, transparency }`. Choosing a picture takes a file path and is not exposed.
+
+#### Title Bar
+
+```
+GET http://127.0.0.1:{port}/api/settings/title-bar
+PUT http://127.0.0.1:{port}/api/settings/title-bar
+```
+
+`{ windowActivationSync, displayTimeZone, newYearSnow }` — window activation sync, the clock's UTC offset in hours (−12 to 12), the New Year snow. `PUT` takes any of them, at least one; no field or an out-of-range `displayTimeZone` → `400`.
+
+#### Update Status
+
+```
+GET http://127.0.0.1:{port}/api/app/update
+```
+
+**Response `200 OK`:** `{ installedVersion, offeredVersion, status, progress }` — `status` an `UpdateStatus` name; `progress` the download percent while `Downloading`, else `null`. Read only.
 
 ---
 
@@ -3284,6 +3845,8 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
 | `showUserLevels`, `showSignalLevels` | bool | User levels and signal levels on charts |
 | `showTradesOnAllCharts`, `showOrdersOnAllCharts` | bool | Own trades and own orders on every chart |
 | `showPercentFromCurrentPrice` | bool | Percent from the current price at the crosshair |
+| `volumeDisplayMode` | `None` / `Histogram` / `BuySell` / `HistogramAndBuySell` | «Отображение объёмов»: no volume pane (the same as `showVolume` = false), one volume bar per candle (default), buys up and sells down from zero, or both as two panes |
+| `volumeUnit` | `Currency` / `Lots` | «Объёмы в»: money as today (default), or the instrument's own size (MOEX lots; coins or contracts on crypto) |
 | `clusterChartsEnabled` | bool | «Включить кластерные графики»: zoomed-in candles of the Meta and TradingView charts show the volume per price row inside them, as the order book clusters of the instrument (default `false`) |
 | `magnetEnabled`, `magnetMode` | bool, `Weak` / `Medium` / `Strong` | Drawing magnet |
 | `openChartFromOrderBook` | `SeparateWindow` / `Docked` | Where a chart opened from an order book goes |
@@ -3300,6 +3863,8 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
   "timeFrames": ["S1", "S5", "S10", "S15", "S30", "M1", "M3", "M5", "M15", "M30", "H1", "H4", "D1"],
   "showVolume": true,
   "volumeHeight": 25.0,
+  "volumeDisplayMode": "Histogram",
+  "volumeUnit": "Currency",
   "showTimeFrameCountdown": true,
   "showCandleParameters": false,
   "showUserLevels": true,
@@ -3322,6 +3887,8 @@ Returns the rows as the page shows them, plus `allowed` (the names and limits ea
     "openInterestDisplayMode": ["None", "Histogram", "Chart"],
     "timeFrames": ["S1", "S5", "S10", "S15", "S30", "M1", "M3", "M5", "M15", "M30", "H1", "H4", "D1"],
     "volumeHeight": [15.0, 25.0, 30.0],
+    "volumeDisplayMode": ["None", "Histogram", "BuySell", "HistogramAndBuySell"],
+    "volumeUnit": ["Currency", "Lots"],
     "magnetMode": ["Weak", "Medium", "Strong"],
     "openChartFromOrderBook": ["SeparateWindow", "Docked"],
     "chartOrderManagement": ["Off", "On"],
@@ -3484,6 +4051,13 @@ All messages (inbound and outbound) are JSON with this envelope:
 | `user_level_subscribe` | `{}` or `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Subscribe to user level events. Every subscribe receives the ack, then an initial `user_levels_snapshot` of all user levels, then live events. Optional `connectionId` / `ticker` narrow the initial snapshot only (live events stay global); with no matching levels the snapshot is an empty list. Idempotent. |
 | `user_level_unsubscribe` | `{}` | Stop receiving user level events. Idempotent. |
 
+**Density task subscriptions (MC-1261)** — subscribe globally to the density eat tasks:
+
+| Type | Data | Description |
+|---|---|---|
+| `density_tasks_subscribe` | `{}` | Subscribe to the density eat tasks. Receives the ack, then a `density_tasks_snapshot`, then a `density_tasks_update` with the whole list after each change. `data` must be present (may be empty). |
+| `density_tasks_unsubscribe` | `{}` | Stop receiving density task updates. |
+
 **Chart annotation subscriptions** — subscribe per `(connectionId, ticker)` to receive the current shapes. This family delivers a subscribe/unsubscribe ack and a **one-shot snapshot only** — there is no `annotations_updated` push (the annotation service exposes no change-notification mechanism). A client that needs fresh state after an edit re-subscribes or re-issues `GET .../annotations`:
 
 | Type | Data | Description |
@@ -3537,6 +4111,8 @@ All messages (inbound and outbound) are JSON with this envelope:
 | `signal_level_unsubscribed` | `{}` | After successful signal level unsubscribe |
 | `user_level_subscribed` | `{}` | After successful user level subscribe (a `user_levels_snapshot` follows immediately) |
 | `user_level_unsubscribed` | `{}` | After successful user level unsubscribe |
+| `density_tasks_subscribed` | `{}` | After successful density task subscribe (a `density_tasks_snapshot` follows immediately) |
+| `density_tasks_unsubscribed` | `{}` | After successful density task unsubscribe |
 | `annotation_subscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful annotation subscribe (an `annotations_snapshot` follows immediately) |
 | `annotation_unsubscribed` | `{ "ConnectionId": 123, "Ticker": "BTCUSDT" }` | After successful annotation unsubscribe |
 | `ui_subscribed` | `{}` | After successful UI subscribe (a `ui_snapshot` follows immediately) |
@@ -4132,6 +4708,20 @@ These are pushed automatically after subscribing. You only receive updates for c
 | `name` | string | Label text |
 | `date` | string (ISO)? | Optional timestamp (null for a plain level) |
 
+**Density tasks snapshot / update (MC-1261)** — `density_tasks_snapshot` is sent once after `density_tasks_subscribe`; `density_tasks_update` carries the **whole** list after each change (created, paused, resumed, progress of the eaten %, fired, pulled, failed, deleted — from the API, the window or the task itself). Changes within ~250 ms are coalesced into one update. Each task has the [density task fields](#density-task-info):
+
+```json
+{
+  "Type": "density_tasks_update",
+  "Data": {
+    "count": 1,
+    "tasks": [
+      { "id": 12, "connectionId": 1, "ticker": "BTCUSDT", "densitySide": "Buy", "densityPrice": 95000.0, "thresholdPercent": 70, "action": "Enter", "direction": "Sell", "sizeUsdt": 100.0, "eatenPercent": 42, "status": "Waiting", "reason": "None", "...": "..." }
+    ]
+  }
+}
+```
+
 **Annotations snapshot** — sent once after `annotation_subscribe` for that `(connectionId, ticker)`. One-shot: it is **not** re-pushed on change (there is no `annotations_updated` event — re-subscribe or re-issue `GET .../annotations` for fresh state). Same shape and the same **venue prices** as `GET .../annotations`:
 
 ```json
@@ -4297,6 +4887,8 @@ These are pushed automatically after subscribing. You only receive updates for c
 | Signal level unsubscribe | Server responds `signal_level_unsubscribed`. Signal level updates stop. |
 | User level subscribe | Server responds `user_level_subscribed`. Sends snapshot of all user levels, then live events (placed, updated, removed). |
 | User level unsubscribe | Server responds `user_level_unsubscribed`. User level updates stop. |
+| Density task subscribe | Server responds `density_tasks_subscribed`. Sends a `density_tasks_snapshot` of every task, then a `density_tasks_update` (the whole list) after each change, coalesced ~250 ms. |
+| Density task unsubscribe | Server responds `density_tasks_unsubscribed`. Density task updates stop. |
 | Annotation subscribe (valid) | Server responds `annotation_subscribed`, immediately followed by a one-shot `annotations_snapshot`. No further pushes — re-subscribe for fresh state. |
 | Annotation subscribe (unknown ticker / bad increment) | Server responds `annotation_subscribed`, then emits an `error` frame instead of the snapshot. |
 | UI subscribe | Server responds `ui_subscribed`. Sends a `ui_snapshot`, then `ui_update` events per observed change. |
@@ -4318,6 +4910,7 @@ These are pushed automatically after subscribing. You only receive updates for c
 | Annotation subscribe with missing ticker | `Ticker is required for annotation subscription` |
 | Annotation subscribe with invalid connection | `Connection {id} not found or not active` |
 | Annotation subscribe with unknown ticker or price increment ≤ 0 | `Ticker '{ticker}' not found on connection {connectionId}` (emitted instead of the snapshot) |
+| Density task subscribe failed | `Failed to subscribe to density tasks` |
 | Candle subscribe with missing ticker / bad `timeFrame` | `Ticker is required for a candle subscription` / `'timeFrame' is required: …` |
 | Candle unsubscribe without `ticker` or `timeFrame` | `'ticker' and 'timeFrame' are required to unsubscribe from candles` |
 | 24h values subscribe with missing ticker | `Ticker is required for a 24h ticker values subscription` |

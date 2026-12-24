@@ -294,6 +294,20 @@ class MetaScalpSocket:
         """Unsubscribe from user level events."""
         self._send("user_level_unsubscribe", {})
 
+    def subscribe_density_tasks(self) -> None:
+        """Subscribe to the density eat tasks (MC-1261).
+
+        Receives ``density_tasks_subscribed``, then a ``density_tasks_snapshot`` {count, tasks},
+        then a ``density_tasks_update`` with the WHOLE list after each change (created, paused,
+        resumed, eaten % progress, fired, pulled, failed, deleted); changes within ~250 ms come as
+        one update.
+        """
+        self._send("density_tasks_subscribe", {})
+
+    def unsubscribe_density_tasks(self) -> None:
+        """Unsubscribe from the density eat tasks."""
+        self._send("density_tasks_unsubscribe", {})
+
     # ---- MetaBroker analytics streams ----
     # Density map / large trades / liquidations — app-wide feeds relayed from the MetaBroker
     # backend (the same data the terminal's analytics windows show). No connection_id required.

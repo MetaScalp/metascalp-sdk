@@ -466,6 +466,242 @@ class MetaScalpClient:
         """The player bar's close button: the book is live again. Returns {"stopped": True, "externalId"}."""
         return await self._post(f"/api/ui/documents/{external_id}/replay/stop", {})
 
+    # ---- Workspace layouts, tabs, windows, docking (MC-1264) ----
+
+    async def get_workspace_layouts(self) -> dict:
+        """The saved workspace layouts of Settings -> General «Layouts»: {"layouts": [{id, name, savedAt}]}."""
+        return await self._get("/api/workspace-layouts")
+
+    async def save_workspace_layout(self, name: str, overwrite: bool | None = None) -> dict:
+        """Save the current workspace (all windows, tabs, books and charts) under a name (1-100 characters).
+
+        A layout of the same name (case-insensitive) is replaced only with overwrite=True; otherwise 409 with
+        existingId. Returns a dict with keys: id, name, savedAt, overwritten.
+        """
+        body: dict = {"name": name}
+        if overwrite is not None:
+            body["overwrite"] = overwrite
+        return await self._post("/api/workspace-layouts", body)
+
+    async def apply_workspace_layout(self, layout_id: int) -> dict:
+        """The page's «Apply»: the open windows are replaced by the layout's.
+
+        Returns a dict with keys: id, name, applied, incomplete (None or the reason it opened only in part),
+        unmatched (books whose connection or ticker was not found: exchange, marketType, ticker), unboundLinkGroups.
+        404 for an unknown layout; 409 (busy: True) while another apply runs - one apply at a time, never queued.
+        """
+        return await self._post(f"/api/workspace-layouts/{layout_id}/apply", {})
+
+    async def delete_workspace_layout(self, layout_id: int) -> dict:
+        """Delete a saved layout. Returns {"id", "name", "deleted": True}; 404 for an unknown layout."""
+        return await self._delete(f"/api/workspace-layouts/{layout_id}")
+
+    async def add_tab(self, window_id: int, name: str | None = None) -> dict:
+        """The «+» menu's new empty tab in a workspace window (name None = the menu's name, Tab N).
+
+        Returns the tab: windowId, tabId, tabName, color, position, documents.
+        """
+        body: dict = {} if name is None else {"name": name}
+        return await self._post(f"/api/ui/windows/{window_id}/tabs", body)
+
+    async def add_to_tab(
+        self,
+        tab_id: int,
+        kind: str,
+        chart_position: str | None = None,
+        chart_type: str | None = None,
+        order_books: int | None = None,
+    ) -> dict:
+        """The tab's «+» menu. kind: orderBook, chart, tradingViewChart or orderBookWithChart.
+
+        orderBookWithChart only: chart_position above / below (default below), chart_type chart / tradingViewChart
+        (default chart), order_books 1 or 2 (default 1). Returns the tab with its documents' externalIds.
+        """
+        body: dict = {"kind": kind}
+        optional = {"chartPosition": chart_position, "chartType": chart_type, "orderBooks": order_books}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._post(f"/api/ui/tabs/{tab_id}/documents", body)
+
+    async def update_tab(
+        self,
+        tab_id: int,
+        name: str | None = None,
+        color: str | None = None,
+        position: int | None = None,
+    ) -> dict:
+        """Rename, colour ("#RRGGBB", "" removes it) or move (0-based position) a tab; give at least one."""
+        body: dict = {}
+        optional = {"name": name, "color": color, "position": position}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put(f"/api/ui/tabs/{tab_id}", body)
+
+    async def duplicate_tab(self, tab_id: int) -> dict:
+        """The tab's «Duplicate tab». Returns {sourceTabId, windowId, tabId, tabName}."""
+        return await self._post(f"/api/ui/tabs/{tab_id}/duplicate", {})
+
+    async def update_window_placement(
+        self,
+        window_id: int,
+        top: float | None = None,
+        left: float | None = None,
+        width: float | None = None,
+        height: float | None = None,
+        state: str | None = None,
+        pin_on_top: bool | None = None,
+    ) -> dict:
+        """Move, resize, minimize / maximize / restore or pin a workspace window; give at least one.
+
+        top / left: screen pixels within ±20000; width / height: 100-20000; state: normal, minimized, maximized.
+        Returns the window: windowId, windowType, top, left, width, height, state, pinOnTop.
+        """
+        body: dict = {}
+        optional = {"top": top, "left": left, "width": width, "height": height, "state": state, "pinOnTop": pin_on_top}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put(f"/api/ui/windows/{window_id}/placement", body)
+
+    async def duplicate_window(self, window_id: int) -> dict:
+        """«Duplicate window». Returns {sourceWindowId, window}."""
+        return await self._post(f"/api/ui/windows/{window_id}/duplicate", {})
+
+    async def dock_document(self, external_id: str, action: str, tab_id: int | None = None) -> dict:
+        """Float a book or chart out of its tab, dock it back, or move it into another tab.
+
+        action: float, dock or move; tab_id only (and required) with move. Returns {externalId, action, windowId,
+        tabId, floating, changed}.
+        """
+        body: dict = {"action": action}
+        if tab_id is not None:
+            body["tabId"] = tab_id
+        return await self._post(f"/api/ui/documents/{external_id}/dock", body)
+
+    async def open_settings_window(self, page: str | None = None) -> dict:
+        """Open Settings (not modal) on a page: connections (default), hotkeys, proxy, display, displayGeneral,
+        themes, windowBar, general, recording. Returns {"opened": True, "page"}."""
+        body: dict = {} if page is None else {"page": page}
+        return await self._post("/api/ui/settings-window", body)
+
+    async def get_whats_new(self) -> dict:
+        """The «What's new» catalogue: available, installedVersion, offeredVersion, entries."""
+        return await self._get("/api/app/whats-new")
+
+    async def open_whats_new(self) -> dict:
+        """Open the «What's new» window; 400 when there is nothing to show."""
+        return await self._post("/api/app/whats-new/open", {})
+
+    # ---- Connection control and proxies (MC-1264) ----
+
+    async def connect_connection(self, connection_id: int) -> dict:
+        """The card's connect button: waits up to 30 s, then returns the connection with its State (1 = still connecting)."""
+        return await self._post(f"/api/connections/{connection_id}/connect", {})
+
+    async def disconnect_connection(self, connection_id: int) -> dict:
+        """Disconnect a connected connection. Returns the connection with its State."""
+        return await self._post(f"/api/connections/{connection_id}/disconnect", {})
+
+    async def cancel_connecting(self, connection_id: int) -> dict:
+        """Stop a connection that is connecting. Returns the connection with its State."""
+        return await self._post(f"/api/connections/{connection_id}/cancel", {})
+
+    async def connect_all_read_only(self, excluded_market_ids: list[int] | None = None) -> dict:
+        """Settings -> Connections «Connect all (view only)». Returns {created, excludedMarketIds}."""
+        body: dict = {} if excluded_market_ids is None else {"excludedMarketIds": excluded_market_ids}
+        return await self._post("/api/connections/connect-all-read-only", body)
+
+    async def get_connection_settings(self, connection_id: int) -> dict:
+        """A connection card's non-secret settings: id, name, marketId, color, order, autoConnect, depthType,
+        proxyId, proxyName, useProxyForMarketData, syncOrderBookAndTape, state."""
+        return await self._get(f"/api/connections/{connection_id}/settings")
+
+    async def update_connection_settings(self, connection_id: int, **settings) -> dict:
+        """Change only the given card settings (camelCase names as get_connection_settings returns them, e.g.
+        name="Main", color="#FF0000", proxyId=0 for no proxy); no API keys. Returns the settings."""
+        return await self._put(f"/api/connections/{connection_id}/settings", settings)
+
+    async def get_proxies(self) -> dict:
+        """Settings -> Proxy: {"proxies": [{id, name, ip, port, isDefault}]}; never a login or a password."""
+        return await self._get("/api/proxies")
+
+    async def add_proxy(self, name: str, ip: str, port: str) -> dict:
+        """Add a proxy (port 1-65535); a login and a password are entered on the page. Returns the proxy."""
+        return await self._post("/api/proxies", {"name": name, "ip": ip, "port": port})
+
+    async def update_proxy(
+        self,
+        proxy_id: int,
+        name: str | None = None,
+        ip: str | None = None,
+        port: str | None = None,
+    ) -> dict:
+        """Change a user proxy (its login and password stay); give at least one. 400 for a built-in proxy."""
+        body: dict = {}
+        optional = {"name": name, "ip": ip, "port": port}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put(f"/api/proxies/{proxy_id}", body)
+
+    async def delete_proxy(self, proxy_id: int) -> dict:
+        """Delete a user proxy; connections that used it go without one. Returns {"id", "deleted": True}."""
+        return await self._delete(f"/api/proxies/{proxy_id}")
+
+    async def get_proxy_latency(self, connection_id: int) -> dict:
+        """Latency to the connection's venue without a proxy and through each proxy: connectionId, measurable,
+        results (proxyId None = no proxy, name, milliseconds, failure)."""
+        return await self._get(f"/api/connections/{connection_id}/proxy-latency")
+
+    # ---- Window bar, background, title bar, update (MC-1264) ----
+
+    async def get_window_bar_settings(self) -> dict:
+        """Settings -> Display «Window bar»: isDefault, topMenu, plusMenu, titleBarIcons, knownIds."""
+        return await self._get("/api/settings/window-bar")
+
+    async def update_window_bar_settings(
+        self,
+        top_menu: list | None = None,
+        plus_menu: list | None = None,
+        title_bar_icons: list | None = None,
+        reset: bool | None = None,
+    ) -> dict:
+        """Each list given replaces the saved one ({id, visible, name?, display?} items); reset=True alone restores the default bar."""
+        body: dict = {}
+        optional = {"topMenu": top_menu, "plusMenu": plus_menu, "titleBarIcons": title_bar_icons, "reset": reset}
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put("/api/settings/window-bar", body)
+
+    async def get_background_settings(self) -> dict:
+        """The workspace background picture: {imageSet, transparency}."""
+        return await self._get("/api/settings/background")
+
+    async def update_background_settings(self, transparency: int) -> dict:
+        """The Display page's transparency slider, 0-100. Returns {imageSet, transparency}."""
+        return await self._put("/api/settings/background", {"transparency": transparency})
+
+    async def remove_background_image(self) -> dict:
+        """The Display page's «Reset» of the background picture. Returns {removed, imageSet, transparency}."""
+        return await self._delete("/api/settings/background/image")
+
+    async def get_title_bar_settings(self) -> dict:
+        """{windowActivationSync, displayTimeZone (UTC offset in hours), newYearSnow}."""
+        return await self._get("/api/settings/title-bar")
+
+    async def update_title_bar_settings(
+        self,
+        window_activation_sync: bool | None = None,
+        display_time_zone: int | None = None,
+        new_year_snow: bool | None = None,
+    ) -> dict:
+        """Change the title-bar toggles (display_time_zone -12 to 12); give at least one."""
+        body: dict = {}
+        optional = {
+            "windowActivationSync": window_activation_sync,
+            "displayTimeZone": display_time_zone,
+            "newYearSnow": new_year_snow,
+        }
+        body.update({k: v for k, v in optional.items() if v is not None})  # only set fields are sent
+        return await self._put("/api/settings/title-bar", body)
+
+    async def get_update_status(self) -> dict:
+        """The update status: installedVersion, offeredVersion, status, progress (while Downloading)."""
+        return await self._get("/api/app/update")
+
     # ---- Signal Levels ----
 
     async def get_signal_levels(self, connection_id: int, ticker: str) -> dict:
@@ -496,6 +732,175 @@ class MetaScalpClient:
     async def remove_triggered_signal_levels(self) -> dict:
         """Remove all triggered signal levels."""
         return await self._delete("/api/signal-levels/triggered")
+
+    # ---- Density eat tasks (MC-1261) ----
+
+    async def get_density_tasks(
+        self, connection_id: int | None = None, ticker: str | None = None
+    ) -> dict:
+        """The «Density tasks» window's list: {count, tasks}. Optionally narrowed to a connection
+        and / or a ticker.
+
+        Each task: id, connectionId, ticker, densitySide (Buy|Sell), priceFrom, priceTo, densityPrice,
+        thresholdPercent, fireWhenPulled, action (Enter|Close|Reverse), direction (None|Buy|Sell),
+        sizeUsdt, maxSlippagePercent (None = no limit), baselineUsd, eatenPercent,
+        status (Waiting|Paused|Fired|Cancelled|Failed), reason (None|Manual|Restart|FeedInterrupted|
+        Pulled|LevelGone|OrderRejected|NoPosition), failureText, createDate (ISO 8601).
+        """
+        params = {"connectionId": connection_id, "ticker": ticker}
+        qs = urlencode({k: v for k, v in params.items() if v is not None})
+        return await self._get(f"/api/density-tasks?{qs}" if qs else "/api/density-tasks")
+
+    async def create_density_task(
+        self,
+        connection_id: int,
+        *,
+        ticker: str,
+        density_price: float,
+        density_side: str | None = None,
+        price_from: float | None = None,
+        price_to: float | None = None,
+        threshold_percent: int | None = None,
+        action: str | None = None,
+        direction: str | None = None,
+        size_usdt: float | None = None,
+        max_slippage_percent: float | None = None,
+        fire_when_pulled: bool | None = None,
+    ) -> dict:
+        """Create a density eat task as the order-book dialog does. REAL MONEY: the task places an
+        order by itself when the density is eaten (or pulled, with fire_when_pulled).
+
+        density_price must have live volume on its side now. density_side: Buy (bid density) | Sell
+        (ask density), None = from the best prices. price_from / price_to: the row (None = the density
+        price only). threshold_percent 1-100 (default 70). action: Enter (default) | Close | Reverse.
+        direction (Buy|Sell) and size_usdt (> 0): Enter only. max_slippage_percent 0-100 (None = no
+        limit; not for Close). Returns {status, task}. 400 with the dialog's text in "error" and an
+        English "reason"; 404 for an unknown connection.
+        """
+        body: dict = {"ticker": ticker, "densityPrice": density_price}
+        optional = {
+            "densitySide": density_side,
+            "priceFrom": price_from,
+            "priceTo": price_to,
+            "thresholdPercent": threshold_percent,
+            "action": action,
+            "direction": direction,
+            "sizeUsdt": size_usdt,
+            "maxSlippagePercent": max_slippage_percent,
+            "fireWhenPulled": fire_when_pulled,
+        }
+        body.update({k: v for k, v in optional.items() if v is not None})
+        return await self._post(f"/api/connections/{connection_id}/density-tasks", body)
+
+    async def pause_density_task(self, task_id: int) -> dict:
+        """Pause a Waiting task (any other status -> 400; unknown id -> 404). Returns {status, task}."""
+        return await self._post(f"/api/density-tasks/{task_id}/pause", {})
+
+    async def resume_density_task(self, task_id: int) -> dict:
+        """Resume a Paused task with a fresh baseline (any other status -> 400). REAL MONEY: the task
+        is armed again. Returns {status, task}."""
+        return await self._post(f"/api/density-tasks/{task_id}/resume", {})
+
+    async def delete_density_task(self, task_id: int) -> dict:
+        """Delete one task; returns {status, task: None}. Unknown id -> 404."""
+        return await self._delete(f"/api/density-tasks/{task_id}")
+
+    async def delete_density_tasks(self, inactive_only: bool = False) -> dict:
+        """Delete every task, or with inactive_only only the Fired, Cancelled (pulled) and Failed
+        ones. Returns {status, deleted}."""
+        return await self._delete(
+            "/api/density-tasks?inactiveOnly=true" if inactive_only else "/api/density-tasks"
+        )
+
+    async def get_density_task_templates(self) -> dict:
+        """The «Density task settings» templates: {count, templates}. «Default» (id -1, isDefault)
+        is virtual and read only. Each: id, name, isDefault, wholeRow, thresholdPercent, action,
+        direction, sizeMode (WorkingVolume|Fixed), sizeUsdt, maxSlippagePercent, fireWhenPulled,
+        hotkey, hotkeyEnabled (the hotkey is read only)."""
+        return await self._get("/api/density-task-templates")
+
+    @staticmethod
+    def _density_task_template_body(
+        name: str | None,
+        whole_row: bool | None,
+        threshold_percent: int | None,
+        action: str | None,
+        direction: str | None,
+        size_mode: str | None,
+        size_usdt: float | None,
+        max_slippage_percent: float | None,
+        clear_max_slippage: bool | None,
+        fire_when_pulled: bool | None,
+    ) -> dict:
+        fields = {
+            "name": name,
+            "wholeRow": whole_row,
+            "thresholdPercent": threshold_percent,
+            "action": action,
+            "direction": direction,
+            "sizeMode": size_mode,
+            "sizeUsdt": size_usdt,
+            "maxSlippagePercent": max_slippage_percent,
+            "clearMaxSlippage": clear_max_slippage,
+            "fireWhenPulled": fire_when_pulled,
+        }
+        return {k: v for k, v in fields.items() if v is not None}
+
+    async def create_density_task_template(
+        self,
+        name: str,
+        *,
+        whole_row: bool | None = None,
+        threshold_percent: int | None = None,
+        action: str | None = None,
+        direction: str | None = None,
+        size_mode: str | None = None,
+        size_usdt: float | None = None,
+        max_slippage_percent: float | None = None,
+        clear_max_slippage: bool | None = None,
+        fire_when_pulled: bool | None = None,
+    ) -> dict:
+        """Create a template; returns {status, template}. action: Enter|Close|Reverse; direction:
+        None|Buy|Sell; size_mode: WorkingVolume|Fixed (Fixed needs size_usdt > 0); threshold 1-100;
+        slippage 0-100. The hotkey is read only (no parameter). 400 with the window's text on an empty
+        or duplicate name or a value out of range."""
+        return await self._post(
+            "/api/density-task-templates",
+            self._density_task_template_body(
+                name, whole_row, threshold_percent, action, direction, size_mode, size_usdt,
+                max_slippage_percent, clear_max_slippage, fire_when_pulled,
+            ),
+        )
+
+    async def update_density_task_template(
+        self,
+        template_id: int,
+        *,
+        name: str | None = None,
+        whole_row: bool | None = None,
+        threshold_percent: int | None = None,
+        action: str | None = None,
+        direction: str | None = None,
+        size_mode: str | None = None,
+        size_usdt: float | None = None,
+        max_slippage_percent: float | None = None,
+        clear_max_slippage: bool | None = None,
+        fire_when_pulled: bool | None = None,
+    ) -> dict:
+        """Change only the given fields of a template; returns {status, template}.
+        clear_max_slippage=True removes the slippage limit (not together with max_slippage_percent).
+        -1 (Default) -> 400; unknown id -> 404."""
+        return await self._put(
+            f"/api/density-task-templates/{template_id}",
+            self._density_task_template_body(
+                name, whole_row, threshold_percent, action, direction, size_mode, size_usdt,
+                max_slippage_percent, clear_max_slippage, fire_when_pulled,
+            ),
+        )
+
+    async def delete_density_task_template(self, template_id: int) -> dict:
+        """Delete a template. -1 (Default) -> 400; unknown id -> 404."""
+        return await self._delete(f"/api/density-task-templates/{template_id}")
 
     # ---- Order Book Settings ----
 
@@ -611,7 +1016,9 @@ class MetaScalpClient:
         """Every row of Settings -> Chart (terminal-wide: one value for every chart) plus "allowed".
 
         Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
-        timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
+        timeFrames, showVolume, volumeHeight (15 / 25 / 30), volumeDisplayMode (None / Histogram / BuySell /
+        HistogramAndBuySell; None = showVolume false), volumeUnit (Currency / Lots), showTimeFrameCountdown,
+        showCandleParameters,
         showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
         showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
         magnetMode (Weak / Medium / Strong),
