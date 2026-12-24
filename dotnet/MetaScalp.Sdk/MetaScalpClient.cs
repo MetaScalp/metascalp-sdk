@@ -533,7 +533,7 @@ public class MetaScalpClient : IDisposable
 
     // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
-    /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetGeneralSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/general", ct);
 
@@ -557,7 +557,7 @@ public class MetaScalpClient : IDisposable
     public Task<JObject> UpdateRecordingSettingsAsync(object update, CancellationToken ct = default)
         => PutAsync<JObject>("/api/settings/recording", update, ct);
 
-    /// <summary>Settings -&gt; Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus "allowed".</summary>
+    /// <summary>Settings -&gt; Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks, IcebergDetected) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus "allowed".</summary>
     public Task<JObject> GetSoundSettingsAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/sounds", ct);
 
@@ -565,7 +565,7 @@ public class MetaScalpClient : IDisposable
     public Task<JObject> UpdateSoundSettingsAsync(object update, CancellationToken ct = default)
         => PutAsync<JObject>("/api/settings/sounds", update, ct);
 
-    /// <summary>Every hotkey action of the common, order book and chart pages with its key, or bound = false. Read only.</summary>
+    /// <summary>Every hotkey action of the common, order book and chart pages with its key, or bound = false, plus "settings" (mouseTradingMode, bestPriceLimitHotkeysFollowClosingMode). Read only.</summary>
     public Task<JObject> GetHotkeysAsync(CancellationToken ct = default)
         => GetAsync<JObject>("/api/settings/hotkeys", ct);
 
@@ -652,6 +652,58 @@ public class MetaScalpClient : IDisposable
     public Task<AggregatedOrderBookResponse> SetAggregatedOrderBookSourcesAsync(string externalId, AggregatedOrderBookSourcesRequest request,
         CancellationToken ct = default)
         => PutAsync<AggregatedOrderBookResponse>($"/api/ui/aggregated-order-books/{Uri.EscapeDataString(externalId)}/sources", request, ct);
+
+    // ---- Density eat tasks (MC-1261) ----
+
+    /// <summary>The «Density tasks» window's list, optionally narrowed to a connection and / or a ticker.</summary>
+    public Task<DensityTasksResponse> GetDensityTasksAsync(long? connectionId = null, string? ticker = null, CancellationToken ct = default)
+    {
+        var query = new List<string>();
+        if (connectionId != null) query.Add("connectionId=" + connectionId);
+        if (!string.IsNullOrEmpty(ticker)) query.Add("ticker=" + Uri.EscapeDataString(ticker));
+        return GetAsync<DensityTasksResponse>(query.Count == 0 ? "/api/density-tasks" : "/api/density-tasks?" + string.Join("&", query), ct);
+    }
+
+    /// <summary>
+    /// Creates a density eat task as the order-book dialog does. REAL MONEY: the task places an order by itself when the
+    /// density is eaten (or pulled, with FireWhenPulled). 400 with the dialog's text in "error" and an English "reason";
+    /// 404 for an unknown connection.
+    /// </summary>
+    public Task<DensityTaskResponse> CreateDensityTaskAsync(long connectionId, CreateDensityTaskRequest request, CancellationToken ct = default)
+        => PostAsync<DensityTaskResponse>($"/api/connections/{connectionId}/density-tasks", request, ct);
+
+    /// <summary>Pauses a Waiting task (any other status -&gt; 400; unknown id -&gt; 404).</summary>
+    public Task<DensityTaskResponse> PauseDensityTaskAsync(long taskId, CancellationToken ct = default)
+        => PostAsync<DensityTaskResponse>($"/api/density-tasks/{taskId}/pause", new { }, ct);
+
+    /// <summary>Resumes a Paused task with a fresh baseline (any other status -&gt; 400). REAL MONEY: the task is armed again.</summary>
+    public Task<DensityTaskResponse> ResumeDensityTaskAsync(long taskId, CancellationToken ct = default)
+        => PostAsync<DensityTaskResponse>($"/api/density-tasks/{taskId}/resume", new { }, ct);
+
+    /// <summary>Deletes one task (Task is null in the answer); unknown id -&gt; 404.</summary>
+    public Task<DensityTaskResponse> DeleteDensityTaskAsync(long taskId, CancellationToken ct = default)
+        => DeleteAsync<DensityTaskResponse>($"/api/density-tasks/{taskId}", ct);
+
+    /// <summary>Deletes every task, or with <paramref name="inactiveOnly"/> only the Fired, Cancelled (pulled) and Failed ones.</summary>
+    public Task<DeleteDensityTasksResponse> DeleteDensityTasksAsync(bool inactiveOnly = false, CancellationToken ct = default)
+        => DeleteAsync<DeleteDensityTasksResponse>(inactiveOnly ? "/api/density-tasks?inactiveOnly=true" : "/api/density-tasks", ct);
+
+    /// <summary>The «Density task settings» templates; «Default» (id -1) is virtual and read only.</summary>
+    public Task<DensityTaskTemplatesResponse> GetDensityTaskTemplatesAsync(CancellationToken ct = default)
+        => GetAsync<DensityTaskTemplatesResponse>("/api/density-task-templates", ct);
+
+    /// <summary>Creates a template (Name required). The hotkey is read only. 400 with the window's text on a bad value.</summary>
+    public Task<DensityTaskTemplateResponse> CreateDensityTaskTemplateAsync(DensityTaskTemplateRequest request, CancellationToken ct = default)
+        => PostAsync<DensityTaskTemplateResponse>("/api/density-task-templates", request, ct);
+
+    /// <summary>Changes only the non-null fields of a template. -1 (Default) -&gt; 400; unknown id -&gt; 404.</summary>
+    public Task<DensityTaskTemplateResponse> UpdateDensityTaskTemplateAsync(long templateId, DensityTaskTemplateRequest request,
+        CancellationToken ct = default)
+        => PutAsync<DensityTaskTemplateResponse>($"/api/density-task-templates/{templateId}", request, ct);
+
+    /// <summary>Deletes a template. -1 (Default) -&gt; 400; unknown id -&gt; 404.</summary>
+    public Task DeleteDensityTaskTemplateAsync(long templateId, CancellationToken ct = default)
+        => DeleteAsync<object>($"/api/density-task-templates/{templateId}", ct);
 
     // ---- HTTP Helpers ----
 

@@ -691,6 +691,175 @@ class MetaScalpClient:
         """Remove all triggered signal levels."""
         return await self._delete("/api/signal-levels/triggered")
 
+    # ---- Density eat tasks (MC-1261) ----
+
+    async def get_density_tasks(
+        self, connection_id: int | None = None, ticker: str | None = None
+    ) -> dict:
+        """The «Density tasks» window's list: {count, tasks}. Optionally narrowed to a connection
+        and / or a ticker.
+
+        Each task: id, connectionId, ticker, densitySide (Buy|Sell), priceFrom, priceTo, densityPrice,
+        thresholdPercent, fireWhenPulled, action (Enter|Close|Reverse), direction (None|Buy|Sell),
+        sizeUsdt, maxSlippagePercent (None = no limit), baselineUsd, eatenPercent,
+        status (Waiting|Paused|Fired|Cancelled|Failed), reason (None|Manual|Restart|FeedInterrupted|
+        Pulled|LevelGone|OrderRejected|NoPosition), failureText, createDate (ISO 8601).
+        """
+        params = {"connectionId": connection_id, "ticker": ticker}
+        qs = urlencode({k: v for k, v in params.items() if v is not None})
+        return await self._get(f"/api/density-tasks?{qs}" if qs else "/api/density-tasks")
+
+    async def create_density_task(
+        self,
+        connection_id: int,
+        *,
+        ticker: str,
+        density_price: float,
+        density_side: str | None = None,
+        price_from: float | None = None,
+        price_to: float | None = None,
+        threshold_percent: int | None = None,
+        action: str | None = None,
+        direction: str | None = None,
+        size_usdt: float | None = None,
+        max_slippage_percent: float | None = None,
+        fire_when_pulled: bool | None = None,
+    ) -> dict:
+        """Create a density eat task as the order-book dialog does. REAL MONEY: the task places an
+        order by itself when the density is eaten (or pulled, with fire_when_pulled).
+
+        density_price must have live volume on its side now. density_side: Buy (bid density) | Sell
+        (ask density), None = from the best prices. price_from / price_to: the row (None = the density
+        price only). threshold_percent 1-100 (default 70). action: Enter (default) | Close | Reverse.
+        direction (Buy|Sell) and size_usdt (> 0): Enter only. max_slippage_percent 0-100 (None = no
+        limit; not for Close). Returns {status, task}. 400 with the dialog's text in "error" and an
+        English "reason"; 404 for an unknown connection.
+        """
+        body: dict = {"ticker": ticker, "densityPrice": density_price}
+        optional = {
+            "densitySide": density_side,
+            "priceFrom": price_from,
+            "priceTo": price_to,
+            "thresholdPercent": threshold_percent,
+            "action": action,
+            "direction": direction,
+            "sizeUsdt": size_usdt,
+            "maxSlippagePercent": max_slippage_percent,
+            "fireWhenPulled": fire_when_pulled,
+        }
+        body.update({k: v for k, v in optional.items() if v is not None})
+        return await self._post(f"/api/connections/{connection_id}/density-tasks", body)
+
+    async def pause_density_task(self, task_id: int) -> dict:
+        """Pause a Waiting task (any other status -> 400; unknown id -> 404). Returns {status, task}."""
+        return await self._post(f"/api/density-tasks/{task_id}/pause", {})
+
+    async def resume_density_task(self, task_id: int) -> dict:
+        """Resume a Paused task with a fresh baseline (any other status -> 400). REAL MONEY: the task
+        is armed again. Returns {status, task}."""
+        return await self._post(f"/api/density-tasks/{task_id}/resume", {})
+
+    async def delete_density_task(self, task_id: int) -> dict:
+        """Delete one task; returns {status, task: None}. Unknown id -> 404."""
+        return await self._delete(f"/api/density-tasks/{task_id}")
+
+    async def delete_density_tasks(self, inactive_only: bool = False) -> dict:
+        """Delete every task, or with inactive_only only the Fired, Cancelled (pulled) and Failed
+        ones. Returns {status, deleted}."""
+        return await self._delete(
+            "/api/density-tasks?inactiveOnly=true" if inactive_only else "/api/density-tasks"
+        )
+
+    async def get_density_task_templates(self) -> dict:
+        """The «Density task settings» templates: {count, templates}. «Default» (id -1, isDefault)
+        is virtual and read only. Each: id, name, isDefault, wholeRow, thresholdPercent, action,
+        direction, sizeMode (WorkingVolume|Fixed), sizeUsdt, maxSlippagePercent, fireWhenPulled,
+        hotkey, hotkeyEnabled (the hotkey is read only)."""
+        return await self._get("/api/density-task-templates")
+
+    @staticmethod
+    def _density_task_template_body(
+        name: str | None,
+        whole_row: bool | None,
+        threshold_percent: int | None,
+        action: str | None,
+        direction: str | None,
+        size_mode: str | None,
+        size_usdt: float | None,
+        max_slippage_percent: float | None,
+        clear_max_slippage: bool | None,
+        fire_when_pulled: bool | None,
+    ) -> dict:
+        fields = {
+            "name": name,
+            "wholeRow": whole_row,
+            "thresholdPercent": threshold_percent,
+            "action": action,
+            "direction": direction,
+            "sizeMode": size_mode,
+            "sizeUsdt": size_usdt,
+            "maxSlippagePercent": max_slippage_percent,
+            "clearMaxSlippage": clear_max_slippage,
+            "fireWhenPulled": fire_when_pulled,
+        }
+        return {k: v for k, v in fields.items() if v is not None}
+
+    async def create_density_task_template(
+        self,
+        name: str,
+        *,
+        whole_row: bool | None = None,
+        threshold_percent: int | None = None,
+        action: str | None = None,
+        direction: str | None = None,
+        size_mode: str | None = None,
+        size_usdt: float | None = None,
+        max_slippage_percent: float | None = None,
+        clear_max_slippage: bool | None = None,
+        fire_when_pulled: bool | None = None,
+    ) -> dict:
+        """Create a template; returns {status, template}. action: Enter|Close|Reverse; direction:
+        None|Buy|Sell; size_mode: WorkingVolume|Fixed (Fixed needs size_usdt > 0); threshold 1-100;
+        slippage 0-100. The hotkey is read only (no parameter). 400 with the window's text on an empty
+        or duplicate name or a value out of range."""
+        return await self._post(
+            "/api/density-task-templates",
+            self._density_task_template_body(
+                name, whole_row, threshold_percent, action, direction, size_mode, size_usdt,
+                max_slippage_percent, clear_max_slippage, fire_when_pulled,
+            ),
+        )
+
+    async def update_density_task_template(
+        self,
+        template_id: int,
+        *,
+        name: str | None = None,
+        whole_row: bool | None = None,
+        threshold_percent: int | None = None,
+        action: str | None = None,
+        direction: str | None = None,
+        size_mode: str | None = None,
+        size_usdt: float | None = None,
+        max_slippage_percent: float | None = None,
+        clear_max_slippage: bool | None = None,
+        fire_when_pulled: bool | None = None,
+    ) -> dict:
+        """Change only the given fields of a template; returns {status, template}.
+        clear_max_slippage=True removes the slippage limit (not together with max_slippage_percent).
+        -1 (Default) -> 400; unknown id -> 404."""
+        return await self._put(
+            f"/api/density-task-templates/{template_id}",
+            self._density_task_template_body(
+                name, whole_row, threshold_percent, action, direction, size_mode, size_usdt,
+                max_slippage_percent, clear_max_slippage, fire_when_pulled,
+            ),
+        )
+
+    async def delete_density_task_template(self, template_id: int) -> dict:
+        """Delete a template. -1 (Default) -> 400; unknown id -> 404."""
+        return await self._delete(f"/api/density-task-templates/{template_id}")
+
     # ---- Order Book Settings ----
 
     async def get_orderbook_settings(self, connection_id: int, ticker: str) -> dict:
@@ -805,13 +974,16 @@ class MetaScalpClient:
         """Every row of Settings -> Chart (terminal-wide: one value for every chart) plus "allowed".
 
         Keys: openInterestDisplayMode (None / Histogram / Chart: the open-interest pane), defaultTimeFrame,
-        timeFrames, showVolume, volumeHeight (15 / 25 / 30), showTimeFrameCountdown, showCandleParameters,
+        timeFrames, showVolume, volumeHeight (15 / 25 / 30), volumeDisplayMode (None / Histogram / BuySell /
+        HistogramAndBuySell; None = showVolume false), volumeUnit (Currency / Lots), showTimeFrameCountdown,
+        showCandleParameters,
         showUserLevels, showSignalLevels, showTradesOnAllCharts, showOrdersOnAllCharts,
         showPercentFromCurrentPrice, clusterChartsEnabled (cluster charts on zoom), magnetEnabled,
         magnetMode (Weak / Medium / Strong),
         openChartFromOrderBook (SeparateWindow / Docked), chartOrderManagement (Off / On),
         confirmChartOrderActions, autoLevelFractalWidth (1-10), autoLevelHistoryDepth (100-5000),
-        autoLevelRenderedCap (1-100). "allowed" lists the names and limits each choice row takes.
+        autoLevelRenderedCap (1-100), hidePriceScaleOnNarrowCharts, narrowChartPriceScaleMaxWidthPx (50-2000,
+        default 184). "allowed" lists the names and limits each choice row takes.
         """
         return await self._get("/api/chart-settings")
 
@@ -831,7 +1003,7 @@ class MetaScalpClient:
     # ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
     async def get_general_settings(self) -> dict:
-        """Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only.
+        """Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only.
 
         Rows as the page shows them plus "allowed".
         """
@@ -873,7 +1045,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/recording", rows)
 
     async def get_sound_settings(self) -> dict:
-        """Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name.
+        """Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks, IcebergDetected) allowRepeat, duration (1-60 s) and a built-in sound name.
 
         Rows as the page shows them plus "allowed".
         """
@@ -887,7 +1059,7 @@ class MetaScalpClient:
         return await self._put("/api/settings/sounds", rows)
 
     async def get_hotkeys(self) -> dict:
-        """Every hotkey action of the common, order book and chart pages with its key, or bound=False. Read only."""
+        """Every hotkey action of the common, order book and chart pages with its key, or bound=False, plus "settings" (mouseTradingMode, bestPriceLimitHotkeysFollowClosingMode). Read only."""
         return await self._get("/api/settings/hotkeys")
 
     # ---- Arbitrage / TWAP screener tables, merged screener table (MC-1130, read only) ----

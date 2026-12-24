@@ -667,6 +667,28 @@ export interface OrderBookSettings {
 
     // General
     soundNotification?: boolean;
+
+    // Iceberg orders (MC-1259)
+    findIcebergOrders?: boolean;
+    /** Visible size to watch, base asset, >= 0. */
+    icebergVisibleAmount?: number;
+    /** Visible size to watch, USD, >= 0. */
+    icebergVisibleAmountUsd?: number;
+    /** Amount factor, >= 0.01. */
+    icebergAmountFactor?: number;
+    notificationIcebergDetected?: boolean;
+
+    // Widths in pixels (MC-1259): 0 = not set (the book's own width); a negative width -> 400
+    limitOrdersZoneWidth?: number;
+    rightMarginWidth?: number;
+    ticksPanelWidth?: number;
+    clustersPanelWidth?: number;
+    clusterColumnWidth?: number;
+
+    // Digit grouping (MC-1259)
+    groupLadderDigits?: boolean;
+    groupTicksDigits?: boolean;
+    groupClusterDigits?: boolean;
 }
 
 export interface OrderBookSettingsResponse {
@@ -786,6 +808,10 @@ export interface ChartSettings {
   showVolume: boolean;
   /** Volume pane height: 15 (small), 25 (medium) or 30 (large). */
   volumeHeight: number;
+  /** «Отображение объёмов»: None (no volume pane, the same as `showVolume` = false), Histogram (default), BuySell (buys up and sells down from zero) or HistogramAndBuySell (both as two panes). */
+  volumeDisplayMode: string;
+  /** «Объёмы в»: Currency (money, default) or Lots (the instrument's own size: MOEX lots, coins or contracts on crypto). */
+  volumeUnit: string;
   /** Time left until the candle closes. */
   showTimeFrameCountdown: boolean;
   /** Candle parameters (open, high, low, close) on hover. */
@@ -816,6 +842,10 @@ export interface ChartSettings {
   autoLevelHistoryDepth: number;
   /** Automatic levels: levels drawn per side, 1-100. */
   autoLevelRenderedCap: number;
+  /** Hide the price scale on charts narrower than `narrowChartPriceScaleMaxWidthPx` (MC-1259). */
+  hidePriceScaleOnNarrowCharts: boolean;
+  /** The width below which the price scale is hidden, 50-2000 px (default 184). */
+  narrowChartPriceScaleMaxWidthPx: number;
 }
 
 export interface ChartSettingsRange {
@@ -828,12 +858,15 @@ export interface ChartSettingsAllowed {
   openInterestDisplayMode: string[];
   timeFrames: string[];
   volumeHeight: number[];
+  volumeDisplayMode: string[];
+  volumeUnit: string[];
   magnetMode: string[];
   openChartFromOrderBook: string[];
   chartOrderManagement: string[];
   autoLevelFractalWidth: ChartSettingsRange;
   autoLevelHistoryDepth: ChartSettingsRange;
   autoLevelRenderedCap: ChartSettingsRange;
+  narrowChartPriceScaleMaxWidthPx: ChartSettingsRange;
 }
 
 /** Response from `MetaScalpClient.getChartSettings` / `updateChartSettings`. */
@@ -1221,6 +1254,10 @@ export interface SocketEventMap {
   liquidations_snapshot: LiquidationsSnapshotData;
   liquidations_update: LiquidationsUpdateData;
   liquidations_metadata: LiquidationsMetadataData;
+  density_tasks_subscribed: Record<string, never>;
+  density_tasks_unsubscribed: Record<string, never>;
+  density_tasks_snapshot: DensityTasksResponse;
+  density_tasks_update: DensityTasksResponse;
   error: { error: string };
   connected: void;
   disconnected: void;
@@ -1243,7 +1280,16 @@ export interface HotkeysResponse {
   common: HotkeyBinding[];
   orderBook: HotkeyBinding[];
   chart: HotkeyBinding[];
+  /** The Hotkeys page's own rows, read only (MC-1259). */
+  settings: HotkeysPageSettings;
   writable: false;
+}
+
+export interface HotkeysPageSettings {
+  /** One of `allowed.mouseTradingMode` (default `LmbBuyRmbSell`). */
+  mouseTradingMode: string;
+  bestPriceLimitHotkeysFollowClosingMode: boolean;
+  allowed: { mouseTradingMode: string[] };
 }
 
 // ---- Aggregated order book (MC-1128) ----
@@ -1277,6 +1323,134 @@ export interface AggregatedOrderBookResponse {
   sourceConnectionIds: number[];
   /** Set when the book was added but a later step did not land in time. */
   warning?: string;
+}
+
+// ---- Density eat tasks (MC-1261) ----
+
+/**
+ * One row of the «Density tasks» window: a task that places an order by itself (REAL MONEY) when the density at
+ * `densityPrice` is eaten by `thresholdPercent` (or pulled, with `fireWhenPulled`).
+ */
+export interface DensityTaskInfo {
+  id: number;
+  connectionId: number;
+  ticker: string;
+  /** Buy = a bid density, Sell = an ask density. */
+  densitySide: 'Buy' | 'Sell';
+  priceFrom: number;
+  priceTo: number;
+  densityPrice: number;
+  thresholdPercent: number;
+  fireWhenPulled: boolean;
+  action: 'Enter' | 'Close' | 'Reverse';
+  direction: 'None' | 'Buy' | 'Sell';
+  sizeUsdt: number;
+  /** null = no limit. */
+  maxSlippagePercent: number | null;
+  baselineUsd: number;
+  eatenPercent: number;
+  status: 'Waiting' | 'Paused' | 'Fired' | 'Cancelled' | 'Failed';
+  reason: 'None' | 'Manual' | 'Restart' | 'FeedInterrupted' | 'Pulled' | 'LevelGone' | 'OrderRejected' | 'NoPosition';
+  failureText: string | null;
+  /** ISO-8601. */
+  createDate: string;
+}
+
+/** GET /api/density-tasks, and the data of the density_tasks_snapshot / density_tasks_update WebSocket messages (the whole list). */
+export interface DensityTasksResponse {
+  count: number;
+  tasks: DensityTaskInfo[];
+}
+
+export interface GetDensityTasksOptions {
+  connectionId?: number;
+  ticker?: string;
+}
+
+/** POST /api/connections/{connectionId}/density-tasks. Unknown fields -> 400. */
+export interface CreateDensityTaskRequest {
+  ticker: string;
+  /** > 0; the price level must have live volume on its side now. */
+  densityPrice: number;
+  /** Buy = bid density, Sell = ask density; omitted = from the best prices. */
+  densitySide?: 'Buy' | 'Sell';
+  /** The row; omitted = the density price only. */
+  priceFrom?: number;
+  priceTo?: number;
+  /** 1..100, default 70. */
+  thresholdPercent?: number;
+  /** Default Enter. */
+  action?: 'Enter' | 'Close' | 'Reverse';
+  /** Enter only (required for Enter). */
+  direction?: 'Buy' | 'Sell';
+  /** Enter only (required for Enter), > 0. */
+  sizeUsdt?: number;
+  /** 0..100, omitted = no limit; not for Close. */
+  maxSlippagePercent?: number;
+  /** Fire when the density is pulled instead of eaten. Default false. */
+  fireWhenPulled?: boolean;
+}
+
+export interface DensityTaskResponse {
+  status: string;
+  /** null after a delete. */
+  task: DensityTaskInfo | null;
+}
+
+export interface DeleteDensityTasksResponse {
+  status: string;
+  deleted: number;
+}
+
+/** A template of the «Density task settings» window; «Default» (id -1, isDefault) is virtual and read only. */
+export interface DensityTaskTemplateInfo {
+  id: number;
+  name: string;
+  isDefault: boolean;
+  wholeRow: boolean;
+  thresholdPercent: number;
+  action: 'Enter' | 'Close' | 'Reverse';
+  direction: 'None' | 'Buy' | 'Sell';
+  sizeMode: 'WorkingVolume' | 'Fixed';
+  sizeUsdt: number;
+  /** null = no limit. */
+  maxSlippagePercent: number | null;
+  fireWhenPulled: boolean;
+  /** Read only over the API. */
+  hotkey: string | null;
+  /** Read only over the API. */
+  hotkeyEnabled: boolean;
+}
+
+export interface DensityTaskTemplatesResponse {
+  count: number;
+  templates: DensityTaskTemplateInfo[];
+}
+
+/**
+ * POST / PUT /api/density-task-templates: `name` is required on create; a PUT changes only the given fields.
+ * The hotkey is read only: there is no hotkey field (a body naming `hotkey` / `hotkeyEnabled` is refused with 400).
+ */
+export interface DensityTaskTemplateRequest {
+  name?: string;
+  wholeRow?: boolean;
+  /** 1..100. */
+  thresholdPercent?: number;
+  action?: 'Enter' | 'Close' | 'Reverse';
+  direction?: 'None' | 'Buy' | 'Sell';
+  sizeMode?: 'WorkingVolume' | 'Fixed';
+  /** > 0 with sizeMode Fixed. */
+  sizeUsdt?: number;
+  /** 0..100. */
+  maxSlippagePercent?: number;
+  /** true = remove the slippage limit; not together with maxSlippagePercent. */
+  clearMaxSlippage?: boolean;
+  fireWhenPulled?: boolean;
+}
+
+export interface DensityTaskTemplateResponse {
+  status: string;
+  template: DensityTaskTemplateInfo;
 }
 
 // ---- MC-1264: workspace layouts, tabs, windows, docking, connections, proxies, app settings ----

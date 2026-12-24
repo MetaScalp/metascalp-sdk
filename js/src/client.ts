@@ -86,6 +86,14 @@ import type {
   OpenAggregatedOrderBookRequest,
   AggregatedOrderBookSourcesRequest,
   AggregatedOrderBookResponse,
+  DensityTasksResponse,
+  GetDensityTasksOptions,
+  CreateDensityTaskRequest,
+  DensityTaskResponse,
+  DeleteDensityTasksResponse,
+  DensityTaskTemplatesResponse,
+  DensityTaskTemplateRequest,
+  DensityTaskTemplateResponse,
 } from './types';
 
 const HTTP_PORT_START = 17845;
@@ -649,7 +657,7 @@ export class MetaScalpClient {
 
   // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
-  /** Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally; allowShortOnSpotMarket is read only. Rows as the page shows them plus `allowed`. */
+  /** Settings -> General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only. Rows as the page shows them plus `allowed`. */
   async getGeneralSettings(): Promise<SettingsPageResponse> {
     return this.get('/api/settings/general');
   }
@@ -679,7 +687,7 @@ export class MetaScalpClient {
     return this.put('/api/settings/recording', update);
   }
 
-  /** Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus `allowed`. */
+  /** Settings -> Sound notifications: per event (Trade, SignalLevel, LargeAmount1, LargeAmount2, LargeAmountTicks, IcebergDetected) allowRepeat, duration (1-60 s) and a built-in sound name. Rows as the page shows them plus `allowed`. */
   async getSoundSettings(): Promise<SettingsPageResponse> {
     return this.get('/api/settings/sounds');
   }
@@ -689,7 +697,7 @@ export class MetaScalpClient {
     return this.put('/api/settings/sounds', update);
   }
 
-  /** Every hotkey action of the common, order book and chart pages with its key, or `bound: false`. Read only. */
+  /** Every hotkey action of the common, order book and chart pages with its key, or `bound: false`, plus `settings` (mouseTradingMode, bestPriceLimitHotkeysFollowClosingMode). Read only. */
   async getHotkeys(): Promise<HotkeysResponse> {
     return this.get('/api/settings/hotkeys');
   }
@@ -780,6 +788,66 @@ export class MetaScalpClient {
     request: AggregatedOrderBookSourcesRequest,
   ): Promise<AggregatedOrderBookResponse> {
     return this.put(`/api/ui/aggregated-order-books/${encodeURIComponent(externalId)}/sources`, request);
+  }
+
+  // ---- Density eat tasks (MC-1261) ----
+
+  /** The «Density tasks» window's list, optionally narrowed to a connection and / or a ticker. */
+  async getDensityTasks(options: GetDensityTasksOptions = {}): Promise<DensityTasksResponse> {
+    const params = new URLSearchParams();
+    if (options.connectionId !== undefined) params.set('connectionId', String(options.connectionId));
+    if (options.ticker) params.set('ticker', options.ticker);
+    const qs = params.toString();
+    return this.get(`/api/density-tasks${qs ? `?${qs}` : ''}`);
+  }
+
+  /**
+   * Creates a density eat task as the order-book dialog does. REAL MONEY: the task places an order by itself when the
+   * density is eaten (or pulled, with fireWhenPulled). 400 with the dialog's text in `error` (English in `reason`);
+   * 404 for an unknown connection.
+   */
+  async createDensityTask(connectionId: number, request: CreateDensityTaskRequest): Promise<DensityTaskResponse> {
+    return this.post(`/api/connections/${connectionId}/density-tasks`, request);
+  }
+
+  /** Pauses a Waiting task (any other status -> 400; unknown id -> 404). */
+  async pauseDensityTask(taskId: number): Promise<DensityTaskResponse> {
+    return this.post(`/api/density-tasks/${taskId}/pause`, {});
+  }
+
+  /** Resumes a Paused task with a fresh baseline (any other status -> 400). REAL MONEY: the task is armed again. */
+  async resumeDensityTask(taskId: number): Promise<DensityTaskResponse> {
+    return this.post(`/api/density-tasks/${taskId}/resume`, {});
+  }
+
+  /** Deletes one task (`task` is null in the answer); unknown id -> 404. */
+  async deleteDensityTask(taskId: number): Promise<DensityTaskResponse> {
+    return this.delete(`/api/density-tasks/${taskId}`);
+  }
+
+  /** Deletes every task, or with `inactiveOnly` only the Fired, Cancelled (pulled) and Failed ones. */
+  async deleteDensityTasks(inactiveOnly = false): Promise<DeleteDensityTasksResponse> {
+    return this.delete(inactiveOnly ? '/api/density-tasks?inactiveOnly=true' : '/api/density-tasks');
+  }
+
+  /** The «Density task settings» templates, the virtual read-only «Default» (id -1) first. */
+  async getDensityTaskTemplates(): Promise<DensityTaskTemplatesResponse> {
+    return this.get('/api/density-task-templates');
+  }
+
+  /** Creates a template (`name` required). The hotkey is read only. 400 with the window's text on a bad value. */
+  async createDensityTaskTemplate(request: DensityTaskTemplateRequest & { name: string }): Promise<DensityTaskTemplateResponse> {
+    return this.post('/api/density-task-templates', request);
+  }
+
+  /** Changes only the given fields of a template. -1 (Default) -> 400; unknown id -> 404. */
+  async updateDensityTaskTemplate(templateId: number, request: DensityTaskTemplateRequest): Promise<DensityTaskTemplateResponse> {
+    return this.put(`/api/density-task-templates/${templateId}`, request);
+  }
+
+  /** Deletes a template. -1 (Default) -> 400; unknown id -> 404. */
+  async deleteDensityTaskTemplate(templateId: number): Promise<{ status: string }> {
+    return this.delete(`/api/density-task-templates/${templateId}`);
   }
 
   // ---- HTTP helpers ----
