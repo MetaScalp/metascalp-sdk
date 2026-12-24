@@ -1986,9 +1986,9 @@ Content-Type: application/json
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `linkNumber` | integer | yes | Binding-group id: `1` = active window, `2`–`500` = a user link, `9999` = cancel link. Must be positive. |
+| `linkNumber` | integer | yes | Binding-group id: `1` = active window, `2`–`500` = a user link, `9999` = cancel link. Must be positive. The screen shows one less for a user link: `5` is «Link 004». |
 
-Persisted immediately via the binding bus (a DB-backed write — no UI thread is used). The stored link changes at once; a panel already on screen may not fully re-wire its live link until it is reloaded. Affects only the addressed document.
+An open order book or chart takes the number through its own link menu (since MET-2848): it shows the number and follows its group at once. As after a pick in that menu, it takes the ticker of the group's order book that was created first (the first chart, when the group has no order book). The document itself counts too: when it is the first one, it keeps its own ticker, and the group moves together from the next ticker change. A document that has not loaded yet gets the link when it loads. Changes the link of only the addressed document.
 
 **Response `200 OK`:**
 ```json
@@ -2003,6 +2003,7 @@ Persisted immediately via the binding bus (a DB-backed write — no UI thread is
 | Missing `linkNumber` | `400` | `Request body must set 'linkNumber'.` |
 | `linkNumber` outside 1-500 and not 9999 (9999 removes the document's link, as the link menu's cancel item does) | `400` | `linkNumber must be a binding-group id 1-500, or 9999 to cancel the link.` |
 | Unknown document | `404` | `Document {externalId} not found` |
+| The open document did not take the number (it keeps its link) | `400` | `Document {externalId} did not take link number {linkNumber}; it keeps its link` |
 
 #### Re-ticker a Panel
 
