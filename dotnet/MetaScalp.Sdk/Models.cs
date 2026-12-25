@@ -768,6 +768,8 @@ public class CandleUpdateData : Candle
     public string TimeFrame { get; set; } = "";
     /// <summary>true on a candle whose time is over.</summary>
     public bool Closed { get; set; }
+    /// <summary>true on a candle that was already running when the live data started: it can miss trades, its volume can be too low.</summary>
+    public bool Partial { get; set; }
 }
 
 /// <summary>Response of <c>GetTickerStatsAsync</c>; both values null (with Reason) when the venue sent none in time.</summary>

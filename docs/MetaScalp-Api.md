@@ -2070,6 +2070,7 @@ DELETE http://127.0.0.1:{port}/api/connections/{ConnectionId}/annotations?Ticker
 | Missing `Ticker` query | `400` | `Query parameter 'Ticker' is required` |
 | Unknown ticker or price increment ≤ 0 | `400` | `Ticker '{ticker}' not found on connection {connectionId}` |
 | Empty / wrong-shape POST body | `400` | `Request body must be a {type} annotation.` |
+| A field of the type is missing in a `POST` body or a `PUT` item (all are required; nothing is stored or replaced) | `400` | `Field 'y2' is required in the request body.` |
 | Non-numeric index | `400` | `Invalid annotation index` |
 | Index out of range | `404` | `{Type} annotation index {index} not found` |
 | Unknown connection | `404` | `Connection {id} not found` |
@@ -2561,6 +2562,11 @@ Content-Type: application/json
 | `windowType` | string | yes | One of the types above. |
 
 **Response `200 OK`:** `{ windowType, windowId, closed, outcome }`.
+
+With "Show confirmation popup when closing windows, tabs and updating the terminal" on, a `workspace`,
+`lightWorkspace` or `watchlist` window asks the user first and the call waits for the answer. "Yes" →
+`closed: true`; "No" → `closed: false`, `outcome: 3`, and the window stays open. Another close of the same
+window while the question is on screen answers `closed: false` at once.
 
 > **The main workspace can never be closed through the API** — it would quit the terminal. A `windowId`
 > that resolves to the main workspace → `400 The main workspace cannot be closed through the API.`
@@ -4013,7 +4019,7 @@ All messages (inbound and outbound) are JSON with this envelope:
 | `index_price_unsubscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Stop receiving index price updates for that ticker. Idempotent. |
 | `funding_subscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Subscribe to funding rate updates for a specific ticker. No initial snapshot — only live updates. Not all exchanges or markets emit funding events. Connection must be active. Idempotent. |
 | `funding_unsubscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Stop receiving funding updates for that ticker. Idempotent. |
-| `candle_subscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }` | Subscribe to the forming price candle of one ticker and timeframe (`S1` … `D1`, `1s` … `1d` or seconds). The current candle is sent once the history is read, then the candle on every change. The candle running when you subscribe can miss trades made before the live data started, as on a chart window: read `GET /api/connections/{connectionId}/candles` after it closes for the venue’s final values. Idempotent. |
+| `candle_subscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }` | Subscribe to the forming price candle of one ticker and timeframe (`S1` … `D1`, `1s` … `1d` or seconds). The current candle is sent once the history is read, then the candle on every change. The candle running when you subscribe can miss trades made before the live data started, as on a chart window; it comes with `partial: true`: read `GET /api/connections/{connectionId}/candles` after it closes for the venue’s final values. Idempotent. |
 | `candle_unsubscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }` | Stop receiving that candle; `ticker` and `timeFrame` are required. |
 | `ticker_stats_subscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Subscribe to the 24h change % and volume (the watchlist's values), sent when the venue sends a change; a later subscriber gets the known values at once. Give the ticker name as the tickers route gives it. Idempotent. |
 | `ticker_stats_unsubscribe` | `{ "connectionId": 123, "ticker": "BTCUSDT" }` | Stop receiving them. Idempotent. |
@@ -4421,12 +4427,13 @@ These are pushed automatically after subscribing. You only receive updates for c
     "low": 64990.0,
     "close": 65100.0,
     "volume": 1250340.5,
-    "closed": false
+    "closed": false,
+    "partial": true
   }
 }
 ```
 
-`time` is the candle's start (UTC), `volume` is in the quote currency. A closed candle is sent once more with `closed: true` when the next one starts, and again if the venue corrects it.
+`time` is the candle's start (UTC), `volume` is in the quote currency. A closed candle is sent with `closed: true`, and again only if a late trade or the venue changes it. `partial: true` marks a candle that was already running when the live data started: it can miss trades, so its volume can be too low.
 
 **Ticker stats update** — the 24h values of `ticker_stats_subscribe`:
 

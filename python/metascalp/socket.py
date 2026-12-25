@@ -226,7 +226,8 @@ class MetaScalpSocket:
 
         The current candle arrives once the history is read, then the candle on every change.
 
-        Event: 'candle_update' (connectionId, ticker, timeFrame, time, open, high, low, close, volume, closed)
+        Event: 'candle_update' (connectionId, ticker, timeFrame, time, open, high, low, close, volume, closed, partial).
+        partial is True on a candle that was already running when the live data started: it can miss trades.
         """
         self._send("candle_subscribe", {"connectionId": connection_id, "ticker": ticker, "timeFrame": time_frame})
 
