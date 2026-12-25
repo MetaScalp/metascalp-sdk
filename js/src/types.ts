@@ -557,8 +557,10 @@ export interface CandleUpdateData extends Candle {
   connectionId: number;
   ticker: string;
   timeFrame: string;
-  /** true on a candle whose time is over (sent again when the next one starts, or when the venue corrects it). */
+  /** true on a candle whose time is over (sent again only when a late trade or the venue changes it). */
   closed: boolean;
+  /** true on a candle that was already running when the live data started: it can miss trades, its volume can be too low. */
+  partial: boolean;
 }
 
 /** Response from `MetaScalpClient.getTickerStats`; both values null (with `reason`) when the venue sent none in time. */

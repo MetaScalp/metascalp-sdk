@@ -3019,7 +3019,9 @@
         are converted to the chart's axis units per <code>(connectionId, ticker)</code> before storage, so
         the shape lands at the price you sent.</p>
         <p><strong>Errors:</strong> unknown <code>{type}</code> &rarr; <code>400 Unknown annotation type
-        '{type}'. Allowed values: lines, horizontal-lines, horizontal-rays, rays.</code>; invalid connection id
+        '{type}'. Allowed values: lines, horizontal-lines, horizontal-rays, rays.</code>; an item without one of
+        its type's fields &rarr; <code>400 Field 'y2' is required in the request body.</code> and nothing is
+        replaced; invalid connection id
         &rarr; <code>400</code>; unknown connection &rarr; <code>404</code>; missing <code>Ticker</code>
         &rarr; <code>400</code>; unknown ticker or <code>PriceIncrement &le; 0</code> &rarr;
         <code>400 Ticker '{ticker}' not found on connection {connectionId}</code>.</p>
@@ -3079,7 +3081,8 @@
         current list, append, replace the whole list) &mdash; the list is never cached across requests. The
         appended item lands at the last index.</p>
         <p><strong>Errors:</strong> unknown <code>{type}</code> &rarr; <code>400</code>; empty / wrong-shape
-        body &rarr; <code>400 Request body must be a {type} annotation.</code>; invalid connection id
+        body &rarr; <code>400 Request body must be a {type} annotation.</code>; a missing field of the type
+        (all of them are required) &rarr; <code>400 Field 'y2' is required in the request body.</code>; invalid connection id
         &rarr; <code>400</code>; unknown connection &rarr; <code>404</code>; missing <code>Ticker</code>
         &rarr; <code>400</code>; unknown ticker or <code>PriceIncrement &le; 0</code> &rarr;
         <code>400 Ticker '{ticker}' not found on connection {connectionId}</code>.</p>
@@ -5507,6 +5510,10 @@
           <tr><td><code>windowType</code></td><td>string</td><td>yes</td><td>One of: <code>workspace</code>, <code>lightWorkspace</code>, <code>chart</code>, <code>tradingViewChart</code>, <code>watchlist</code>, <code>screener</code>, <code>lineNotifications</code>, <code>finres</code>, <code>userTrades</code>, <code>listing</code>, <code>positions</code>, <code>orders</code>, <code>densityTasks</code>, <code>timeAndSales</code>, <code>densityMap</code>, <code>liquidations</code>, <code>largeTrades</code>, <code>arbitrageScreener</code>, <code>twapScreener</code>, <code>messenger</code> (the last ten since MC-1127).</td></tr>
         </table>
         <p>Response <code>{ windowType, windowId, closed, outcome }</code>.</p>
+        <p>With &laquo;Show confirmation popup when closing windows, tabs and updating the terminal&raquo; on, a <code>workspace</code>,
+        <code>lightWorkspace</code> or <code>watchlist</code> window asks the user first and the call waits for the answer.
+        &laquo;Yes&raquo; &rarr; <code>closed: true</code>; &laquo;No&raquo; &rarr; <code>closed: false</code>, <code>outcome: 3</code>, and the window
+        stays open. Another close of the same window while the question is on screen answers <code>closed: false</code> at once.</p>
         <p><strong>The main workspace can never be closed through the API</strong> &mdash; it would quit the
         terminal. A <code>windowId</code> that resolves to the main workspace &rarr; <code>400 The main workspace
         cannot be closed through the API.</code> (+ supported list).</p>
@@ -6186,7 +6193,7 @@
           <tr><td><code>funding_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving funding updates for that ticker. Idempotent.</td></tr>
           <tr><td><code>open_interest_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Subscribe to open interest (base coin) &mdash; derivative venues with open interest; any other market gets <code>error</code> with the reason. The terminal polls the exchange every 5 s (4 s on Binance and MEXC) while at least one subscriber (chart or API) exists. Idempotent.</td></tr>
           <tr><td><code>open_interest_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving open interest for that ticker; the poll stops with its last subscriber. Idempotent.</td></tr>
-          <tr><td><code>candle_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }</code></td><td>Subscribe to the forming price candle of one ticker and timeframe (<code>S1</code> &hellip; <code>D1</code>, <code>1s</code> &hellip; <code>1d</code> or seconds). The current candle is sent once the history is read, then the candle on every change. The candle running when you subscribe can miss trades made before the live data started, as on a chart window: read <code>GET /api/connections/{connectionId}/candles</code> after it closes for the venue&rsquo;s final values. Idempotent. (MC-1262)</td></tr>
+          <tr><td><code>candle_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }</code></td><td>Subscribe to the forming price candle of one ticker and timeframe (<code>S1</code> &hellip; <code>D1</code>, <code>1s</code> &hellip; <code>1d</code> or seconds). The current candle is sent once the history is read, then the candle on every change. The candle running when you subscribe can miss trades made before the live data started, as on a chart window; it comes with <code>partial: true</code>: read <code>GET /api/connections/{connectionId}/candles</code> after it closes for the venue&rsquo;s final values. Idempotent. (MC-1262)</td></tr>
           <tr><td><code>candle_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT", "timeFrame": "M5" }</code></td><td>Stop receiving that candle. <code>ticker</code> and <code>timeFrame</code> are required.</td></tr>
           <tr><td><code>ticker_stats_subscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Subscribe to the 24h change % and 24h volume (the watchlist's values), sent when the venue sends a change; a later subscriber gets the known values at once. Give the ticker name as the tickers route gives it. Idempotent. (MC-1262)</td></tr>
           <tr><td><code>ticker_stats_unsubscribe</code></td><td><code>{ "connectionId": 123, "ticker": "BTCUSDT" }</code></td><td>Stop receiving them. Idempotent.</td></tr>
@@ -6234,7 +6241,7 @@
           <tr><td><code>index_price_update</code></td><td>Index price changed (futures only)</td><td><code>connectionId</code>, <code>ticker</code>, <code>indexPrice</code></td></tr>
           <tr><td><code>funding_update</code></td><td>Funding rate / time changed (perpetual futures only)</td><td><code>connectionId</code>, <code>ticker</code>, <code>fundingRate</code>, <code>fundingTime</code> (ISO 8601)</td></tr>
           <tr><td><code>open_interest_update</code></td><td>Every open-interest poll value (about every 5 s, 4 s on Binance and MEXC; derivative venues with open interest)</td><td><code>connectionId</code>, <code>ticker</code>, <code>openInterest</code> (base coin), <code>time</code> (exchange timestamp, ISO 8601), <code>unit</code> (<code>"base"</code>)</td></tr>
-          <tr><td><code>candle_update</code></td><td>The subscribed candle changed (a trade); a closed candle is sent once more when the next one starts, and again if the venue corrects it</td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code>, <code>time</code> (candle start, ISO 8601), <code>open</code>, <code>high</code>, <code>low</code>, <code>close</code>, <code>volume</code> (quote currency), <code>closed</code></td></tr>
+          <tr><td><code>candle_update</code></td><td>The subscribed candle changed (a trade); a closed candle is sent with <code>closed: true</code>, and again only if a late trade or the venue changes it</td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code>, <code>time</code> (candle start, ISO 8601), <code>open</code>, <code>high</code>, <code>low</code>, <code>close</code>, <code>volume</code> (quote currency), <code>closed</code>, <code>partial</code> (true: the candle was already running when the live data started, so it can miss trades)</td></tr>
           <tr><td><code>ticker_stats_update</code></td><td>24h values changed</td><td><code>connectionId</code>, <code>ticker</code>, <code>priceChangePercent24h</code>, <code>volumeUsdt24h</code></td></tr>
         </table>
         <p style="font-size:13px;color:var(--text-muted);margin:12px 0 8px;"><strong>Trade aggregation:</strong> <code>trade_update</code> entries are aggregated server-side using the order book's <code>AddingTicksForAPeriod</code> setting (same value that drives the UI ticks section, default <code>200</code> ms; per-(connection, ticker)). Consecutive same-side trades within the window are merged into one entry &mdash; <code>size</code> is summed, <code>price</code> and <code>time</code> track the latest merged trade. A new entry is emitted when the side changes or the window expires. Each entry also carries <code>highPrice</code> and <code>lowPrice</code> &mdash; the highest and lowest price among the trades merged into that entry (the range the price travelled inside the tick), while <code>price</code> stays the latest merged trade. With <code>AddingTicksForAPeriod = 0</code> aggregation is disabled and every entry has <code>highPrice == lowPrice == price</code>. Changes are picked up live by active subscriptions.</p>
@@ -6547,7 +6554,7 @@
 { "Type": "candle_subscribe", "Data": { "connectionId": 1, "ticker": "BTCUSDT", "timeFrame": "M5" } }
 
 <span style="color:var(--text-muted);">// Candle pushed by server on every change</span>
-{ "Type": "candle_update", "Data": { "connectionId": 1, "ticker": "BTCUSDT", "timeFrame": "M5", "time": "2026-12-22T10:00:00+00:00", "open": 65000.0, "high": 65120.5, "low": 64990.0, "close": 65100.0, "volume": 1250340.5, "closed": false } }
+{ "Type": "candle_update", "Data": { "connectionId": 1, "ticker": "BTCUSDT", "timeFrame": "M5", "time": "2026-12-22T10:00:00+00:00", "open": 65000.0, "high": 65120.5, "low": 64990.0, "close": 65100.0, "volume": 1250340.5, "closed": false, "partial": true } }
 
 <span style="color:var(--text-muted);">// 24h change % and volume</span>
 { "Type": "ticker_stats_subscribe", "Data": { "connectionId": 1, "ticker": "BTCUSDT" } }
@@ -6938,7 +6945,7 @@ ws.send('{"Type":"unsubscribe","Data":{"connectionId":1}}')
         <tr><td><code>funding_unsubscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
         <tr><td><code>funding_update</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>fundingRate</code>, <code>fundingTime</code> (ISO 8601)</td></tr>
         <tr><td><code>candle_subscribed</code> / <code>candle_unsubscribed</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code></td></tr>
-        <tr><td><code>candle_update</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code>, <code>time</code>, <code>open</code>, <code>high</code>, <code>low</code>, <code>close</code>, <code>volume</code>, <code>closed</code></td></tr>
+        <tr><td><code>candle_update</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>timeFrame</code>, <code>time</code>, <code>open</code>, <code>high</code>, <code>low</code>, <code>close</code>, <code>volume</code>, <code>closed</code>, <code>partial</code></td></tr>
         <tr><td><code>ticker_stats_subscribed</code> / <code>ticker_stats_unsubscribed</code></td><td><code>connectionId</code>, <code>ticker</code></td></tr>
         <tr><td><code>ticker_stats_update</code></td><td><code>connectionId</code>, <code>ticker</code>, <code>priceChangePercent24h</code>, <code>volumeUsdt24h</code></td></tr>
         <tr><td><code>signal_levels_snapshot</code></td><td><code>signalLevels[]</code>: <code>id</code>, <code>connectionId</code>, <code>ticker</code>, <code>price</code>, <code>isTriggered</code>, <code>triggerTime</code>, <code>triggerRule</code></td></tr>
