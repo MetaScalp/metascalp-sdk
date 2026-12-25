@@ -796,7 +796,7 @@ export interface OrderBookSettings {
     largeAmountDetectionMaxValue?: number;
     showRuler?: string;
     zoomType?: string;
-    /** Linear | Logarithmic — how one wheel notch moves the compression. Null on a row saved before the field existed (treated as Linear). */
+    /** Linear | Logarithmic (rungs 1, 2, 3 … 9, 10, 20 …) | Logarithmic125 (rungs 1, 2, 5, 10, 20, 50 …) — how one wheel notch moves the compression. A row saved without the field reads Logarithmic. */
     zoomStepMode?: string;
     autoZoom?: boolean;
     zoomPercent?: number;
