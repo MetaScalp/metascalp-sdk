@@ -850,6 +850,22 @@ export interface OrderBookSettings {
     groupLadderDigits?: boolean;
     groupTicksDigits?: boolean;
     groupClusterDigits?: boolean;
+
+    // App-wide before MC-1278. The answer holds null when the book has no value of its own: it follows its connection, then the app-wide value.
+    /** Left | Right — the side the volume bars grow from. */
+    amountBarFillEdge?: string | null;
+    /** Left | Right — the side the cluster bars grow from. */
+    clusterBarFillEdge?: string | null;
+    /** Left | Right — the side the volume numbers stand at. */
+    amountTextEdge?: string | null;
+    /** Left | Right — the side the volume numbers of the clusters stand at. */
+    clusterTextEdge?: string | null;
+    showClusterChangePercent?: boolean | null;
+    saveClusterDataLocally?: boolean | null;
+    /** Adaptive | Zero | One | Two. */
+    priceChangePercentDecimals?: string | null;
+    /** Top | Bottom. */
+    openPositionPanelPosition?: string | null;
 }
 
 export interface OrderBookSettingsResponse {
@@ -1110,6 +1126,81 @@ export interface ChartSettingsResponse extends ChartSettings {
   /** updateChartSettings only: the fields this request changed (a field sent with its current value is not one of them). */
   changed?: string[];
   allowed: ChartSettingsAllowed;
+}
+
+/**
+ * The chart settings of one instrument (MC-1278). null = not set: the theme's colour, the usual width or the default.
+ * Colours are #RRGGBB or #AARRGGBB, thicknesses 1-10, VolumeBarWidthPercent 10-100, VolumeChartHeight 15 / 25 / 30.
+ */
+export interface InstrumentChartSettings {
+  ShowHeaderExchangeIcon: boolean | null;
+  ShowHeaderTicker: boolean | null;
+  ShowHeaderTimeFrame: boolean | null;
+  ShowHeaderLink: boolean | null;
+  ShowHeaderAutoLevels: boolean | null;
+  ShowHeaderDayPercent: boolean | null;
+  HeaderPercentDecimals: 'Adaptive' | 'Zero' | 'One' | 'Two' | null;
+  IsMagnetEnabled: boolean | null;
+  MagnetMode: 'Weak' | 'Medium' | 'Strong' | null;
+  IsVolumeChartVisible: boolean | null;
+  VolumeChartHeight: number | null;
+  IsTimeFrameCountdownVisible: boolean | null;
+  TimeFrame: string | null;
+  HiddenTimeFrameOptions: string[] | null;
+  ShowCandleParameters: boolean | null;
+  ShowUserLevels: boolean | null;
+  ShowSignalLevels: boolean | null;
+  ShowOrders: boolean | null;
+  ShowTrades: boolean | null;
+  ShowPercentFromCurrentPrice: boolean | null;
+  AutoLevelFractalWidth: number | null;
+  AutoLevelHistoryDepth: number | null;
+  AutoLevelRenderedCap: number | null;
+  OpenInterestDisplayMode: 'None' | 'Histogram' | 'Chart' | null;
+  VolumeDisplayMode: 'None' | 'Histogram' | 'BuySell' | 'HistogramAndBuySell' | null;
+  VolumeUnit: 'Currency' | 'Lots' | null;
+  ClusterChartsEnabled: boolean | null;
+  OpenChartFromOrderBookMode: 'SeparateWindow' | 'Docked' | null;
+  ChartOrderManagement: 'Off' | 'On' | null;
+  ConfirmChartOrderActions: boolean | null;
+  HidePriceScaleOnNarrowCharts: boolean | null;
+  NarrowChartPriceScaleMaxWidthPx: number | null;
+  VolumeBarWidthPercent: number | null;
+  VolumeHistogramColor: string | null;
+  VolumeBuyColor: string | null;
+  VolumeSellColor: string | null;
+  OpenInterestGrowthColor: string | null;
+  OpenInterestFallColor: string | null;
+  OpenInterestCandleUpColor: string | null;
+  OpenInterestCandleDownColor: string | null;
+  LineColor: string | null;
+  LineThickness: number | null;
+  HorizontalLineColor: string | null;
+  HorizontalLineThickness: number | null;
+  RayColor: string | null;
+  RayThickness: number | null;
+  HorizontalRayColor: string | null;
+  HorizontalRayThickness: number | null;
+  UserLevelColor: string | null;
+  UserLevelThickness: number | null;
+  SignalLevelColor: string | null;
+  SignalLevelThickness: number | null;
+  RulerColor: string | null;
+  RulerThickness: number | null;
+}
+
+export interface InstrumentChartSettingsUpdate {
+  /** The keys to change; a key left out keeps its value, null = not set. */
+  values: Partial<InstrumentChartSettings>;
+  /** instrument (default), connection (every instrument of the connection) or everywhere. */
+  applyTo?: 'instrument' | 'connection' | 'everywhere';
+}
+
+/** Response from `MetaScalpClient.getInstrumentChartSettings` / `updateInstrumentChartSettings`: every key as in effect. */
+export interface InstrumentChartSettingsResponse {
+  connectionId: number;
+  ticker: string;
+  values: InstrumentChartSettings;
 }
 
 export interface GetOrderBookSnapshotOptions {

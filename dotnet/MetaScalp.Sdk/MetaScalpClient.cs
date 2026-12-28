@@ -580,6 +580,24 @@ public class MetaScalpClient : IDisposable
     public Task<ChartSettings> UpdateChartSettingsAsync(ChartSettingsUpdate update, CancellationToken ct = default)
         => PutAsync<ChartSettings>("/api/chart-settings", update, ct);
 
+    /// <summary>
+    /// The chart settings of one instrument (MC-1278), every key as in effect. 404 on a connection that is not open, 400
+    /// on an unknown ticker.
+    /// </summary>
+    public Task<InstrumentChartSettingsResponse> GetInstrumentChartSettingsAsync(long connectionId, string ticker, CancellationToken ct = default)
+        => GetAsync<InstrumentChartSettingsResponse>($"/api/connections/{connectionId}/chart-settings?Ticker={Uri.EscapeDataString(ticker)}", ct);
+
+    /// <summary>
+    /// Changes chart settings of one instrument; open charts of it change at once. <paramref name="values"/>: the keys to
+    /// change, named as in <see cref="InstrumentChartSettingsResponse.Values"/>; a key left out keeps its value, null =
+    /// not set. <paramref name="applyTo"/>: instrument (default), connection or everywhere. 400 on an unknown key or value
+    /// (nothing written).
+    /// </summary>
+    public Task<InstrumentChartSettingsResponse> UpdateInstrumentChartSettingsAsync(long connectionId, string ticker,
+        IDictionary<string, object?> values, string applyTo = "instrument", CancellationToken ct = default)
+        => PutAsync<InstrumentChartSettingsResponse>($"/api/connections/{connectionId}/chart-settings?Ticker={Uri.EscapeDataString(ticker)}",
+            new { values, applyTo }, ct);
+
     // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 
     /// <summary>Settings -&gt; General («Общие»): the order book FPS, magnetic windows, the close confirmations, the warning before closing with active orders or positions, the clock on every window, order drag and drop, zoom presets, the volume bar edges (amountBarFillEdge / clusterBarFillEdge) and the volume number edges (amountTextEdge / clusterTextEdge, Left / Right, MC-1172), tab / position panel placement, centering, saving clusters locally, priceChangePercentDecimals (Adaptive / 0 / 1 / 2); allowShortOnSpotMarket is read only. Rows as the page shows them plus "allowed".</summary>

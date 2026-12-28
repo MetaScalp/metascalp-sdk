@@ -1032,6 +1032,23 @@ public class OrderBookSettingsDto
     public bool? GroupLadderDigits { get; set; }
     public bool? GroupTicksDigits { get; set; }
     public bool? GroupClusterDigits { get; set; }
+
+    // App-wide before MC-1278. Read as null when the book has no value of its own: it follows its connection, then the
+    // app-wide value.
+    /// <summary>Left | Right - the side the volume bars grow from.</summary>
+    public string? AmountBarFillEdge { get; set; }
+    /// <summary>Left | Right - the side the cluster bars grow from.</summary>
+    public string? ClusterBarFillEdge { get; set; }
+    /// <summary>Left | Right - the side the volume numbers stand at.</summary>
+    public string? AmountTextEdge { get; set; }
+    /// <summary>Left | Right - the side the volume numbers of the clusters stand at.</summary>
+    public string? ClusterTextEdge { get; set; }
+    public bool? ShowClusterChangePercent { get; set; }
+    public bool? SaveClusterDataLocally { get; set; }
+    /// <summary>Adaptive | Zero | One | Two.</summary>
+    public string? PriceChangePercentDecimals { get; set; }
+    /// <summary>Top | Bottom.</summary>
+    public string? OpenPositionPanelPosition { get; set; }
 }
 
 public class OrderBookSettingsResponse
@@ -1339,6 +1356,21 @@ public class ChartSettingsAllowed
     public ChartSettingsRange AutoLevelHistoryDepth { get; set; } = new();
     public ChartSettingsRange AutoLevelRenderedCap { get; set; } = new();
     public ChartSettingsRange NarrowChartPriceScaleMaxWidthPx { get; set; } = new();
+}
+
+/// <summary>The chart settings of one instrument (MC-1278).</summary>
+public class InstrumentChartSettingsResponse
+{
+    [JsonProperty("connectionId")]
+    public long ConnectionId { get; set; }
+
+    [JsonProperty("ticker")]
+    public string Ticker { get; set; } = "";
+
+    /// <summary>Every key (ShowHeaderTicker, TimeFrame, VolumeBarWidthPercent, RayColor ...) as in effect: the
+    /// instrument's own value, then its connection's, then the app-wide one. null = not set.</summary>
+    [JsonProperty("values")]
+    public Dictionary<string, object?> Values { get; set; } = new();
 }
 
 /// <summary>Every field is optional: null = not sent = unchanged.</summary>

@@ -934,6 +934,11 @@ class MetaScalpClient:
         ``ShowSlTpPnl=True`` shows the expected PnL in $ under the stop-loss and take-profit labels.
         ``SignalLevelTriggerSource="TradePrice" | "BestBidAsk"`` is what triggers this instrument's signal
         levels (a row never changed reports TradePrice; any other value -> HTTP 400).
+        App-wide before MC-1278 and per book now: ``AmountBarFillEdge``, ``ClusterBarFillEdge``, ``AmountTextEdge``,
+        ``ClusterTextEdge`` ("Left" | "Right"), ``ShowClusterChangePercent``, ``SaveClusterDataLocally``,
+        ``PriceChangePercentDecimals`` ("Adaptive" | "Zero" | "One" | "Two") and ``OpenPositionPanelPosition``
+        ("Top" | "Bottom"); they read None when the book has no value of its own (its connection's, then the
+        app-wide value is in effect).
         """
         return await self._put(
             f"/api/connections/{connection_id}/orderbook-settings?Ticker={ticker}",
@@ -1042,6 +1047,33 @@ class MetaScalpClient:
         An unknown field, an unknown name or a number out of range -> 400 and nothing is saved.
         """
         return await self._put("/api/chart-settings", settings)
+
+    async def get_instrument_chart_settings(self, connection_id: int, ticker: str) -> dict:
+        """The chart settings of one instrument (MC-1278): connectionId, ticker and "values".
+
+        "values" holds every key as in effect: the instrument's own value, then its connection's, then the
+        app-wide one; None = not set. A connection that is not open -> 404, an unknown ticker -> 400.
+        """
+        return await self._get(
+            f"/api/connections/{connection_id}/chart-settings?Ticker={ticker}"
+        )
+
+    async def update_instrument_chart_settings(
+        self, connection_id: int, ticker: str, values: dict, apply_to: Optional[str] = None
+    ) -> dict:
+        """Change chart settings of one instrument; open charts of it change at once.
+
+        values: the keys to change, named as get_instrument_chart_settings returns them, e.g.
+        ``{"VolumeBarWidthPercent": 60, "RayColor": "#FF00FF00"}``; a key left out keeps its value, None = not set.
+        apply_to: "instrument" (default), "connection" (every instrument of the connection) or "everywhere".
+        Every value is checked first: an unknown key or value -> 400 and nothing is written.
+        """
+        body: dict = {"values": values}
+        if apply_to is not None:
+            body["applyTo"] = apply_to
+        return await self._put(
+            f"/api/connections/{connection_id}/chart-settings?Ticker={ticker}", body
+        )
 
     # ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
 

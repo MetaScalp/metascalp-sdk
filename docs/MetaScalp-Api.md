@@ -97,6 +97,8 @@ Use HTTP to discover connections, query data, and execute trades:
 | `PUT /api/ui/aggregated-order-books/{externalId}/sources` | Set an open aggregated order book's merged connections (set and order) and its main connection |
 | `GET /api/connections/{id}/orderbook-settings?Ticker=` | Get order book settings for a ticker |
 | `PUT /api/connections/{id}/orderbook-settings?Ticker=` | Update order book settings (partial) |
+| `GET /api/connections/{id}/chart-settings?Ticker=` | Chart settings of one instrument, every key as in effect |
+| `PUT /api/connections/{id}/chart-settings?Ticker=` | Change chart settings of one instrument, its connection or everywhere (partial) |
 | `GET /api/screener/templates` | List saved screener templates (the synthetic Default, id `-1`, is always first) |
 | `GET /api/screener/templates/{templateId}` | Read one template's resolved configuration |
 | `POST /api/screener/templates` | Create a template (name + optional settings blob) |
@@ -187,6 +189,8 @@ GET  /api/ui/state                                 → inventory of the open UI
 PUT  /api/ui/documents/{externalId}/ticker         → re-point one panel
 GET  /api/connections/{id}/orderbook-settings?Ticker= → get orderbook settings
 PUT  /api/connections/{id}/orderbook-settings?Ticker= → update orderbook settings
+GET  /api/connections/{id}/chart-settings?Ticker= → chart settings of one instrument
+PUT  /api/connections/{id}/chart-settings?Ticker= → change chart settings of one instrument
 ```
 
 ### Typical WebSocket client flow
@@ -3297,6 +3301,11 @@ Settings field reference:
 | `FindIcebergOrders`, `IcebergVisibleAmount`, `IcebergVisibleAmountUsd`, `IcebergAmountFactor`, `NotificationIcebergDetected` | boolean, decimal | Iceberg orders (MC-1259): search for them, the visible size to watch (base asset / USD, ≥ 0), the amount factor (≥ 0.01) and the sound when one is found |
 | `LimitOrdersZoneWidth`, `RightMarginWidth`, `TicksPanelWidth`, `ClustersPanelWidth`, `ClusterColumnWidth` | int | Widths in pixels (MC-1259): `0` = not set (the book's own width), a negative width → `400`; the open book re-lays out at once |
 | `GroupLadderDigits`, `GroupTicksDigits`, `GroupClusterDigits` | boolean | Digit grouping in the ladder, the tape and the clusters (MC-1259) |
+| `AmountBarFillEdge`, `ClusterBarFillEdge` | string | The side the volume and cluster bars grow from: `"Left"` / `"Right"` (MC-1278) |
+| `AmountTextEdge`, `ClusterTextEdge` | string | The side the volume numbers of the order book and of the clusters stand at: `"Left"` / `"Right"` (MC-1278) |
+| `ShowClusterChangePercent`, `SaveClusterDataLocally` | boolean | The change percent over the clusters; keep the cluster data on this computer (MC-1278) |
+| `PriceChangePercentDecimals` | string | Decimals of the 24h percent: `"Adaptive"` / `"Zero"` / `"One"` / `"Two"` (MC-1278) |
+| `OpenPositionPanelPosition` | string | Where the panel of the open position stands: `"Top"` / `"Bottom"` (MC-1278) |
 | `UseLargeAmountDetectionArea` | boolean | Use price range for large amount detection |
 | `LargeAmountDetectionMinValue` | decimal | Minimum price for large amount detection area |
 | `LargeAmountDetectionMaxValue` | decimal | Maximum price for large amount detection area |
@@ -3314,6 +3323,8 @@ Settings field reference:
 | `FullDepth` | boolean | Show full order book depth |
 | `SizeType` | string | Size display type: `"Coin"`, `"Usd"` |
 | `SoundNotification` | boolean | Enable sound notifications |
+
+These eight rows were app-wide before MC-1278. GET reports `null` when the book has no value of its own: it follows its connection, then the app-wide value (`/api/settings/general`). A wrong value → `400`, nothing written.
 
 **Ticks**
 
@@ -3340,6 +3351,9 @@ Settings field reference:
 | `ZoomType` | `"Absolute"`, `"Percentage"` |
 | `ZoomStepMode` | `"Linear"`, `"Logarithmic"`, `"Logarithmic125"` |
 | `SignalLevelTriggerSource` | `"TradePrice"`, `"BestBidAsk"` |
+| `AmountBarFillEdge`, `ClusterBarFillEdge`, `AmountTextEdge`, `ClusterTextEdge` | `"Left"`, `"Right"` |
+| `PriceChangePercentDecimals` | `"Adaptive"`, `"Zero"`, `"One"`, `"Two"` |
+| `OpenPositionPanelPosition` | `"Top"`, `"Bottom"` |
 | `SizeType` | `"Coin"`, `"Usd"` |
 | `ClusterTimeFrame` | `"M1"`, `"M5"`, `"M15"`, `"M30"`, `"H1"`, `"H4"`, `"D1"` |
 
@@ -3832,6 +3846,10 @@ by row, so open charts apply what the page's own change applies live (the open-i
 orders on all charts, the percent label, automatic levels, order management); the other rows are read by a chart
 when it opens. A Chart page that is already open shows the new values after it is reopened.
 
+These are the app-wide values: an instrument (or a connection) can hold its own, see «Chart Settings of One
+Instrument» below. A PUT here reaches every chart: instruments and connections lose their own value of each changed
+row, except `showTradesOnAllCharts` and `showOrdersOnAllCharts` (MC-1278).
+
 #### Get Chart Settings
 
 ```
@@ -3939,13 +3957,92 @@ curl -X PUT http://127.0.0.1:17845/api/chart-settings \
   -d '{"openInterestDisplayMode": "Histogram"}'
 ```
 
+### Chart Settings of One Instrument
+
+MC-1278. The section «Chart» of an instrument's order book settings window. An instrument with no value of its own
+takes its connection's, then the app-wide one (`/api/chart-settings`). Open charts of the instrument change at once.
+
+#### Get Chart Settings of an Instrument
+
+```
+GET http://127.0.0.1:{port}/api/connections/{ConnectionId}/chart-settings?Ticker=BTCUSDT
+```
+
+Returns every key as in effect for this instrument. `null` = not set anywhere: the theme's colour, the usual width or
+the default.
+
+```json
+{
+  "connectionId": 1,
+  "ticker": "BTCUSDT",
+  "values": {
+    "ShowHeaderTicker": true,
+    "HeaderPercentDecimals": null,
+    "TimeFrame": "M5",
+    "HiddenTimeFrameOptions": [],
+    "VolumeDisplayMode": "Histogram",
+    "VolumeBarWidthPercent": null,
+    "RayColor": null
+  }
+}
+```
+
+(Shortened: the answer holds all the keys below.)
+
+| Key | Values | What it is |
+|---|---|---|
+| `ShowHeaderExchangeIcon`, `ShowHeaderTicker`, `ShowHeaderTimeFrame`, `ShowHeaderLink`, `ShowHeaderAutoLevels`, `ShowHeaderDayPercent` | bool | The parts of the chart's header |
+| `HeaderPercentDecimals` | `Adaptive` / `Zero` / `One` / `Two` | Decimals of the day percent in the header |
+| `IsMagnetEnabled`, `MagnetMode` | bool, `Weak` / `Medium` / `Strong` | Drawing magnet |
+| `IsVolumeChartVisible`, `VolumeChartHeight` | bool, `15` / `25` / `30` | Volume pane and its height |
+| `VolumeDisplayMode`, `VolumeUnit` | `None` / `Histogram` / `BuySell` / `HistogramAndBuySell`, `Currency` / `Lots` | How the volume is drawn and counted. `VolumeDisplayMode` and `IsVolumeChartVisible` are kept in step |
+| `VolumeBarWidthPercent` | 10–100 | Width of a volume bar in its candle's slot |
+| `TimeFrame`, `HiddenTimeFrameOptions` | `S1` … `D1`, string[] | Timeframe a new chart opens on; timeframes hidden from the list (at least one stays shown) |
+| `IsTimeFrameCountdownVisible`, `ShowCandleParameters`, `ShowPercentFromCurrentPrice` | bool | Time left in the candle, candle values on hover, percent at the crosshair |
+| `ShowUserLevels`, `ShowSignalLevels`, `ShowOrders`, `ShowTrades` | bool | Levels, own orders and own trades on the chart |
+| `AutoLevelFractalWidth`, `AutoLevelHistoryDepth`, `AutoLevelRenderedCap` | 1–10, 100–5000, 1–100 | Automatic levels |
+| `OpenInterestDisplayMode` | `None` / `Histogram` / `Chart` | The open-interest pane |
+| `ClusterChartsEnabled` | bool | Cluster charts on zoomed-in candles |
+| `OpenChartFromOrderBookMode` | `SeparateWindow` / `Docked` | Where a chart opened from the order book goes |
+| `ChartOrderManagement`, `ConfirmChartOrderActions` | `Off` / `On`, bool | Moving orders by dragging on the chart, and whether each action asks first |
+| `HidePriceScaleOnNarrowCharts`, `NarrowChartPriceScaleMaxWidthPx` | bool, 50–2000 | Hide the price scale on narrow charts |
+| `VolumeHistogramColor`, `VolumeBuyColor`, `VolumeSellColor`, `OpenInterestGrowthColor`, `OpenInterestFallColor`, `OpenInterestCandleUpColor`, `OpenInterestCandleDownColor` | `#RRGGBB` / `#AARRGGBB` | Colours of the volume and open-interest panes |
+| `LineColor`, `HorizontalLineColor`, `RayColor`, `HorizontalRayColor`, `UserLevelColor`, `SignalLevelColor`, `RulerColor` | `#RRGGBB` / `#AARRGGBB` | Colours of the drawing tools |
+| `LineThickness`, `HorizontalLineThickness`, `RayThickness`, `HorizontalRayThickness`, `UserLevelThickness`, `SignalLevelThickness`, `RulerThickness` | 1–10 | Line widths of the drawing tools |
+
+#### Update Chart Settings of an Instrument
+
+```
+PUT http://127.0.0.1:{port}/api/connections/{ConnectionId}/chart-settings?Ticker=BTCUSDT
+Content-Type: application/json
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `values` | object | The keys to change, in any letter case. A key left out keeps its value; `null` = not set |
+| `applyTo` | string | `instrument` (default), `connection` (every instrument of the connection) or `everywhere` — the three apply icons of the window |
+
+Every value is checked before the first one is stored. Returns the same body as the GET, after the change.
+
+```bash
+curl -X PUT "http://127.0.0.1:17845/api/connections/1/chart-settings?Ticker=BTCUSDT" \
+  -H "Content-Type: application/json" \
+  -d '{"values": {"VolumeBarWidthPercent": 60, "RayColor": "#FF00FF00"}, "applyTo": "instrument"}'
+```
+
+**Errors:** a connection that is not open → `404`; an unknown ticker, key, value or `applyTo`, or no `values` → `400`,
+nothing written.
+
 ### Settings Pages (General, Combo, Recording, Sound notifications, Hotkeys)
 
 The pages Settings → General («Общие», Combo, Recording), Sound notifications and the hotkeys. Terminal-wide. Every
 field of a PUT is optional and checked before the first one is saved: a wrong field among right ones → `400` naming the
 field and its allowed values or limits, nothing saved; an unknown field → `400`. Each changed row is saved the way the
 page saves it, so open windows react as to a change on the page (the clock on every window, the close warning, fill
-edges, tab strip …). Answers: the rows + `changed` (PUT) + `allowed` (+ `readOnly`). Names are accepted in any case.
+edges, tab strip …). The rows an order book can hold itself (`amountBarFillEdge`, `clusterBarFillEdge`, `amountTextEdge`,
+`clusterTextEdge`, `showClusterChangePercent`, `saveClusterDataLocally`, `priceChangePercentDecimals`,
+`openPositionPanelPosition`) are the app-wide values: a PUT that changes one
+changes it in every book (MC-1278). Answers: the rows + `changed` (PUT) + `allowed` (+ `readOnly`). Names are accepted in any case.
 
 | Route | Rows | Read only |
 |---|---|---|
