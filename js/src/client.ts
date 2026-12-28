@@ -47,6 +47,8 @@ import type {
   AppearanceTextStyleUpdate,
   ChartSettings,
   ChartSettingsResponse,
+  InstrumentChartSettingsUpdate,
+  InstrumentChartSettingsResponse,
   SettingsPageResponse,
   HotkeysResponse,
   QuickLayoutRequest,
@@ -716,6 +718,22 @@ export class MetaScalpClient {
    */
   async updateChartSettings(update: Partial<ChartSettings>): Promise<ChartSettingsResponse> {
     return this.put('/api/chart-settings', update);
+  }
+
+  /**
+   * The chart settings of one instrument (MC-1278), every key as in effect: its own value, then its connection's, then
+   * the app-wide one. null = not set. 404 on a connection that is not open, 400 on an unknown ticker.
+   */
+  async getInstrumentChartSettings(connectionId: number, ticker: string): Promise<InstrumentChartSettingsResponse> {
+    return this.get(`/api/connections/${connectionId}/chart-settings?Ticker=${encodeURIComponent(ticker)}`);
+  }
+
+  /**
+   * Changes chart settings of one instrument, or with `applyTo` of its connection or everywhere; open charts change at
+   * once. Every value is checked first: 400 on an unknown key or value, nothing written.
+   */
+  async updateInstrumentChartSettings(connectionId: number, ticker: string, update: InstrumentChartSettingsUpdate): Promise<InstrumentChartSettingsResponse> {
+    return this.put(`/api/connections/${connectionId}/chart-settings?Ticker=${encodeURIComponent(ticker)}`, update);
   }
 
   // ---- Settings pages (MC-1132): General, Combo, Recording, Sound notifications, Hotkeys ----
